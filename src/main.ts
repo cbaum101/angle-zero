@@ -2,7 +2,7 @@ import {craftOwner,cancelCraft} from './craft'
 import {customize as customizeGun} from './render'
 import {ladderHint} from './ladder'
 import {api} from './account'
-import {levelMap,advance,insignia,giftTime} from './rank'
+import {hopLevel,levelMap,advance,insignia,giftTime} from './rank'
 import './update.css'
 import goldPin from '../assets/gold-special.webp'
 import { connectHorde } from './coop'
@@ -92,7 +92,8 @@ const defaults = {
   kit: true,
   competitive: false,
   devCash: false,
-  bestRun: 0,
+  bestRun: 0, // Preserve legacy course times outside the new standings.
+  highlineBest: 0,
   combatMode: 3,
   side: 0,
   glove: 1,
@@ -191,7 +192,7 @@ for (const [key, lo, hi] of [
   ['gap', 0, 8],
   ['passXP', 0, 10000],
   ['season', 0, Number.MAX_SAFE_INTEGER],
-  ['bestRun', 0, Number.MAX_SAFE_INTEGER],
+  ['highlineBest', 0, Number.MAX_SAFE_INTEGER],
   ['prestige',0,10],['banked',0,Number.MAX_SAFE_INTEGER],['points', 0, Number.MAX_SAFE_INTEGER],
 ] as const) {
   o[key] = Number.isFinite(o[key]) ? clamp(o[key], lo, hi) : defaults[key]
@@ -736,7 +737,7 @@ function setup() {
     'Local match',
     '<div class="config-grid"><div><div class="label">01 &nbsp; / &nbsp; ARENA</div>' +
       (course
-        ? runInfo(thumbnails[2], o.bestRun)
+        ? runInfo(thumbnails[2], o.highlineBest)
         : '<div class="azMaps">'+maps
             .map(
               (name, i) =>
@@ -1151,7 +1152,7 @@ function progressPage(){
  if(eligible)click('rise',()=>{if(confirm('Restart at level 1? Unclaimed level cases expire. Equipment and credits stay.')&&advance(o)){save();score();progressPage()}})
  click('ranks',()=>void boards())
 }
-const metrics={highestLevel:'Highest level',bestKills:'Best match · kills',bestRifle:'Best rifle match · kills',rifleKills:'Career rifle kills',kd:'K/D',bestStreak:'Best streak',winRate:'Win rate',assists:'Assists',headshots:'Headshots',kills:'Kills',wins:'Wins',credits:'Credits',opened:'Cases opened',hop:'Bunny Hop · seconds'}
+const metrics={highestLevel:'Highest level',bestKills:'Best match · kills',bestRifle:'Best rifle match · kills',rifleKills:'Career rifle kills',kd:'K/D',bestStreak:'Best streak',winRate:'Win rate',assists:'Assists',headshots:'Headshots',kills:'Kills',wins:'Wins',credits:'Credits',opened:'Cases opened',highline:'Bunny Hop · Highline II'}
 async function boards(metric:keyof typeof metrics='highestLevel'){
  panel('boards','Leaderboards','<div class="rankGrid"><section>'+Object.entries(metrics).map(([k,v])=>button('by_'+k,v,k===metric)).join('')+'</section><section><div class="label">'+metrics[metric]+'</div><div id="rankData"></div><p>Registered players only · Synced scores are unverified</p>'+button('toXp','My progression')+'</section></div>',true)
  for(const key of Object.keys(metrics))click('by_'+key,()=>void boards(key as keyof typeof metrics))
@@ -1159,9 +1160,9 @@ async function boards(metric:keyof typeof metrics='highestLevel'){
  const box=$('rankData');box.textContent='Loading…'
  if(!playerName()){box.textContent='Log in to see ranked accounts.';return}
  try{
- const {rows}=await api('boards',{metric,hop:metric==='hop'})
+ const {rows}=await api('boards',{metric,hop:metric==='highline'})
  box.textContent=rows.length?'':'No results yet.'
- for(const row of rows){const line=document.createElement('p');line.className='rankLine';line.textContent='#'+row.rank+'　'+row.name+(row.name===playerName()?' · YOU':'')+'　'+(metric==='hop'?Number(row.score).toFixed(3)+' s':metric==='kd'||metric==='winRate'?Number(row.score).toFixed(2)+(metric==='winRate'?'%':''):(metric==='credits'?'$':'')+Number(row.score).toLocaleString());box.append(line)}
+ for(const row of rows){const line=document.createElement('p');line.className='rankLine';line.textContent='#'+row.rank+'　'+row.name+(row.name===playerName()?' · YOU':'')+'　'+(metric==='highline'?formatTime(Number(row.score)):metric==='kd'||metric==='winRate'?Number(row.score).toFixed(2)+(metric==='winRate'?'%':''):(metric==='credits'?'$':'')+Number(row.score).toLocaleString());box.append(line)}
  }catch{box.textContent='Rankings unavailable. Check your session.'}
 }
 initCustom(o.operatorStyle||Number(o.swat),id=>{o.operatorStyle=id;o.swat=id===1;save()})
@@ -1593,7 +1594,7 @@ function deploy(level?: Expedition, room?: Room, survival?: number) {
   $('runHud').hidden = !m.hop
   $('scope').hidden = true
   $('cross').hidden = m.slot===0&&m.sniper
-  if (m.hop) runHUD(m, o.bestRun, false)
+  if (m.hop) runHUD(m, o.highlineBest, false)
   go('game')
   diagnostics.begin(performance.now())
   if (room || m.horde) label('arenaName', m.horde ? 'Depot 17' : maps[m.map])
@@ -1755,7 +1756,7 @@ window.onkeydown = (e) => {
   }
   if (e.code === 'Tab') {
     if (tour) return
-    if (m.hop) return runHUD(m, o.bestRun, unlocked && !captureRetry, true)
+    if (m.hop) return runHUD(m, o.highlineBest, unlocked && !captureRetry, true)
     return scoreboard(m)
   }
   if (e.code === 'KeyH') {
@@ -1853,7 +1854,7 @@ canvas.onwheel = (e) => {
   }
 }
 function hud() {
-  if (m.hop) return runHUD(m, o.bestRun, unlocked && !captureRetry)
+  if (m.hop) return runHUD(m, o.highlineBest, unlocked && !captureRetry)
   const a = m.player,
     other = m.actors.slice(1).sort((a, b) => b.kills - a.kills)[0]
   label(
@@ -1981,6 +1982,7 @@ const frameHistory = new Float32Array(180)
 let sampleCount = 0
 let frames = 0,
   last = 0
+const highlineAwards=new WeakMap<Match,boolean>()
 const survivalXP=new WeakMap<Match,number>()
 let checkpointSeconds=0
 function frame(now: number) {
@@ -2122,11 +2124,15 @@ function frame(now: number) {
         })
         click('exitWave', () => go('home'))
       } else if (m.hop) {
-        const best = !o.bestRun || m.hop.time < o.bestRun
-        if (best) {
-          o.bestRun = m.hop.time
-          save()
-        }
+        const best = !o.highlineBest || m.hop.time < o.highlineBest
+        if(best)o.highlineBest=m.hop.time
+        const earned=highlineAwards.get(m) ?? hopLevel(o)
+        highlineAwards.set(m,earned)
+        save()
+        score()
+        const splits=m.hop.splits.map(t=>Math.round(t*1000))
+        const runner=playerName()
+        const ranked=runner && runner!=='dev'
         document.exitPointerLock?.()
         panel(
           'results',
@@ -2134,11 +2140,37 @@ function frame(now: number) {
           '<div class="finalTime">' +
             formatTime(m.hop.time) +
             '</div>' +
+            '<p id="hopPrize" role="status">'+(earned?'+1 level · +$50':'Level 100 · Max level')+'</p>'+
+            (ranked?button('sendRun','Submit time',true):'<p>Sign in with a player account before running to submit times.</p>')+
             runSummary(m.hop) +
             button('again', 'Run again', true) +
             '<br>' +
             button('back', 'Main menu'),
         )
+        if(ranked)click('sendRun',async()=>{
+          const submit=$('sendRun') as HTMLButtonElement
+          if(submit.disabled)return
+          const prize=$('hopPrize')
+          submit.disabled=true
+          submit.textContent='Submitting…'
+          try{
+            const result=await api('highline',{ms:splits[9],splits})
+            if(playerName()!==runner)return
+            if(result.record){
+              const bonus=hopLevel(o)
+              save()
+              score()
+              prize.textContent='Server record! '+(bonus?'+2 levels · +$100':earned?'+1 level · Level 100 cap':'Level 100 cap')
+            }
+            submit.textContent=result.improved?'Time posted':'Best time kept'
+            const {rows}=await api('boards',{metric:'highline'}).catch(()=>({rows:[]}))
+            const mine=rows.find((r:{name:string})=>r.name===runner)
+            if(mine)submit.textContent+=' · #'+mine.rank+' · Leader '+formatTime(rows[0].score)
+          }catch{
+            submit.disabled=false
+            submit.textContent='Submission failed · Retry'
+          }
+        })
       } else {
         debrief(true)
       }

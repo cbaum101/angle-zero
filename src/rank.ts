@@ -15,11 +15,18 @@ export function advance(p:Career){
 }
 export const milestones=[5,10,20,30,40,50,60,70,80,100,120]
 export const giftTime=(i:number)=>milestones[i]??120+30*(i-milestones.length+1)
+export function hopLevel(p:Pick<Career,'points'|'wallet'>){
+ const {lv}=profileProgress(p.points)
+ if(lv>=100)return false
+ p.points+=need(lv)
+ p.wallet.credits+=50
+ return true
+}
 export function levelMap(p:Career){
  const {lv,xp}=profileProgress(p.points)
  return `<div class="career"><div class="rankLine"><strong>Level ${lv}</strong><span>${lv===100?'Max level':xp+' / '+need(lv)+' XP'}</span><span>${(p.points+p.banked).toLocaleString()} lifetime XP</span></div>
  <div class="xpbar"><i style="width:${lv===100?100:100*xp/need(lv)}%"></i></div>
- <p>Combat and Zombies earn XP. Each new level awards $50. Claim a case every 10 levels in Cases → Gifts.</p>
+ <p>Combat, Zombies and Highline earn XP. Each new level awards $50. Claim a case every 10 levels in Cases → Gifts.</p>
  <div class="road">${Array.from({length:100},(_,i)=>`<span class="${i+1===lv?'here':i<lv?'done':''}" title="${startXP(i+1)} XP">${i+1}${(i+1)%10?'':' ◆'}</span>`).join('')}</div>
  <p>Prestige ${p.prestige} / 10 · At level 100 you can restart at level 1. Your inventory, pass, lifetime XP and credits stay with you.</p>
  <div class="emblems">${ranks.map((r,i)=>`<span title="${r}" style="opacity:${p.prestige>i?1:.46}">${insignia(i+1)}</span>`).join('')}</div></div>`

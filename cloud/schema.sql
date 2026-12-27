@@ -8,3 +8,5 @@ CREATE INDEX IF NOT EXISTS az_le ON az_limits(expires);
 CREATE TABLE IF NOT EXISTS az_pipe(code TEXT PRIMARY KEY,a TEXT,b TEXT);
 CREATE TABLE IF NOT EXISTS az_invites(code TEXT PRIMARY KEY, recipient TEXT, expires INTEGER);
 CREATE INDEX IF NOT EXISTS az_recipient ON az_invites(recipient,expires);
+CREATE TABLE IF NOT EXISTS az_highline2(name TEXT PRIMARY KEY,ms INTEGER NOT NULL,record INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS az_highline_time ON az_highline2(ms);

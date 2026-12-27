@@ -23,7 +23,7 @@ export const runs = [
   {
     name: 'Chicane',
     color: 0x009ba8,
-    w: 2.8,
+    w: 2.6,
     d: 2.65,
     pitch: 4.2,
     xs: [0, 1.9, 0, -1.9, 0, 1.9, 0, -1.9, 0],
@@ -40,7 +40,7 @@ export const runs = [
   {
     name: 'Offset',
     color: 0x6a9935,
-    w: 2.55,
+    w: 2.35,
     d: 2.55,
     pitch: 4.45,
     xs: [0, -1.9, -2.6, -0.6, 1.5, 2.6, 0.6, -1.5, 0],
@@ -48,7 +48,7 @@ export const runs = [
   {
     name: 'Pulse',
     color: 0xce3f45,
-    w: 2.55,
+    w: 2.35,
     d: 2.6,
     pitch: 4.5,
     xs: [0, 1.6, 1.6, 1.6, 0, -2.1, -2.1, -2.1, 0],
@@ -57,7 +57,7 @@ export const runs = [
   {
     name: 'Terminal',
     color: 0x3268cd,
-    w: 2.4,
+    w: 2.2,
     d: 2.5,
     pitch: 4.6,
     xs: [0, 2, 0, -2, -2, -2, 0, 2.4, 0],

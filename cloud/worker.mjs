@@ -168,7 +168,26 @@ export default {
         if(user.name!=='dev')return fail(403)
         return json(await q('SELECT (SELECT COUNT(*) FROM az_users) accounts,(SELECT COUNT(DISTINCT name) FROM az_sessions WHERE expires>?) sessions,(SELECT COUNT(*) FROM az_rooms WHERE expires>?) rooms',now,now).first())
       }
+      if (path === 'highline') {
+        const {ms,splits}=data
+        if(user.name==='dev' || !Number.isSafeInteger(ms) || ms<30000 ||
+          !Array.isArray(splits) || splits.length!==10 || splits[9]!==ms ||
+          !splits.every((v,i)=>Number.isSafeInteger(v)&&v-(splits[i-1]??0)>=2000)) return fail()
+        // Compare and update in one write so concurrent finishes cannot both beat the same time.
+        const result=await q(`INSERT INTO az_highline2(name,ms,record)
+          SELECT name,?,COALESCE(? < (SELECT min(ms) FROM az_highline2),0)
+          FROM az_users WHERE name=? AND temporary=0
+          ON CONFLICT(name) DO UPDATE SET ms=excluded.ms,record=excluded.record
+          WHERE excluded.ms<az_highline2.ms RETURNING record`,ms,ms,user.name).first()
+        return json({record:!!result?.record, improved:!!result})
+      }
       if (path === 'boards') {
+        if(data.metric==='highline'){
+          const {results}=await q(`WITH ranked AS (
+            SELECT name,ms/1000.0 score,rank() OVER(ORDER BY ms) rank FROM az_highline2
+          ) SELECT * FROM ranked WHERE rank<=20 OR name=? ORDER BY rank,name`,user.name).all()
+          return json({rows:results})
+        }
         // Use a closed list of expressions. Neither the sort nor the JSON
         // paths may come directly from a request. Only public fields leave D1.
         const metric = data.metric ?? (data.hop ? 'hop' : 'credits')

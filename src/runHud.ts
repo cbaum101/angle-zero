@@ -13,7 +13,7 @@ export function formatTime(t: number) {
 }
 const record = (t: number) => (t ? formatTime(t) : '—')
 export function runInfo(thumbnail: string, best: number) {
-  return `<div class="location selected" style="background-image:${thumbnail}"><span><b>Highline</b><small>Solo time trial · 10 levels</small></span></div>
+  return `<div class="location selected" style="background-image:${thumbnail}"><span><b>Highline</b><small>10 stages · +1 level per finish · +2 total for beating the server record</small></span></div>
   <div class="runGuide"><b>Chain your jumps</b>
   <p>Hold <kbd>W</kbd> + <kbd>Space</kbd> to go. Steer with the mouse. Match a turn with <kbd>A</kbd> or <kbd>D</kbd> for speed.</p>
   <p>Hold <kbd>C</kbd> as you jump to clear high walls. Move off each tile within 3 seconds. Checkpoints are safe.</p>

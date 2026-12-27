@@ -148,3 +148,14 @@ test('Synchronized strafe gains speed. Coasting preserves it. Side walls stop la
   input(130, 'KeyD')
   assert.ok(Math.abs(p.x) < 5)
 })
+
+import {hopLevel,startXP} from '../src/rank.ts'
+test('Highline awards full levels without losing partial progress or exceeding 100',()=>{
+ const profile={points:startXP(98)+12,wallet:{credits:0}}
+ assert.equal(hopLevel(profile),true)
+ assert.equal(profile.points,startXP(99)+12)
+ assert.equal(hopLevel(profile),true)
+ assert.equal(hopLevel(profile),false)
+ assert.equal(profile.points,startXP(100)+12)
+ assert.equal(profile.wallet.credits,100)
+})

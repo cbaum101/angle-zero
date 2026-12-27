@@ -86,6 +86,15 @@ test('relay only updates the signed-in player’s seat in a live room', async (t
   db.prepare("UPDATE az_users SET profile=? WHERE name='alice'").run(
     JSON.stringify({ avatar: 'alice-photo', bestRun: 123, wallet: { credits: 500, opened: 17 } }),
   )
+  const run=(ms)=>({ms,splits:Array.from({length:10},(_,i)=>ms*(i+1)/10)})
+  assert.equal((await call('missing','highline',run(80000))).status,401)
+  assert.equal((await call('alice','highline',run(10000))).status,400)
+  for(const [user,ms,record,improved] of [
+    ['alice',80000,false,true],['bob',79000,true,true],['bob',79000,false,false],
+    ['alice',79000,false,true],['alice',78000,true,true],['alice',81000,false,false]
+  ])assert.deepEqual(await (await call(user,'highline',run(ms))).json(),{record,improved})
+  assert.deepEqual((await (await call('bob','boards',{metric:'highline'})).json()).rows,
+    [{name:'alice',score:78,rank:1},{name:'bob',score:79,rank:2}])
   assert.equal((await call('alice', 'ops')).status, 403)
   assert.equal((await call('missing', 'boards')).status, 401)
   db.prepare('INSERT INTO az_sessions VALUES(?,?,?)').run(
