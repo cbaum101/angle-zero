@@ -42,7 +42,9 @@ try {
       () => {},
       () => {},
     )
-    d.querySelector('[data-weapon-class="1"]').click()
+    if(d.querySelectorAll('[data-gun]').length!==34 || d.querySelector('option[value="0"]'))throw Error('buy grid')
+    kit.pickKit('rif_galilar',0)
+    if(kit.kitId('rif_galilar')!==0)throw Error('Classic restored')
     const selector = d.querySelector('[data-shell="snip_awp"]')
     if (selector.value !== '1') throw new Error('Default AWP missing')
     selector.value = '2'
@@ -77,7 +79,7 @@ try {
     }
     const snap = (id) => (pics[id] = renderer.domElement.toDataURL('image/jpeg', 0.9).split(',')[1])
     for (const { id, name, slot, category } of guns) {
-      if (!kit.kitSelect(id, name)) continue
+      if (kit.kitId(id) === undefined) continue
       for (const variant of [1, ...(kit.kitSelect(id, name).includes('value="2"') ? [2] : [])]) {
         kit.pickKit(id, variant)
         const key = kit.kitId(id)

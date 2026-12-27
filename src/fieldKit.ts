@@ -38,12 +38,13 @@ export let kitRevision = 0
 for (const id of Object.keys(options)) {
   try {
     const val = localStorage.getItem('az-shell-' + id)
-    if (val === '0' || val === '1' || (val === '2' && variants[id])) saved[id] = Number(val)
+    if (val === '0') localStorage.removeItem('az-shell-' + id)
+    if (val === '1' || (val === '2' && variants[id])) saved[id] = Number(val)
   } catch {}
 }
 function choice(id: string) {
   if(id==="rif_m4a1") return 1
-  return saved[id] ?? Number(!!options[id]?.[2])
+  return saved[id] ?? (options[id] ? 1 : 0)
 }
 export function kitId(id: string) {
   return choice(id) === 2 ? variants[id]?.[0] : choice(id) === 1 ? options[id]?.[0] : undefined
@@ -51,14 +52,14 @@ export function kitId(id: string) {
 export function kitSelect(id: string, name: string) {
   if(id==='rif_m4a1')return ''
   const model = options[id]
-  if (!model) return ''
+  if (!model || !variants[id]) return ''
   return (
     '<label class="kitSelect">Model<select aria-label="' +
     name +
     ' model" data-shell="' +
     id +
     '">' +
-    ['Classic', model[1], variants[id]?.[1]]
+    [undefined, model[1], variants[id]?.[1]]
       .map((n, i) =>
         n ? '<option value="' + i + '" ' + (choice(id) === i ? 'selected' : '') + '>' + n + '</option>' : '',
       )
@@ -67,7 +68,7 @@ export function kitSelect(id: string, name: string) {
   )
 }
 export function pickKit(id: string, index: number) {
-  if (!options[id] || ![0, 1, 2].includes(index) || (index === 2 && !variants[id])) return
+  if (!options[id] || ![1, 2].includes(index) || (index === 2 && !variants[id])) return
   saved[id] = index
   kitRevision++
   try {

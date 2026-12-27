@@ -1,184 +1,22 @@
-#dialog.gunWheel {
-  width: min(64rem, 95vw);
-  padding: 1.5rem 2rem;
-  background: radial-gradient(ellipse at 20% 60%, #243b4f, #101b28 60%, #0c131e);
-  border: 1px solid #6688a461;
-  border-top: 3px solid var(--accent);
-}
-.gunWheel h2 {
-  font-size: 2.45rem;
-  margin: 0.28rem 0 0.8rem;
-}
-.gunWheel section {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem 1.8rem;
-  align-items: center;
-}
-.azRing {
-  position: relative;
-  aspect-ratio: 1;
-  width: 100%;
-  max-width: min(52vh, 28rem);
-  margin: auto;
-}
-.azRing svg {
-  width: 100%;
-  height: 100%;
-}
-.azRing path {
-  fill: #0d1926;
-  stroke: #7f9bb459;
-  stroke-width: 0.22;
-  cursor: pointer;
-}
-.azRing path:hover {
-  fill: #283d53;
-}
-.azRing path.chosen {
-  fill: #77401f;
-  stroke: var(--accent);
-  stroke-width: 0.45;
-}
-.azRing button,
-.azRing strong {
-  position: absolute;
-  translate: -50% -50%;
-  display: grid;
-  text-align: center;
-  gap: 0.22rem;
-  font-size: clamp(12px, 2.1vh, 28px);
-}
-.azRing button[aria-pressed='true'] {
-  color: #ffbb83;
-}
-.azRing strong {
-  left: 50%;
-  top: 50%;
-  font-size: 2.2rem;
-}
-.azRing small,
-.azQuick small,
-.azList small {
-  display: block;
-  color: #a8bfce;
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-}
-.azRing button small {
-  color: var(--cool);
-}
-.azBrowse {
-  min-width: 0;
-}
-.azCaption {
-  padding: 0.7rem 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 0.92rem;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: #b2dcf2;
-}
-.azList {
-  height: min(49vh, 26rem);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #56728e #122639;
-}
-.azList button {
-  display: grid;
-  grid-template-columns: 31% 1fr 1rem;
-  text-align: left;
-  align-items: center;
-  gap: 0.95rem;
-  background: #96c8e90c;
-  border-bottom: 1px solid #56728e42;
-  width: 100%;
-  padding: 0.52rem 0.68rem;
-}
-.azList button:hover,
-.azList button[aria-pressed='true'],
-.azQuick button:hover {
-  background: #bddeff1f;
-  color: #ff995d;
-}
-.azList button:focus-visible {
-  outline-offset: -2px;
-}
-.azList img {
-  width: 100%;
-  height: 2.5rem;
-  object-fit: contain;
-}
-.azList small {
-  font-size: 0.8rem;
-  letter-spacing: 0.047em;
-  margin-top: 0.1rem;
-}
-.azList b {
-  color: var(--accent);
-}
-.azQuick {
-  grid-column: 1/-1;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.6rem;
-  border-top: 1px solid var(--line);
-  padding-top: 0.86rem;
-}
-.azQuick button {
-  padding: 0.6rem;
-  background: #99cdee12;
-  text-align: left;
-  padding-left: 1rem;
-}
-.azQuick #exitWheel {
-  text-align: center;
-  padding-left: 0.6rem;
-  background: var(--accent);
-  color: #09111c;
-}
-@media (max-width: 730px) {
-  .gunWheel section {
-    grid-template-columns: 42% 1fr;
-    gap: 0.7rem;
-  }
-  .azRing strong {
-    font-size: 1.15rem;
-  }
-  .azRing button {
-    font-size: 1rem;
-  }
-  .azList button {
-    gap: 0.35rem;
-    grid-template-columns: 23% 1fr 1rem;
-  }
-  .azQuick button {
-    font-size: 1rem;
-  }
-  .azList small {
-    letter-spacing: 0;
-  }
-}
-.azList .kitSelect {
-  display: flex;
-  align-items: center;
-  gap: 0.72rem;
-  padding: 0.22rem 0.7rem 0.38rem;
-  color: #afc7da;
-  text-transform: uppercase;
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  background: #0b171f;
-}
-.azList .kitSelect select {
-  min-width: 0;
-  flex: 1;
-  font: inherit;
-  color: #f8c391;
-  background: #162736;
-  border: 1px solid #496172;
-  padding: 0.19rem 0.35rem;
-  cursor: pointer;
-}
+#dialog.gunWheel{width:min(96vw,136vh,1380px);padding:0;background:#111315ef;border:1px solid #ffffff24;color:#f7f4ed;--gold:#ffcd75;--unit:clamp(11px,min(1.25vw,1.8vh),19px);font-size:var(--unit)}
+.gunWheel>.label,.gunWheel>h2{display:none}
+#dialog.gunWheel .close{top:.12em;right:.25em;color:#ddd}
+.gunWheel .azBuyTitle{display:flex;justify-content:space-between;align-items:center;background:#0b0c0ede;padding:.7em 3.4em .7em 1em;text-transform:uppercase;letter-spacing:.12em;font-weight:800}
+.gunWheel .azBuyTitle span,.gunWheel .azBuyTitle strong{font-size:.8em;color:var(--gold)}
+.gunWheel .azList{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));overflow:auto;max-height:72vh}
+.azColumn{padding:0 .42em .5em;border-right:1px solid #ffffff19;min-width:0}
+.azColumn h3{text-align:center;margin:0;padding:.65em 0;font-size:1.05em;font-weight:600;color:#e7e3dc}
+.azCell{margin-bottom:.38em;background:linear-gradient(115deg,#393a3b,#252628)}
+#dialog.gunWheel button[data-gun]{display:grid;grid-template-rows:auto 1fr auto;width:100%;height:8.4vh;min-height:5em;padding:.28em .52em;background:transparent;border:1px solid transparent;color:var(--gold);font-size:1em;line-height:1;text-align:right;justify-items:end;letter-spacing:0;text-transform:none;transition:background .12s}
+.gunWheel [data-gun] img{width:96%;height:100%;min-height:0;object-fit:contain;justify-self:center;filter:brightness(0) saturate(100%) invert(86%) sepia(68%) saturate(688%) hue-rotate(311deg) brightness(104%)}
+.gunWheel [data-gun] span{font-size:.91em;font-weight:650}
+.gunWheel [data-gun] small{font-size:.7em;letter-spacing:.065em}
+#dialog.gunWheel [data-gun][aria-pressed=true]{border-color:#ffcd75;background:#ffbd431a}
+#dialog.gunWheel [data-gun]:is(:hover,:focus-visible),#dialog.gunWheel .azQuick button:hover{background:#685232;color:white;outline:1px solid var(--gold)}
+.gunWheel .kitSelect{display:block;font-size:0;padding:0 4px 4px}
+.gunWheel .kitSelect select{width:100%;background:#191919;color:var(--gold);font-size:calc(var(--unit)*.8);border:1px solid #ffffff30;padding:2px}
+.gunWheel .azQuick{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#ffffff14;border-top:1px solid #ffffff20}
+.gunWheel .azQuick button{background:#191b1e;color:#fff;font-size:1em;padding:.7em;text-align:left}
+.gunWheel .azQuick small{display:block;color:#bebebe;font-size:.74em;margin-bottom:.15em}
+.gunWheel #exitWheel{background:var(--gold);color:#171819;text-align:center}
+@media(max-width:780px){.gunWheel .azList{grid-template-columns:repeat(3,minmax(0,1fr))}.gunWheel .azBuyTitle{letter-spacing:0}}

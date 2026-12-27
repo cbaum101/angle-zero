@@ -1,6 +1,6 @@
 # Field Kit • first-person firearms
 
-Use **B** in local combat and select **Model** below a supported gun to choose a visual variant. The selector also updates the wheel silhouette. Settings persist per browser and apply to the same first-person loadout elsewhere. The classic model remains available. Slots, ammo, damage, cooldowns, reload times, and network gun IDs stay the same. A model substitution is cosmetic and does not rename the gun.
+Press **B** in local combat for the buy grid. Imported models are used wherever available. AWP and SSG 08 have two imported options each. Saved Classic selections are retired. Weapon IDs and tuning stay unchanged.
 
 | Game slot | Imported models | Default |
 | --- | --- | --- |
@@ -13,10 +13,10 @@ Use **B** in local combat and select **Model** below a supported gun to choose a
 | Glock-18 | G18 | Pack |
 | Desert Eagle | Desert Eagle | Pack |
 | AWP | DJMaesen sniper, pack AWP | Animated sniper |
-| SSG 08 | M24, KAR98K | Classic |
-| SCAR-20, G3SG1 | SCAR-L, M82B respectively | Classic |
-| Galil AR, SG 553, AUG, FAMAS | AN94, G36, GROZA, M14 respectively | Classic |
-| MAC-10, R8 Revolver | Mini Uzi, M1917 respectively | Classic |
+| SSG 08 | M24, KAR98K | Pack |
+| SCAR-20, G3SG1 | SCAR-L, M82B respectively | Pack |
+| Galil AR, SG 553, AUG, FAMAS | AN94, G36, GROZA, M14 respectively | Pack |
+| MAC-10, R8 Revolver | Mini Uzi, M1917 respectively | Pack |
 
 ## Sources and adaptation
 
