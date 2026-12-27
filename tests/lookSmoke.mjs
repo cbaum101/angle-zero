@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const bundle = await build({
   stdin: {
-    contents: readFileSync('src/main.ts', 'utf8') + '\nObject.assign(window,{testMatch:()=>m,flushLook})',
+    contents: readFileSync('src/main.ts', 'utf8') + '\nObject.assign(window,{testMatch:()=>m,flushLook,options:()=>o,anchor:(x,y)=>{anchorX=x;anchorY=y}})',
     loader: 'ts',
     resolveDir: process.cwd() + '/src',
   },
@@ -77,6 +77,14 @@ try {
       })
     move(3, 1)
     move(1, 840)
+    window.anchor(400,230)
+    move(402,230)
+    window.options().sensitivity = 4
+    flushLook()
+    move(0,99)
+    move(0,99)
+    window.options().sensitivity = 1
+    for (let i=0;i<3;i++) move(0, 300)
     move(0, -767)
     move(NaN, 0)
     move(4, 2)

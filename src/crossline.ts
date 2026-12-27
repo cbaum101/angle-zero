@@ -3,6 +3,12 @@ import { finish, fitSun } from './surface.ts'
 
 // Half extents, in metres. Rendering and collision use the same floor and covers.
 export const hall = { w: 16.5, d: 20 }
+export const gallery = { edge: 13.65, end: 15.5, flat: 7.5, height: 2.52 }
+export const grade = gallery.height / (gallery.end - gallery.flat)
+export function galleryFloor(x: number, z: number, radius: number) {
+  return x < gallery.edge - radius ? 0 :
+    Math.max(0, Math.min(gallery.height, (gallery.end - Math.abs(z)) * grade))
+}
 export const crossCover: {
   x: number
   z: number
@@ -12,7 +18,7 @@ export const crossCover: {
 }[] = [{ x: 0, z: 0, w: 5.25, d: 2.45, h: 5.04 }]
 for (const side of [-1, 1]) {
   // Flanking freight platforms. Jump from each pallet to reach the roof.
-  crossCover.push({ x: side * 15.275, z: 0, w: 2.45, d: 5.25, h: 2.52 })
+  if (side < 0) crossCover.push({ x: side * 15.275, z: 0, w: 2.45, d: 5.25, h: 2.52 })
   for (const end of [-1, 1]) {
     // Twelve 21 cm risers from the spawn apron to each loading gallery.
     for (let i = 0; i < 12; i++)
@@ -25,8 +31,8 @@ for (const side of [-1, 1]) {
       })
     crossCover.push(
       { x: side * 13.5, z: end * 18.45, w: 6, d: 3.1, h: 2.52 },
-      { x: side * 15.275, z: end * 3.515, w: 2.4, d: 1.78, h: 1.64 },
-      { x: side * 15.275, z: end * 5.18, w: 2.38, d: 1.55, h: 0.83 },
+      ...(side < 0 ? [{ x: side * 15.275, z: end * 3.515, w: 2.4, d: 1.78, h: 1.64 },
+      { x: side * 15.275, z: end * 5.18, w: 2.38, d: 1.55, h: 0.83 }] : []),
       // Recessed side lanes open into parallel, stepped banks of pale timber.
       { x: side * 4.55, z: end * 10, w: 2.5, d: 1.95, h: 2.05 },
       { x: side * 2.49, z: end * 10, w: 1.62, d: 1.72, h: 1.06 },
@@ -170,6 +176,7 @@ function floor(rand: Roll) {
   for (const { x, z, w, d } of [
     ...crossCover.filter(({ w }) => w !== 0.3),
     ...[-1, 1].flatMap((side) => [-1, 1].map((end) => ({ x: side * 8.7, z: end * 18.45, w: 3.6, d: 3.1 }))),
+    { x: 15.075, z: 0, w: 2.85, d: 30 },
     { x: 0, z: 21, w: 33, d: 2 },
     { x: 0, z: -21, w: 33, d: 2 },
     { x: -17.5, z: 0, w: 2, d: 40 },
@@ -620,6 +627,25 @@ export function buildCrossline(scene: T.Scene) {
     pallet(x, z, w, h, d, h === 1.12 || i === 0, i)
   })
 
+  // Shear the solid deck so its upper face follows the collision planes.
+  const {edge, flat, end, height} = gallery
+  const width = hall.w - edge
+  for (const side of [-1, 0, 1]) {
+    const length = side ? end-flat : flat*2
+    const mid = side*(flat+end)/2
+    frame(edge + width/2, mid)
+    base.elements[9] = -side * grade
+    const top = side ? height/2 : height
+    box(0, top-height/2, 0, width, height, length, 0x74716d)
+    for (let i=0; i<length*2; i++) {
+      const z = i/2-length/2+0.25
+      box(0,top+0.002,z,width,0.006,0.493,0x99958d)
+      for (let j=0;j<2;j++)
+        box(-width/2+0.095,top+0.008,z+j*0.25-0.125,0.19,0.008,0.25,j?gold:dark)
+    }
+  }
+  frame()
+
   // A continuous datum line and two numbered loading shutters orient both
   // sides. Brickwork stays neutral behind the dark operator silhouettes.
   const downlight = sheet(256, 256)
@@ -757,12 +783,24 @@ export function buildCrossline(scene: T.Scene) {
     for (let i = -7; i <= 7; i++) box(s * 9.389, 6.337, i * 2.68, 0.512, 0.344, 0.066, iron, roof)
   }
 
+  // Warm wall fixtures and baked light pools keep the route readable on low settings.
+  for (const z of [-11, -5, 0, 5, 11]) {
+    frame(hall.w,z,-Math.PI/2)
+    const y = 4.64
+    box(0,y,0.21,0.76,0.42,0.21,dark,roof)
+    box(0,y,0.33,0.63,0.29,0.07,0xfff6da,neon)
+    add(halo,plane,0,y,0.38,3.8,3.2,1,0xffd69a)
+    frame(15.5,z)
+    base.elements[9] = Math.abs(z)>flat ? -Math.sign(z)*grade : 0
+    base.multiply(new T.Matrix4().makeRotationX(-Math.PI/2))
+    add(halo,plane,0,0,galleryFloor(15.5,z,0)+0.021,3.7,4.7,1,0x89653c)
+  }
   for (const b of [beam, wall, timber, paint, roof, pane, neon, halo]) b.emit(scene)
   for (const g of [geo, plane, reflector, bulb]) g.dispose()
-  const sun = new T.DirectionalLight(0xffefcf, 2.39)
+  const sun = new T.DirectionalLight(0xffecd0, 2.65)
   sun.position.set(-9, 22, 5)
   fitSun(sun, hall.w, hall.d, 6.65, 1536, 1.52)
-  scene.add(sun, new T.HemisphereLight(0xf3f2ef, 0xf8dcbc, 1.66))
+  scene.add(sun, new T.HemisphereLight(0xdce7fa, 0xf1d5b6, 1.33))
   scene.background = new T.Color(0xc8d3d8)
   scene.fog = new T.FogExp2(0xe5d9c6, 0.0065)
 }

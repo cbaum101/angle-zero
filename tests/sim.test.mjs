@@ -6,11 +6,11 @@ const warm = () => new Match(2, 2, false, false)
 function run(m, t) {
   for (let i = 0; i < Math.round(t / step); i++) m.tick()
 }
-test('the two rotationally symmetric launch arenas, all duel pairs have clearance, cover and reachable opponent', () => {
+test('the two team-symmetric launch arenas, all duel pairs have clearance, cover and reachable opponent', () => {
   for (const [map, field] of fields.slice(0, 2).entries()) {
     assert.ok(field.cover(0, 1.65, field.d - 2, 0, 0, -1) < field.d)
     for (const o of field.boxes)
-      assert.ok(field.boxes.some((b) => b.x === -o.x && b.z === -o.z && b.w === o.w && b.d === o.d && b.h === o.h))
+      assert.ok(field.boxes.some((b) => b.x === (map === 0 ? o.x : -o.x) && b.z === -o.z && b.w === o.w && b.d === o.d && b.h === o.h))
     const m = new Match(0, 2, false, true, undefined, map)
     for (const p of field.pairs) {
       m.reset()

@@ -1,3 +1,4 @@
+import { crossCover, gallery } from './crossline.ts'
 import { shops } from './depot'
 import { peers } from './transport'
 import { mirageRadar } from './mirageRadar'
@@ -104,6 +105,12 @@ function radar(m: Match) {
   c.strokeStyle = '#fff6'
   c.lineWidth = 0.17
   c.strokeRect(-field.w, -field.d, field.w * 2, field.d * 2)
+  if (field.boxes === crossCover) {
+    c.fillStyle = '#aa9989'
+    c.fillRect(gallery.edge,-gallery.end,field.w-gallery.edge,2*gallery.end)
+    c.fillStyle = '#f7ce68'
+    c.fillRect(gallery.edge,-gallery.flat,0.38,2*gallery.flat)
+  }
   for (const box of field.boxes) {
     c.fillStyle = box.h > 1.9 ? '#c5b9ad' : '#a99480'
     c.fillRect(box.x - box.w / 2, box.z - box.d / 2, box.w, box.d)

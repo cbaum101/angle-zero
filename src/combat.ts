@@ -1,3 +1,4 @@
+import { crossCover, gallery, grade, galleryFloor } from './crossline.ts'
 import { primaries } from './firearms.ts'
 import type { Match, Actor } from './sim.ts'
 import { box, distance, type Field } from './field.ts'
@@ -41,6 +42,7 @@ export function retention(
     ez = a.z + dz * end
   if (field.terrain ? field.terrain.cover(a.x, a.view, a.z, dx, dy, dz) <= end : ey < 0) return 0
   if (Math.abs(ex) >= field.w || Math.abs(ez) >= field.d) return 0
+  if (field.galleryHit(a.x,a.view,a.z,dx,dy,dz) <= end) return 0
   let loss = 0
   for (const b of field.boxes) {
     const w = b.w / 2,
@@ -158,7 +160,14 @@ export function markCover(m: Match, a: Actor, dist: number, dx: number, dy: numb
   } else if (y < 0.001) ny = 1
   else if (Math.abs(x) >= field.w - 0.001) nx = -Math.sign(x)
   else if (Math.abs(z) >= field.d - 0.001) nz = -Math.sign(z)
-  else
+  else if (field.boxes === crossCover && y <= galleryFloor(x,z,0.001)+0.001) {
+    if (x <= gallery.edge+0.001) nx = -1
+    else {
+      const slope = Math.abs(z)>gallery.flat ? grade*Math.sign(z) : 0
+      ny = 1/Math.hypot(1,slope)
+      nz = slope*ny
+    }
+  } else
     for (const b of field.boxes) {
       const X = Math.abs(x - b.x) - b.w / 2,
         Z = Math.abs(z - b.z) - b.d / 2

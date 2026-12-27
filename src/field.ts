@@ -3,7 +3,7 @@ import { terrains } from './terrain.ts'
 import pvp from './pvp14Cover.json' with { type: 'json' }
 import { primaries } from './firearms.ts'
 import { obstacles, yard } from './arena.ts'
-import { crossCover, hall } from './crossline.ts'
+import { crossCover, hall, gallery, galleryFloor, grade } from './crossline.ts'
 
 export type Point = { x: number; z: number; y?: number }
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -146,6 +146,7 @@ export class Field {
   }
   surface(x: number, y: number, z: number) {
     if (y < 0.04) return 'concrete'
+    if (this.boxes === crossCover && y <= galleryFloor(x,z,0.045)+0.045) return 'metal'
     const prop = this.boxes.find(
       (b) =>
         Math.abs(x - b.x) < b.w * 0.5 + 0.045 && Math.abs(z - b.z) < b.d * 0.5 + 0.045 && y < b.h + 0.045,
@@ -156,6 +157,10 @@ export class Field {
   }
   floor(x: number, z: number, maxY = 0.405, r = 0.33) {
     let y = this.terrain ? this.terrain.floor(x, z, maxY, r) : 0
+    if (this.boxes === crossCover) {
+      const deck = galleryFloor(x,z,r)
+      if (deck <= maxY+0.001) y = deck
+    }
     for (const o of this.near(x, z, r))
       if (o.h <= maxY + 0.001 && Math.abs(x - o.x) < o.w / 2 + r && Math.abs(z - o.z) < o.d / 2 + r)
         y = Math.max(y, o.h)
@@ -171,11 +176,30 @@ export class Field {
     return (
       Math.abs(x) <= this.w - r &&
       Math.abs(z) <= this.d - r &&
+      (this.boxes !== crossCover || galleryFloor(x,z,r) <= y+0.001) &&
       !this.terrain?.blocked(x, z, y, r, height) &&
       !this.near(x, z, r).some(
         (o) => o.h > y + 0.001 && Math.abs(x - o.x) < o.w * 0.5 + r && Math.abs(z - o.z) < o.d * 0.5 + r,
       )
     )
+  }
+  galleryHit(x:number,y:number,z:number,dx:number,dy:number,dz:number,margin=0,t=Infinity) {
+    if (this.boxes === crossCover) {
+      // Clip the ray to the inner wall, top and both inclined faces.
+      let enter = 0, exit = t
+      const clip = (distance: number, rate: number) => {
+        if (rate < 0) enter = Math.max(enter, -distance/rate)
+        else if (rate > 0) exit = Math.min(exit, -distance/rate)
+        else if (distance > 0) exit = -1
+      }
+      clip(x-this.w-margin,dx)
+      clip(gallery.edge-margin-x,-dx)
+      clip(y-gallery.height,dy)
+      clip(y+grade*(z-gallery.end),dy+grade*dz)
+      clip(y-grade*(z+gallery.end),dy-grade*dz)
+      if (enter <= exit) t = enter
+    }
+    return t
   }
   cover(x: number, y: number, z: number, dx: number, dy: number, dz: number, margin = 0) {
     let t = Math.min(
@@ -183,6 +207,7 @@ export class Field {
       dz ? (Math.sign(dz) * this.d - z) / dz : Infinity,
       this.terrain ? this.terrain.cover(x, y, z, dx, dy, dz, margin) : dy < 0 ? -y / dy : Infinity,
     )
+    t = this.galleryHit(x,y,z,dx,dy,dz,margin,t)
     const rx = x + dx * t,
       rz = z + dz * t
     const x0 = Math.min(x, rx) - margin,

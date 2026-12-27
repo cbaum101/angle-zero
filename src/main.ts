@@ -1811,8 +1811,8 @@ window.onmousemove = (e) => {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) return
   if (
     captured && e.isTrusted &&
-    ((Math.abs(dx + anchorX) < 2 && Math.abs(dy + anchorY) < 2) ||
-     (Math.abs(dx - anchorX) < 2 && Math.abs(dy - anchorY) < 2)) &&
+    ((Math.abs(dx + anchorX) < 6 && Math.abs(dy + anchorY) < 6) ||
+     (Math.abs(dx - anchorX) < 6 && Math.abs(dy - anchorY) < 6)) &&
     Math.hypot(anchorX, anchorY) > 120 &&
     ((e.clientX === 0 && e.clientY === 0) || (e.clientX === anchorX && e.clientY === anchorY))
   ) return
@@ -1820,7 +1820,7 @@ window.onmousemove = (e) => {
     0.002 * o.sensitivity * (1 - m.aim * (m.sniper && m.slot === 0 ? 0.74 : 0.26))
   // Reject a single extreme vertical packet before batching. Never cap the
   // frame total, so sustained movement and high polling rates keep full travel.
-  if (Math.abs(dy) >= Math.max(100, Math.min(360, 0.68 / scale))) return
+  if (Math.abs(dy) >= Math.min(240, 0.4 / scale)) return
   if (!lookPending) {
     lookScale = scale
     lookX = 0
