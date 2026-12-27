@@ -1,0 +1,148 @@
+/* Match the inspection camera's active region to the pointer hit area. */
+#armory {
+  --rail: clamp(17rem, 23vw, 34rem);
+  top: 13vh;
+  bottom: 11vh;
+}
+#loadout {
+  position: absolute;
+  inset: 0 auto 0 -0.4rem;
+  width: calc(var(--rail) + 1rem);
+  padding: 0.25rem 0.6rem 0.5rem 0.4rem;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #536681 transparent;
+  overscroll-behavior: contain;
+}
+#armory h2 {
+  margin: 0.35rem 0 1rem;
+}
+#list,
+#kit {
+  width: 100%;
+}
+#kit,
+#list .label {
+  padding-top: 0.45rem;
+}
+#list .label,
+#kit .label {
+  margin: 0 0 0.6rem;
+  font-size: 0.82rem;
+  color: #a4b6c9;
+}
+#kit .label.active,
+#kit .label:hover {
+  color: var(--accent);
+}
+#armory .pick {
+  padding: 0.54rem 0.8rem;
+  margin: 0 0 0.42rem;
+  background: linear-gradient(110deg, #33485b50, #27394c45);
+}
+#armory .pick.active {
+  color: #ffa270;
+  background: linear-gradient(110deg, #8843269e, #462e263d);
+  box-shadow: inset 3px 0 var(--accent);
+}
+#armory .pick small {
+  letter-spacing: 0.07em;
+  color: #96a6b9;
+}
+#armory .pick[aria-pressed='true'] small {
+  color: var(--cool);
+}
+#kit .samples {
+  margin: 0.12rem 0 0.7rem 0.33rem;
+  gap: 0.87rem;
+}
+#kit .samples button {
+  flex: 1;
+  height: 2rem;
+}
+#viewarea {
+  inset: 6% 0 29% calc(var(--rail) + 1.6rem);
+  touch-action: none;
+  background: radial-gradient(ellipse, #9bcfff10, transparent 75%);
+}
+#viewarea:focus-visible {
+  outline: 1px solid var(--cool);
+}
+#turntable {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 0.35rem;
+}
+#turntable button,
+#swatches .access {
+  background: #7bacc516;
+  border: 1px solid var(--line);
+  padding: 0 0.65rem;
+  height: 2rem;
+  font-size: 0.96rem;
+  letter-spacing: 0.12em;
+}
+#turntable button:hover,
+#swatches .access:hover {
+  border-color: var(--accent);
+}
+#turntable button:not(#recenter) {
+  width: 2rem;
+  padding: 0;
+  font:
+    600 1.35rem Barlow,
+    sans-serif;
+  letter-spacing: 0;
+}
+#swatches .access {
+  transform: none;
+  width: auto;
+}
+#armory .previewinfo {
+  left: calc(var(--rail) + 1.6rem);
+  bottom: 1.5%;
+}
+#armory #swatches {
+  align-items: center;
+  min-height: 2rem;
+}
+#finishName {
+  color: #b9d7ec;
+}
+#armory .previewinfo strong {
+  font-size: 3rem;
+  font-weight: 900;
+  transform: skew(-7deg);
+}
+@media (max-height: 670px) {
+  #armory .pick {
+    padding: 0.36rem 0.75rem;
+  }
+  #armory .previewinfo strong {
+    font-size: 2.2rem;
+  }
+  #armory #swatches {
+    margin: 0.7rem 0;
+  }
+}
+@media (max-height: 520px) {
+  #viewarea {
+    inset-block: 10% 32%;
+  }
+  #armory .previewinfo small:last-child {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  #armory {
+    --rail: 29vw;
+  }
+  #armory .pick {
+    font-size: 1.04rem;
+  }
+  #armory .pick small {
+    font-size: 0.72rem;
+  }
+}

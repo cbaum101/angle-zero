@@ -1,0 +1,152 @@
+#routes.routeLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.8em 1em;
+  background: #132234ec;
+  color: #e4f6ff;
+  border-left: 3px solid #86dcff;
+  font-size: 1.17rem;
+  letter-spacing: 0.1em;
+  margin-bottom: 0.35em;
+}
+#routes.routeLink:hover {
+  background: #24516b;
+}
+#routes small {
+  font-size: 0.82em;
+  color: #93cdf4;
+}
+#debug {
+  color: #7cfee0;
+}
+#mission:not(:empty) {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  transform: translateX(-50%);
+  font:
+    700 max(13px, 1.94vmin) Barlow,
+    sans-serif;
+  background: #081521db;
+  color: white;
+  padding: 0.48em 0.88em;
+  border-bottom: 2px solid #ff9352;
+  white-space: nowrap;
+  letter-spacing: 0.025em;
+}
+#hud.exploring :is(#roster, .score, .arena, #spawnGuard, #board) {
+  display: none;
+}
+#hud.exploring #mission {
+  top: 2%;
+}
+#hud #cash,
+.devMoney {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  color: #8bffcb;
+  letter-spacing: 0.045em;
+  text-shadow:
+    0 1px 2px #001611,
+    0 0 0.55em #4effa455;
+}
+#hud #cash {
+  background: linear-gradient(110deg, #04191dec, #11263440);
+  border-left: 2px solid #57feba;
+  padding: 0.05em 0.46em;
+  min-width: 3.2em;
+}
+#hud #cash:first-letter,
+.devMoney:first-letter {
+  color: #48f49e;
+  font-style: italic;
+}
+.devMoney {
+  font-size: 3rem;
+}
+#dialog:has(#bombMode) .pick {
+  padding-block: 0.72rem;
+}
+#dialog:has(#bombMode) .location {
+  height: 12rem;
+}
+#dialog:has(#bombMode) .row {
+  min-height: 3.15rem;
+}
+#dialog.survey {
+  width: min(93vw, 70rem);
+  padding: 0;
+  border-top: 3px solid #83e5ff;
+}
+.survey > h2,
+.survey > .label {
+  display: none;
+}
+.survey .close {
+  z-index: 2;
+  background: #07121eed;
+}
+.azSurvey {
+  height: min(58vh, 38rem);
+  background-position: center;
+  background-size: cover;
+  display: flex;
+  align-items: flex-end;
+  padding: 2rem;
+}
+.azSurvey h2 {
+  font-size: clamp(2.5rem, 8vh, 6rem);
+  margin: 0.2rem 0;
+  color: white;
+  line-height: 1.05;
+}
+.survey small,
+.azSurvey strong {
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #9fe6ff;
+}
+.azSurvey strong {
+  color: white;
+  word-spacing: 0.45em;
+}
+.surveyFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 1.7rem 2rem;
+}
+#dialog .surveyFoot p {
+  margin: 0.3em 0 0;
+  max-width: 55ch;
+  color: #e7f2fc;
+  line-height: 1.35;
+}
+#dialog #enterRoute {
+  min-width: 10rem;
+  width: auto;
+  margin: 0;
+}
+@media (max-width: 650px) {
+  .surveyFoot {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .azSurvey {
+    height: 40vh;
+  }
+}
+.briefFact {
+  display: block;
+  font:
+    500 clamp(12px, 1.8vmin, 18px) Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #e3efff;
+  text-shadow: 0 1px 4px black;
+}

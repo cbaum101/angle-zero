@@ -1,0 +1,510 @@
+#briefing {
+  position: fixed;
+  inset: 0;
+  text-transform: uppercase;
+  text-align: center;
+  background: linear-gradient(180deg, #06111b96, transparent 46%, transparent 67%, #020911bd);
+  text-shadow: 0 2px 9px #000;
+  letter-spacing: 0.15em;
+}
+.stageHead {
+  position: absolute;
+  inset: 5% 0 auto;
+  font-size: 1.3rem;
+  z-index: 1;
+  pointer-events: none;
+}
+.stageHead b {
+  display: block;
+  font: 900 6.7vmin var(--type);
+  letter-spacing: 0.01em;
+}
+.side0 {
+  --team: #83d4ff;
+  --base: #10345e;
+}
+.side1 {
+  --team: #ffac55;
+  --base: #783516;
+}
+.faction {
+  position: absolute;
+  inset: 0 50% 0 0;
+  width: 50%;
+  text-shadow: inherit;
+  background: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--base) 78%, transparent),
+    transparent 35%,
+    color-mix(in srgb, var(--base) 60%, transparent)
+  );
+  border-top: 4px solid var(--team);
+}
+.faction.side0 {
+  left: 50%;
+  right: 0;
+}
+.faction:hover,
+.faction:focus-visible {
+  color: white;
+  box-shadow: inset 0 -9vh 16vh -9vh var(--team);
+}
+.faction b,
+.faction small,
+.faction span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.faction b {
+  top: 21%;
+  font-size: 4.8vmin;
+  letter-spacing: 0.09em;
+  color: var(--team);
+}
+.faction small {
+  top: 27.3%;
+  font-size: 2vmin;
+}
+.faction span,
+#stageBack {
+  bottom: 5%;
+  padding: 1.15vh 2.2vw;
+  color: var(--team);
+  background: #081421df;
+  border: 1px solid currentColor;
+  font-size: 2.4vmin;
+}
+.faction:hover span {
+  color: #09121c;
+  background: var(--team);
+  border-color: var(--team);
+  text-shadow: none;
+}
+#stageBack {
+  position: absolute;
+  left: 2%;
+  bottom: 2.5%;
+  font-size: 1.9vmin;
+  --team: white;
+}
+#stageBack:hover {
+  background: #152738;
+}
+#deploy {
+  position: absolute;
+  left: 50%;
+  bottom: 3%;
+  transform: translateX(-50%);
+  width: 24vw;
+  min-width: 10rem;
+  max-height: 9vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.callsign {
+  position: absolute;
+  top: 22%;
+  transform: translateX(-50%);
+  background: #07111fdf;
+  border-bottom: 2px solid var(--team);
+  padding: 0.55vh 0.85vw;
+  color: var(--team);
+  font: 700 2vmin var(--type);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.callsign.local {
+  background: #fff;
+  color: #121b22;
+  text-shadow: none;
+}
+.pauseScene {
+  padding: 1rem;
+  background-size: cover;
+  background-position: 50%;
+  box-shadow: inset 0 -6rem 5rem #07101ee6;
+  margin-bottom: 1rem;
+}
+.pauseScene b {
+  display: block;
+  margin-top: 3.75rem;
+  font-size: 2rem;
+}
+.actions {
+  display: grid;
+  gap: 0.55rem;
+}
+.actions button {
+  margin: 0;
+  width: 100%;
+}
+#hud {
+  --unit: min(1vh, 0.79vw);
+  --side: #8bdcff;
+  --foe: #ffac55;
+}
+#hud.rogue {
+  --side: #ffb964;
+  --foe: #8bdcff;
+}
+#radar {
+  position: absolute;
+  top: 2.3%;
+  left: 1.45%;
+  width: calc(26.8 * var(--unit));
+  height: auto;
+  border-radius: 50%;
+  background: #101418cd;
+  border: 1.5px solid #ffffff9c;
+  box-shadow: 0 2px 10px #0004;
+}
+#hud .arena {
+  top: calc(30 * var(--unit));
+  left: 1.45%;
+  width: calc(26.8 * var(--unit));
+  text-align: center;
+  padding: 0;
+  background: none;
+  text-shadow:
+    0 1px 3px black,
+    0 0 6px #0009;
+  font-size: calc(var(--unit) * 1.94);
+}
+#hud .arena small {
+  display: block;
+  color: white;
+  font-size: calc(var(--unit) * 1.45);
+}
+#hud .score {
+  top: 0.7%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  width: calc(8.7 * var(--unit));
+  font-variant-numeric: tabular-nums;
+}
+#hud .score b,
+#hud #clock {
+  width: 100%;
+  padding: 0;
+  background: #0a111ae6;
+  height: calc(3 * var(--unit));
+  font-size: calc(2.53 * var(--unit));
+  line-height: 1.1;
+}
+#hud #clock {
+  grid-column: 1/-1;
+  grid-row: 1;
+  font-size: calc(2.16 * var(--unit));
+  line-height: 1.35;
+}
+#hud .score b {
+  border: none;
+  color: var(--side);
+}
+#hud #bScore {
+  color: var(--foe);
+}
+#hud .score span {
+  display: none;
+}
+#roster {
+  position: absolute;
+  inset: 0.7% 50% auto;
+  white-space: nowrap;
+}
+#roster div {
+  position: absolute;
+  right: calc(4.6 * var(--unit));
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 2px;
+}
+#roster div + div {
+  left: calc(4.6 * var(--unit));
+  right: auto;
+  flex-direction: row;
+}
+#roster span {
+  border: 1px solid var(--team);
+  border-bottom-width: 3px;
+  text-align: center;
+  width: calc(4.95 * var(--unit));
+  height: calc(4.95 * var(--unit));
+  background: linear-gradient(140deg, var(--base), #060f18d1);
+  color: var(--team);
+  font-size: calc(2.1 * var(--unit));
+  line-height: calc(4.2 * var(--unit));
+}
+#roster span.fallen {
+  filter: grayscale(1);
+  opacity: 0.56;
+}
+#hud #feed {
+  top: 7.6%;
+  right: 1.25%;
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: 0.45vh;
+  background: none;
+  padding: 0;
+  letter-spacing: 0;
+}
+#feed div {
+  display: flex;
+  align-items: center;
+  gap: 0.64em;
+  background: #0c111bdc;
+  border-radius: 3px;
+  border: 1.5px solid transparent;
+  padding: 0.45vh 0.78vw;
+  font-size: calc(1.89 * var(--unit));
+}
+#feed .own {
+  border-color: #fc573a;
+}
+#feed svg,
+#rack svg {
+  fill: currentColor;
+  stroke: none;
+  width: 3.4em;
+}
+#feed i {
+  font: 800 1.13em Arial;
+  margin-left: -0.45em;
+}
+#rack {
+  position: absolute;
+  right: 1.55%;
+  bottom: 12%;
+  text-align: right;
+  font-size: calc(2 * var(--unit));
+  filter: drop-shadow(0 1px 3px #0008);
+}
+#rack div {
+  margin-top: 1vh;
+  opacity: 0.64;
+}
+#rack div.current {
+  opacity: 1;
+}
+#rack svg {
+  width: 5em;
+  vertical-align: middle;
+}
+#rack b {
+  margin-left: 0.42em;
+  font-size: 0.92em;
+  vertical-align: top;
+}
+#rack small {
+  display: block;
+  font-size: 1em;
+  margin-right: 0.9em;
+}
+#hud #weapon,
+#hud #hp,
+#emblem,
+#cash {
+  position: absolute;
+  bottom: 3.3%;
+  background: none;
+  font-size: calc(var(--unit) * 4.3);
+  text-shadow:
+    0 2px 4px #000c,
+    0 0 9px #0007;
+  padding: 0;
+  min-width: 0;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+#hud #hp {
+  left: 28%;
+  transform: translateX(-50%);
+}
+#hud #hp b,
+#hud #weapon small {
+  display: none;
+}
+#hud #hp div {
+  height: 0.4vh;
+  background: #ffffff5c;
+  margin-top: 0.3vh;
+}
+#hud #hp i {
+  background: var(--side);
+}
+#hud #weapon {
+  right: 28%;
+  transform: translateX(50%);
+}
+#hud #weapon i {
+  font-size: 0.63em;
+  color: #fff;
+}
+#emblem {
+  left: 50%;
+  bottom: 2.4%;
+  transform: translateX(-50%);
+  color: var(--side);
+  border: 2px solid currentColor;
+  width: 6.4vmin;
+  height: 6.4vmin;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #0e1724c2;
+  transition: box-shadow 0.23s;
+}
+#emblem svg.az {
+  width: 72%;
+  height: auto;
+  color: inherit;
+  fill: currentColor;
+  stroke: none;
+}
+#emblem.flash {
+  box-shadow: 0 0 24px 3px currentColor;
+}
+#cash {
+  left: 2.4%;
+  font-size: calc(var(--unit) * 3.2);
+}
+#hud #tip {
+  top: 86%;
+  font-size: calc(var(--unit) * 1.77);
+  padding: 0.45vh 1vw;
+}
+body #fps:not(:empty),
+#hud #velocity:not(:empty) {
+  top: auto;
+  right: auto;
+  bottom: 9%;
+  left: 1.5%;
+  font-size: clamp(9px, 1.4vmin, 18px);
+}
+#hud #velocity:not(:empty) {
+  bottom: 12.4%;
+}
+#board {
+  position: absolute;
+  z-index: 10;
+  top: 48%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(82%, 142vh);
+  padding: 3.4vmin;
+  background: #091320ed;
+  backdrop-filter: blur(9px);
+  border-top: 2px solid var(--side);
+  box-shadow: 0 12px 48px #0006;
+  font-size: 2vmin;
+  letter-spacing: 0.045em;
+}
+.boardTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2vmin;
+}
+.boardTitle b {
+  font-size: 4.1vmin;
+}
+#board .sides {
+  gap: 2vmin;
+}
+#board section:only-child {
+  grid-column: 1/-1;
+}
+#board h3 {
+  margin: 0;
+  background: #0004;
+  color: var(--team);
+  border-left: 0.36vmin solid currentColor;
+  padding: 1vmin;
+  font-size: 2.7vmin;
+}
+#board .line {
+  display: grid;
+  grid-template-columns: 2.8fr 1.5fr 0.6fr 0.6fr 0.74fr;
+  padding: 1.06vmin 0.84vmin;
+  border-bottom: 1px solid #fff2;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#board .line :first-child {
+  text-align: left;
+}
+#board .line span {
+  color: #b6c6d1;
+}
+#board .self {
+  color: var(--team);
+  background: #ffffff17;
+}
+.boardFoot {
+  margin-top: 2vmin;
+  color: #b9cdd4;
+}
+#hud #hit {
+  transform-origin: center;
+  transform: translate(-50%, -50%) rotate(45deg);
+  width: clamp(22px, 3.6vmin, 36px);
+  --gap: clamp(6px, 1vmin, 10px);
+}
+#hud .squad {
+  z-index: 0;
+}
+#roster,
+#radar,
+#feed,
+#hud .arena,
+#hud .score {
+  z-index: 2;
+}
+#hud #tip {
+  top: 81%;
+  background: #0a1017a6;
+}
+#hud #roster span {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: end;
+  justify-content: end;
+  line-height: 1;
+  font-size: calc(1.57 * var(--unit));
+  padding: 0 0.15em 0.06em 0;
+}
+#roster svg {
+  position: absolute;
+  top: 4%;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--team);
+  stroke: none;
+  opacity: 0.78;
+  z-index: -1;
+}
+#roster span:not(.fallen) {
+  isolation: isolate;
+  text-shadow:
+    0 1px 3px black,
+    0 0 4px black;
+  color: #fff;
+}
+#hud #roster .fallen {
+  align-items: center;
+  justify-content: center;
+  font-size: calc(3 * var(--unit));
+  padding: 0;
+}
+#board:not([hidden]) ~ .squad {
+  visibility: hidden;
+}

@@ -1,0 +1,149 @@
+#hud:not(.running) #board .self > b:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.58vmin;
+}
+#hud:not(.running) #board .self .enamel {
+  width: 2.9vmin;
+  height: 2.9vmin;
+  margin-block: -0.45vmin;
+}
+#hud.running #recap,
+#hud #board:not([hidden]) ~ #recap,
+#hud:not(.running) #recap:not([hidden]) ~ #hint {
+  display: none;
+}
+#hud #recap {
+  position: absolute;
+  top: 66%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(50vw, 22em);
+  z-index: 3;
+  color: #fff;
+  font-size: clamp(11px, 1.88vmin, 22px);
+  letter-spacing: 0.045em;
+  background: linear-gradient(110deg, #151d28fc, #0b111de8);
+  box-shadow: 0 0.45em 1.5em #0004;
+  border-top: 2px solid #ff7052;
+}
+#recap .recapHeading,
+#recap .recapDamage {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.35em 0.8em;
+  color: #d1dee9;
+  background: #03080d75;
+}
+#recap .recapHeading strong,
+#recap .recapDamage span:first-child b {
+  color: #ff9076;
+}
+#recap .recapOpponent {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0.55em 0.8em;
+}
+#recap .recapOpponent b {
+  font-size: 1.55em;
+  line-height: 1.05;
+  display: block;
+}
+#recap .recapOpponent span {
+  color: #c8d3dc;
+}
+#recap .recapFace {
+  background: color-mix(in srgb, var(--team) 20%, #0a1220);
+  color: var(--team);
+  width: 2.95em;
+  border: 1px solid currentColor;
+}
+#recap svg {
+  display: block;
+  width: 100%;
+  stroke: none;
+  fill: currentColor;
+}
+#recap .recapOpponent > svg {
+  width: 32%;
+  margin-left: auto;
+  color: #e3ebf5;
+}
+#recap .recapDamage {
+  font-variant-numeric: tabular-nums;
+}
+#recap .recapDamage b {
+  color: #fff;
+  font-size: 1.2em;
+  margin-left: 0.3em;
+}
+#hud #recap.compact {
+  top: 62%;
+  left: 1.6%;
+  transform: none;
+  font-size: clamp(10px, 1.48vmin, 17px);
+  width: min(34vw, 23em);
+}
+#recap .recapDamage small {
+  display: block;
+  color: #a7bed4;
+  letter-spacing: 0;
+  font-size: 0.85em;
+}
+#hud #chain,
+#hud #salvage {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(110deg, #09101ce8, #1c2c3ce8);
+  color: #e7f6ff;
+  font: 700 clamp(11px, 1.85vmin, 18px) var(--type);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  top: 71%;
+  padding: 0.46em 1.2em;
+  border-bottom: 2px solid var(--side);
+  white-space: pre;
+}
+#hud #chain {
+  top: 19%;
+  color: #ffe5a4;
+  border-bottom-color: #f5bd5b;
+}
+#hud #chain:empty,
+#hud #salvage:empty,
+#hud #board:not([hidden]) ~ :is(#chain, #salvage) {
+  display: none;
+}
+#hud #drillPrompt {
+  position: absolute;
+  top: 11%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0b1725e8;
+  padding: 0.55em 1.1em;
+  font: 700 clamp(12px, 1.95vmin, 22px) var(--type);
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+  color: #e1ecf7;
+  border-bottom: 2px solid #e8b472;
+  white-space: pre;
+}
+#hud #drillPrompt.go {
+  color: #83ffc7;
+  border-color: currentColor;
+  background: #06221ef5;
+}
+#hud #sprayChart {
+  position: absolute;
+  right: 2%;
+  top: 31%;
+  width: 23vmin;
+  height: 23vmin;
+  border: 1px solid #7297ae;
+}
+#hud #board:not([hidden]) ~ :is(#drillPrompt, #sprayChart) {
+  display: none;
+}

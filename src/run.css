@@ -1,0 +1,216 @@
+.queue {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.45rem;
+}
+.queue button {
+  flex: 1;
+  padding: 0.7rem 0;
+  background: #111c28e0;
+  letter-spacing: 0.065em;
+  font-size: 1.2rem;
+  border-bottom: 2px solid transparent;
+}
+.queue button[aria-pressed='true'],
+.queue button:hover {
+  background: #23303cea;
+  border-color: var(--accent);
+}
+.queue i {
+  background: var(--accent);
+  font-style: normal;
+  font-size: 0.9em;
+  padding: 0 0.33em;
+  color: #111923;
+  margin-left: 0.28em;
+}
+.runGuide {
+  font-size: 1.1rem;
+  line-height: 1.42;
+  color: #d6e4ee;
+}
+.runGuide b {
+  color: white;
+  letter-spacing: 0.07em;
+  font-size: 1.25rem;
+}
+.runGuide kbd {
+  font: inherit;
+  color: var(--cool);
+}
+#hud.running > :not(#runHud):not(#cross):not(#board) {
+  display: none !important;
+}
+#runHud {
+  letter-spacing: 0.07em;
+  color: white;
+  font-size: 2.2vmin;
+  font-variant-numeric: tabular-nums;
+}
+.runStage,
+.runBest,
+.runTime,
+#runToast,
+#runHint {
+  position: absolute;
+  background: #081624db;
+  border-radius: 0.45vmin;
+  box-shadow: 0 0.3vmin 2vmin #0002;
+}
+.runStage,
+.runBest,
+.runTime {
+  top: 2.5vmin;
+  padding: 1.1vmin 2vmin;
+}
+.runStage {
+  left: 2.8vmin;
+  width: 27vmin;
+  border-left: 0.65vmin solid var(--tile);
+}
+.runStage b {
+  display: block;
+  font-size: 3vmin;
+}
+#runSteps {
+  display: flex;
+  gap: 0.33vmin;
+  margin: 0.7vmin 0 0.3vmin;
+}
+#runSteps i {
+  flex: 1;
+  height: 0.45vmin;
+  background: #ffffff47;
+}
+#runSteps .live {
+  background: var(--tile);
+}
+#runSteps .done {
+  background: white;
+}
+.runBest {
+  right: 2.8vmin;
+  text-align: right;
+}
+.runBest b {
+  margin-left: 0.6em;
+}
+.runBest small {
+  display: block;
+  margin-top: 0.3vmin;
+  color: #a4bfd5;
+}
+.runTime,
+#runToast,
+#runHint {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: pre;
+}
+.runTime {
+  padding: 0.85vmin 2.8vmin;
+  width: 22vmin;
+}
+.runTime b {
+  font-size: 4vmin;
+  line-height: 1.1;
+}
+.runTime div {
+  font-size: 2.65vmin;
+  color: #99ddff;
+}
+.runTime small {
+  font-size: 0.68em;
+}
+#runToast,
+#runHint {
+  bottom: 4vmin;
+  padding: 0.85vmin 2vmin;
+}
+#runToast {
+  top: 15vmin;
+  bottom: auto;
+  color: #ffc384;
+}
+#runHint:empty,
+#runToast:empty {
+  display: none;
+}
+.running #board {
+  width: min(76vmin, 80%);
+  top: 50%;
+  border-color: var(--cool);
+}
+.runSheet {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.06em;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+.runSheet > div {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  text-align: right;
+  padding: 0.54em;
+  border-bottom: 1px solid #fff2;
+  align-items: center;
+}
+.runSheet b {
+  text-align: left;
+}
+.runSheet > div:first-child,
+.runSheet small {
+  color: var(--cool);
+}
+.runSheet small {
+  display: block;
+  margin: 1em auto;
+  text-align: center;
+}
+.runSheet .here {
+  color: #ffae75;
+  background: #ff762117;
+}
+.finalTime {
+  font: 900 4rem var(--type);
+  text-align: center;
+  margin-bottom: 1rem;
+}
+@media (max-height: 740px) {
+  .config-grid .pick {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+  }
+  .config-grid .label {
+    margin: 0.5rem 0;
+  }
+  .runGuide p {
+    margin: 0.5rem 0;
+  }
+  .config-grid .location {
+    height: 12.8rem;
+  }
+}
+.runTime small {
+  display: inline;
+}
+.runBest small {
+  display: block;
+}
+#dialog:has(.finalTime) .runSheet > div {
+  padding: 0.32em 0.54em;
+}
+#dialog:has(.finalTime) .finalTime {
+  font-size: 3rem;
+  margin: 0;
+}
+#dialog:has(.finalTime) .primary {
+  margin-top: 0.45rem;
+}
+#dialog:has(.finalTime) h2 {
+  margin-bottom: 0.5rem;
+}
+#dialog:has(.finalTime) .runSheet small {
+  margin: 0.4rem;
+}

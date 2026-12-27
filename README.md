@@ -1,77 +1,64 @@
-<p align="center">
-  <img src="./assets/angle-zero-banner.svg" alt="ANGLE ZERO — Tactical Browser FPS. V0.1 Alpha coming soon." width="100%" />
-</p>
+<div align="center">
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Status-V0.1%20Alpha%20Coming%20Soon-C9964A?style=for-the-badge&labelColor=1A1610" alt="Status: V0.1 Alpha Coming Soon" />
-  <img src="https://img.shields.io/badge/Engine-Three.js%20%2B%20WebGL-2B3038?style=for-the-badge&labelColor=121417" alt="Engine: Three.js + WebGL" />
-  <img src="https://img.shields.io/badge/Language-TypeScript-3178C6?style=for-the-badge&labelColor=121417" alt="Language: TypeScript" />
-  <img src="https://img.shields.io/badge/First%20Map-Sandstone-B08958?style=for-the-badge&labelColor=1A1610" alt="First Map: Sandstone" />
-  <img src="https://img.shields.io/badge/Mode-NOVA%20vs.%20ROGUE-8C3D32?style=for-the-badge&labelColor=121417" alt="Mode: NOVA vs. ROGUE" />
-</p>
+<img src="docs/home.jpg" alt="ANGLE ZERO • NOVA versus ROGUE • Tactical browser FPS" width="100%">
 
-<p align="center">
-  <strong>A precision competitive 5v5 tactical FPS built for instant browser play with zero downloads.</strong>
-</p>
+**PUBLIC ALPHA  0.9** 　/　 **DESKTOP** 　/　 **SINGLE PLAYER + BOTS**
 
----
+[**Download the game**](https://github.com/cbaum101/angle-zero/raw/refs/heads/main/AngleZero.html)　 ·　 [Controls](#controls)　 ·　 [Run the server](cloud/README.md)　 ·　 [Report a bug](https://github.com/cbaum101/angle-zero/issues/new)
 
-## Overview
+</div>
 
-**ANGLE ZERO** is a competitive tactical shooter built around the **NOVA vs. ROGUE** faction conflict. Every system is engineered from the ground up for crisp, high-FPS browser gameplay: tight netcode targets, deterministic gunplay, and a presentation layer that stays sharp on modern desktop browsers.
+## Play your first match
 
-| Focus | Summary |
+Save **AngleZero.html** and open the downloaded file in Chrome or Edge with graphics acceleration enabled. Choose **Play local**, pick NOVA or ROGUE, then **Deploy**. For a quick match, open the 5v5 setup and drag the target down to 25.
+
+| Mode | Objective |
 | --- | --- |
-| **Fantasy** | Two rival operators. One contested site. Milliseconds decide the round. |
-| **Format** | Competitive 5v5 tactical FPS |
-| **Platform** | Instant browser play — no client download |
-| **Identity** | Dark tactical UI, sandstone theatres, precision gunfeel |
+| **Team deathmatch** | Race to 25, 50, 75 or 100 kills on Crossline or Relay Yard. Review squad stats and replay the last elimination. |
+| **Competitive C4** | Plant or defuse the bomb. The first team to win three rounds takes the match. |
+| **Warm-up** | Practice tracking, reaction time and recoil with no score pressure. |
+| **Highline** | Chain jumps through ten stages and improve your split times. |
 
----
+<img src="docs/crossline.jpg" alt="A first-person view of a bot match on Crossline" width="100%">
 
-## V0.1 Alpha — Sandstone Vertical Slice (In Active Development)
+## Controls
 
-The first playable slice locks the core loop on **Sandstone**: movement, gunplay, rendering, audio, bots, and HUD.
-
-| Pillar | What lands in V0.1 |
-| --- | --- |
-| **Movement** | Source-inspired acceleration, counter-strafing, and air control tuned for competitive peeks |
-| **Gunplay** | Deterministic recoil and spray patterns — learnable, readable, and skill-expressive |
-| **Rendering** | Full PBR desert-sandstone materials with crisp lighting and readable silhouettes |
-| **Audio** | Spatial Web Audio soundscape for footsteps, gunfire, and site reads |
-| **Opposition** | Offline tactical bots for solo practice and slice validation |
-| **HUD** | Clean competitive HUD: health, armor, ammo, radar, and round state without clutter |
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-| --- | --- |
-| **Language** | TypeScript |
-| **Renderer** | Three.js + WebGL |
-| **Tooling** | Vite |
-| **Audio** | Web Audio API |
-| **Multiplayer** | Colyseus *(planned)* |
-| **Hosting** | Cloudflare edge *(planned)* |
-
----
-
-## Roadmap
-
-| Phase | Focus | Status |
+| Movement | Combat | Equipment |
 | --- | --- | --- |
-| **01** | V0.1 Alpha — Sandstone Vertical Slice | In active development |
-| **02** | Real-Time Multiplayer & Anti-Cheat | Planned |
-| **03** | Progression, Skins & Operator Studio | Planned |
-| **04** | Public Beta | Planned |
+| **W A S D** Move | **Left mouse** Fire | **B** Weapon wheel |
+| **Space** Jump | **R** Reload | **E** Pick up a weapon |
+| **Ctrl** Crouch | **Tab** Scoreboard | **F** Inspect |
+| **P** Pause | **T** Cycle training drills | **H** Switch hands |
 
----
+## Arsenal
 
-## Stay Tuned
+Equip a finish, rotate your weapon and inspect the pattern up close. Cases use earned game currency. Items have no cash value.
 
-The playable **Sandstone V0.1 Alpha** browser build is dropping shortly. Watch this repository for the first public slice of **ANGLE ZERO**.
+<img src="docs/arsenal.jpg" alt="Bayonet finish and pattern preview in the Arsenal" width="100%">
 
-<p align="center">
-  <sub>ANGLE ZERO &nbsp;·&nbsp; TACTICAL BROWSER FPS &nbsp;·&nbsp; NOVA vs. ROGUE</sub>
-</p>
+## Saves and online features
+
+The download saves to the current browser. Keep the file in the same location to help preserve access to the save. A deployed Cloudflare Worker adds passkey registration and sync for levels, inventory, settings and the last match. Matches run locally against bots, including when signed in.
+
+## Build from source
+
+Use Node.js 24. Run the following commands from the project root.
+
+```sh
+npm ci
+npm test
+npm run build
+npm run preview
+```
+
+| Path | Contents |
+| --- | --- |
+| [src](src/) and [assets](assets/) | TypeScript game, rendering, audio, UI and original public art |
+| [online](online/) | Prebuilt web client for the Worker, including fonts and bundled assets |
+| [cloud](cloud/) | Passkey API, D1 schema and deployment guide |
+| [tests](tests/) | Simulation, progression, browser and account checks |
+| [AngleZero.html](AngleZero.html) | Self-contained guest game with third-party notices |
+
+The public edition uses original arenas and procedural weapon models. Private Map Lab conversions are excluded. Rebuild after editing source. The build writes to `dist/` and refreshes the committed client files.
+
+[Third-party notices](online/NOTICE.txt)

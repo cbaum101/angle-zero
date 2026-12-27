@@ -1,0 +1,44 @@
+#accountPanel {
+  background: linear-gradient(130deg, #203140, #09121c 75%);
+  color: white;
+  border: 1px solid #537286;
+  border-top: 3px solid #ff8849;
+  padding: 32px;
+  max-width: min(435px, 85vw);
+  font:
+    17px/1.5 Barlow,
+    sans-serif;
+  box-shadow: 0 20px 100px #0009;
+}
+#accountPanel::backdrop {
+  background: #000b;
+}
+#accountPanel h2 {
+  font: bold 38px 'Barlow Condensed';
+  text-transform: uppercase;
+  margin: 8px 0;
+}
+#accountPanel small,
+#accountPanel div {
+  color: #ffad73;
+}
+#accountPanel button {
+  padding: 11px 15px;
+  background: #294459;
+  color: white;
+  margin: 16px 6px 0 0;
+  font: bold 16px Barlow;
+}
+#accountPanel #register,
+#accountPanel #sync,
+#accountPanel button:hover {
+  background: #ff8d48;
+  color: #07101b;
+}
+#accountPanel [hidden],
+#account[hidden] {
+  display: none;
+}
+footer #account {
+  color: #ffad73;
+}

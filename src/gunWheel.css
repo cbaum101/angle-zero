@@ -1,0 +1,162 @@
+#dialog.gunWheel {
+  width: min(64rem, 95vw);
+  padding: 1.5rem 2rem;
+  background: radial-gradient(ellipse at 20% 60%, #243b4f, #101b28 60%, #0c131e);
+  border: 1px solid #6688a461;
+  border-top: 3px solid var(--accent);
+}
+.gunWheel h2 {
+  font-size: 2.45rem;
+  margin: 0.28rem 0 0.8rem;
+}
+.gunWheel section {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem 1.8rem;
+  align-items: center;
+}
+.azRing {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: min(52vh, 28rem);
+  margin: auto;
+}
+.azRing svg {
+  width: 100%;
+  height: 100%;
+}
+.azRing path {
+  fill: #0d1926;
+  stroke: #7f9bb459;
+  stroke-width: 0.22;
+  cursor: pointer;
+}
+.azRing path:hover {
+  fill: #283d53;
+}
+.azRing path.chosen {
+  fill: #77401f;
+  stroke: var(--accent);
+  stroke-width: 0.45;
+}
+.azRing button,
+.azRing strong {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  text-align: center;
+  gap: 0.22rem;
+  font-size: clamp(12px, 2.1vh, 28px);
+}
+.azRing button[aria-pressed='true'] {
+  color: #ffbb83;
+}
+.azRing strong {
+  left: 50%;
+  top: 50%;
+  font-size: 2.2rem;
+}
+.azRing small,
+.azQuick small,
+.azList small {
+  display: block;
+  color: #a8bfce;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+}
+.azRing button small {
+  color: var(--cool);
+}
+.azBrowse {
+  min-width: 0;
+}
+.azCaption {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.92rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #b2dcf2;
+}
+.azList {
+  height: min(49vh, 26rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #56728e #122639;
+}
+.azList button {
+  display: grid;
+  grid-template-columns: 31% 1fr 1rem;
+  text-align: left;
+  align-items: center;
+  gap: 0.95rem;
+  background: #96c8e90c;
+  border-bottom: 1px solid #56728e42;
+  width: 100%;
+  padding: 0.52rem 0.68rem;
+}
+.azList button:hover,
+.azList button[aria-pressed='true'],
+.azQuick button:hover {
+  background: #bddeff1f;
+  color: #ff995d;
+}
+.azList button:focus-visible {
+  outline-offset: -2px;
+}
+.azList img {
+  width: 100%;
+  height: 2.5rem;
+  object-fit: contain;
+}
+.azList small {
+  font-size: 0.8rem;
+  letter-spacing: 0.047em;
+  margin-top: 0.1rem;
+}
+.azList b {
+  color: var(--accent);
+}
+.azQuick {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.86rem;
+}
+.azQuick button {
+  padding: 0.6rem;
+  background: #99cdee12;
+  text-align: left;
+  padding-left: 1rem;
+}
+.azQuick #exitWheel {
+  text-align: center;
+  padding-left: 0.6rem;
+  background: var(--accent);
+  color: #09111c;
+}
+@media (max-width: 730px) {
+  .gunWheel section {
+    grid-template-columns: 42% 1fr;
+    gap: 0.7rem;
+  }
+  .azRing strong {
+    font-size: 1.15rem;
+  }
+  .azRing button {
+    font-size: 1rem;
+  }
+  .azList button {
+    gap: 0.35rem;
+    grid-template-columns: 23% 1fr 1rem;
+  }
+  .azQuick button {
+    font-size: 1rem;
+  }
+  .azList small {
+    letter-spacing: 0;
+  }
+}

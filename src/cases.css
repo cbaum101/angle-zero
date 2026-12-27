@@ -1,0 +1,798 @@
+#caseDesk {
+  position: absolute;
+  inset: 0;
+  padding: 10vh var(--pad) 8.3vh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 62% -32%, #203348, transparent 66%), #0a111b;
+  color: #eff5ff;
+  --edge: #28394b;
+  --quiet: #a6bbcf;
+}
+#caseDesk small {
+  display: block;
+  font-family: Barlow, sans-serif;
+  font-size: 0.84rem;
+  letter-spacing: 0.06em;
+  color: var(--quiet);
+}
+#caseDesk button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  letter-spacing: 0.045em;
+  padding: 0.63rem 1.04rem;
+  white-space: nowrap;
+  font-size: 1.1rem;
+  border-radius: 5px;
+}
+#caseDesk button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#caseDesk button:hover:not(:disabled) {
+  filter: brightness(1.16);
+}
+#caseDesk button.current {
+  color: #fff;
+  background: #2a4057;
+}
+#caseDesk .mainBtn,
+#caseDesk .blueBtn,
+#caseDesk .sellBtn {
+  font-size: 1.17rem;
+  min-width: 10rem;
+  color: #fff;
+  padding: 0.78rem 1.45rem;
+}
+#caseDesk .mainBtn {
+  color: #1c130b;
+  background: linear-gradient(100deg, #ff722b, #ffab4b);
+}
+#caseDesk .blueBtn {
+  background: #314962;
+}
+#caseDesk .sellBtn {
+  background: #195747;
+  color: #adffe1;
+}
+.caseBar,
+.caseBody,
+.caseFilters,
+.caseRow,
+.amounts,
+.costLine,
+.itemMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.caseBar {
+  min-height: 8.4vh;
+  border-bottom: 1px solid var(--edge);
+  gap: 0.6rem;
+}
+.caseBar > span {
+  font-size: 1.05rem;
+  padding: 0 0.75rem;
+}
+.caseBar > .tokenCount {
+  color: var(--cool);
+  border-inline: 1px solid var(--edge);
+}
+.azCoin {
+  color: #ffd16b;
+  white-space: nowrap;
+}
+.caseBar > .azCoin,
+.costLine > .azCoin {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.47em;
+}
+.caseBar > .azCoin:before,
+.costLine > .azCoin:before {
+  content: '';
+  width: 0.84em;
+  height: 0.84em;
+  background: linear-gradient(45deg, #cf761d, #ffdc74);
+  border-radius: 50%;
+  border: 1px solid #ffe69d;
+  box-shadow: inset 0 0 0 2px #ae702d;
+}
+.caseBar i,
+.dropRail > b i {
+  display: inline-block;
+  width: 0.53em;
+  height: 0.53em;
+  border-radius: 50%;
+  color: #ff8c41;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+}
+.caseBody {
+  min-height: 0;
+  flex: 1;
+  align-items: stretch;
+  gap: 1.7rem;
+}
+.casePage,
+.dropRail {
+  padding: 1.3rem 0;
+  overflow: auto;
+  scrollbar-color: #40566c transparent;
+  scrollbar-width: thin;
+}
+.casePage {
+  flex: 1;
+  min-width: 0;
+  padding-right: 0.65rem;
+}
+.dropRail {
+  width: 16%;
+  border-right: 1px solid var(--edge);
+  padding-right: 1.2rem;
+}
+.dropRail > b {
+  display: flex;
+  gap: 0.65em;
+  align-items: center;
+  font-size: 1.12rem;
+  letter-spacing: 0.09em;
+}
+.dropRail > b i {
+  color: #6ce7bf;
+}
+.dropRail > small {
+  margin: 0.22rem 0 1rem 1.45rem;
+  text-transform: uppercase;
+}
+.dropRail > div {
+  display: flex;
+  align-items: center;
+  padding: 0.55rem 0.3rem;
+  gap: 0.26rem;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 18%, #101b28), #14202d);
+  border-left: 2px solid var(--tone);
+  border-radius: 4px;
+  margin-bottom: 0.48rem;
+}
+.dropRail .itemArt {
+  width: 44%;
+  height: 3.5rem;
+}
+.dropRail strong {
+  font-size: 1.04rem;
+}
+.dropRail .azCoin {
+  font-size: 0.8rem;
+}
+.dropRail > .noHistory {
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  padding: 2rem 0.9rem;
+  border: 1px dashed #354555;
+  background: #101b28;
+  color: #90a6bb;
+  gap: 0.6rem;
+}
+.noHistory svg {
+  width: 2.2rem;
+}
+.noHistory strong {
+  color: #d4e1ec;
+}
+#caseDesk p {
+  color: var(--quiet);
+  line-height: 1.5;
+  font-size: 1rem;
+  margin: 0.95rem 0;
+}
+.caseFilters {
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+#caseDesk .caseFilters .giftLink {
+  background: #463528;
+  color: #ffbd7a;
+  border: 1px solid #9a5b30;
+}
+.caseGrid,
+.dropGrid,
+.rewardGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1rem;
+}
+#caseDesk button.chooseCase {
+  display: block;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+  transition:
+    transform 0.2s,
+    filter 0.2s;
+}
+#caseDesk .chooseCase:hover {
+  transform: translateY(-3px);
+  color: white;
+}
+.caseCover,
+.dropCard,
+.detailHero,
+.rewardGrid > article,
+.strip > div {
+  background:
+    radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--tone) 20%, transparent), transparent 70%),
+    linear-gradient(145deg, #1b2a3c, #101a27);
+  border: 1px solid #2a3b50;
+  border-radius: 8px;
+}
+.caseCover {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+}
+#caseDesk .caseCover small {
+  font-size: 0.76rem;
+  letter-spacing: 0.12em;
+  color: var(--tone);
+  margin: 0.8rem 0 0;
+}
+.chest {
+  display: block;
+  width: 100%;
+  height: clamp(7rem, 15.5vh, 16rem);
+}
+#caseDesk .chest svg,
+#caseDesk .heroCrate svg,
+#caseDesk .itemArt svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke: none;
+  stroke-width: 1;
+  fill: none;
+}
+.caseCover strong {
+  font-size: 1.42rem;
+  letter-spacing: 0.03em;
+}
+.costLine {
+  background: #080f1b78;
+  margin-top: 0.74rem;
+  padding: 0.63rem 0.83rem;
+  font:
+    600 0.94rem Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.costLine > span + span {
+  font-size: 0.87rem;
+  color: #a9bdce;
+}
+.costLine i {
+  margin-left: auto;
+  color: var(--tone);
+  font:
+    700 1.3rem/1 Barlow,
+    sans-serif;
+}
+.caseRow {
+  flex-wrap: wrap;
+  margin: 0.68rem 0;
+}
+.caseRow b {
+  font-size: 1.4rem;
+  letter-spacing: 0.04em;
+}
+#caseDesk h2 {
+  font-size: clamp(2rem, 5vh, 4.1rem);
+  line-height: 1;
+  margin: 0.48rem 0 1.1rem;
+}
+.detailHero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  padding: 1rem;
+  min-height: 28vh;
+  background:
+    radial-gradient(ellipse at 28% 60%, color-mix(in srgb, var(--tone) 27%, transparent), transparent 55%),
+    repeating-linear-gradient(120deg, #a5cbfe04 0 1px, transparent 1px 9px), #121e2d;
+}
+.heroCrate {
+  width: 39%;
+  height: 25vh;
+}
+.detailHero > div + div {
+  width: 52%;
+}
+.probBar {
+  display: flex;
+  border-radius: 4px;
+  gap: 3px;
+  height: 0.44rem;
+  margin-bottom: 1rem;
+  overflow: hidden;
+}
+.amounts {
+  gap: 0.29rem;
+}
+#caseDesk .amounts button {
+  background: #0b1522;
+  padding: 0.48rem 1.07rem;
+}
+#caseDesk .amounts .current {
+  box-shadow: inset 0 0 0 1px var(--tone);
+  color: var(--tone);
+}
+.detailHero .caseRow {
+  margin-bottom: 0;
+}
+.dropGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(17%, 19rem), 1fr));
+  gap: 0.83rem;
+}
+.dropCard {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 0.66rem 0.7rem 0.88rem;
+  gap: 0.27rem;
+  min-width: 0;
+  border-bottom: 2px solid var(--tone);
+  font-size: 0.92rem;
+}
+.itemMeta {
+  color: var(--tone);
+  font-size: 0.84rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+  width: 100%;
+  justify-content: space-between;
+}
+.itemMeta b {
+  color: white;
+  font-size: 1.22rem;
+}
+.itemMeta span {
+  overflow-wrap: anywhere;
+}
+.dropCard .itemArt {
+  height: 9.3vh;
+  width: 100%;
+}
+.dropCard strong {
+  font-size: 1.3rem;
+}
+#caseDesk .itemMeta button,
+#caseDesk .equipBtn {
+  font-size: 0.93rem;
+  padding: 0.32rem 0.52rem;
+  background: #0a111b92;
+}
+#caseDesk .equipBtn {
+  margin-top: 0.46rem;
+  color: #99d7ff;
+}
+#caseDesk .marked {
+  color: #0a111b;
+  background: var(--cool);
+}
+.dropCard:has(.marked) {
+  outline: 2px solid var(--cool);
+}
+.rewardGrid {
+  grid-template-columns: repeat(3, 1fr);
+  margin: 2rem 0;
+}
+.rewardGrid > article {
+  --tone: #78caff;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.9rem;
+}
+.rewardGrid > article:first-child {
+  --tone: #ff934c;
+}
+.rewardGrid svg {
+  color: var(--tone);
+  width: 3.3rem;
+}
+.rewardGrid strong {
+  font-size: 2.1rem;
+  margin-top: 1.5rem;
+}
+#caseDesk .rewardGrid p {
+  margin-bottom: 2rem;
+}
+.rewardGrid button {
+  margin-top: auto;
+}
+.caseNotice {
+  background: #103935;
+  color: #91ffd9;
+  padding: 0.7rem 1rem;
+  border-radius: 5px;
+  margin-bottom: 0.8rem;
+}
+.spinWrap,
+.confirmSale,
+.outcome {
+  text-align: center;
+  margin: 3vh auto 0;
+}
+.confirmSale {
+  margin-top: 12vh;
+  max-width: 40rem;
+  padding: 3rem;
+  background: #162435;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.confirmSale .caseRow,
+.outcome .caseRow {
+  justify-content: center;
+}
+.solo .dropCard {
+  max-width: 42rem;
+  width: 100%;
+  margin: auto;
+  padding: 1rem;
+}
+.solo .itemArt {
+  height: 21vh;
+}
+.solo .itemMeta {
+  justify-content: center;
+  font-size: 1.04rem;
+}
+.special .dropCard:has(.itemArt) {
+  background: radial-gradient(ellipse at center, #e6973059, transparent 65%), #161d28;
+}
+.outcome:not(.solo) .dropGrid {
+  grid-template-columns: repeat(auto-fit, minmax(17%, 1fr));
+}
+.spinWrap {
+  margin: 0 auto;
+  width: min(100%, 128vh);
+  padding: 1.4vh 1.2vw;
+  border-radius: 13px;
+  background: linear-gradient(120deg, #243c54, #152131 60%, #22364d);
+  border: 1px solid #577089;
+  box-shadow:
+    inset 0 1px #91adca55,
+    inset 0 -4px #0d1723,
+    0 12px 25px #04080e66;
+}
+.slotHeader {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  font-weight: bold;
+  text-transform: uppercase;
+  font-size: clamp(12px, 1.25vw, 20px);
+  letter-spacing: 0.06em;
+}
+.slotHeader span {
+  justify-self: start;
+}
+.slotHeader button {
+  justify-self: end;
+}
+.slotHeader b {
+  color: #ffce84;
+  text-shadow: 0 0 18px #ff852580;
+  letter-spacing: 0.14em;
+  font-size: 0.82em;
+}
+#caseDesk .spinWrap p {
+  margin: 0.8vh 0 0;
+  font-size: clamp(12px, 1vw, 16px);
+}
+.reels {
+  height: 45vh;
+  display: flex;
+  gap: 0.5rem;
+  margin: 1.6vh auto;
+  position: relative;
+  background: #080e17;
+  border-radius: 8px;
+  box-shadow:
+    0 1px #89a9cb59,
+    0 -1px #000,
+    0 -3px 12px #0005;
+  padding: 0.4rem;
+}
+.drums {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 0.4rem;
+}
+.drums:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #080e17ec, transparent 17% 83%, #080e17ec);
+}
+.drums:before {
+  content: '';
+  position: absolute;
+  inset: -0.4rem 50%;
+  width: 2px;
+  background: #fff6d5;
+  box-shadow:
+    0 0 5px #ffad37,
+    0 0 13px #ff8225;
+  z-index: 1;
+}
+.reel {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background: #101925;
+}
+.reel > b {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  color: #f9d298;
+  background: #111b29ed;
+  padding: 0.3em 0.45em;
+  border-left: 3px solid #fc9b47;
+  text-transform: uppercase;
+  font-size: clamp(10px, 0.95vw, 16px);
+  letter-spacing: 0.08em;
+}
+.strip {
+  position: absolute;
+  display: flex;
+  left: 50%;
+  height: 100%;
+  width: 16%;
+  animation: spinX var(--duration) cubic-bezier(0.17, 0.52, 0.21, 1) both;
+}
+.double .strip {
+  width: 27%;
+}
+.strip > div {
+  flex: none;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  color: var(--tone);
+  background: linear-gradient(180deg, #162234, color-mix(in srgb, var(--tone) 24%, #0e1926));
+  border: 2px solid #0a111b;
+}
+.strip > [data-stop] {
+  animation: landed 0.15s var(--duration) forwards;
+}
+.strip .itemArt {
+  height: 68%;
+}
+.wearBars,
+.seedSwatch {
+  display: flex;
+  gap: 4px;
+  height: 45%;
+  transform: skew(-16deg);
+}
+.wearBars i {
+  width: 0.65em;
+  background: currentColor;
+  box-shadow: 0 0 10px color-mix(in srgb, currentColor 35%, transparent);
+}
+.seedSwatch {
+  width: 41%;
+  border-radius: 4px;
+  background: repeating-linear-gradient(var(--angle), #75c6fc 0 6px, #456b98 6px 11px, #294663 11px 14px);
+}
+@keyframes landed {
+  to {
+    box-shadow:
+      inset 0 0 0 2px #ffb758,
+      inset 0 0 21px #ff963b44;
+  }
+}
+@keyframes spinX {
+  from {
+    transform: translateX(-350%);
+  }
+  to {
+    transform: translateX(-1750%);
+  }
+}
+@media (max-width: 760px) {
+  .strip {
+    width: 26%;
+  }
+  .double .strip {
+    width: 46%;
+  }
+  .slotHeader b {
+    display: none;
+  }
+  .slotHeader {
+    grid-template-columns: 1fr 1fr;
+  }
+  .reel > b {
+    font-size: 9px;
+    padding: 0.15em;
+  }
+}
+@media (max-aspect-ratio: 3/2) {
+  .dropRail {
+    display: none;
+  }
+  .caseGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  header {
+    gap: 1rem;
+  }
+  nav {
+    gap: 0.5rem;
+  }
+  .icon + .icon {
+    margin-left: 0;
+  }
+}
+@media (max-width: 1030px) {
+  header {
+    gap: 0.7rem;
+  }
+  nav {
+    gap: 0;
+    margin: 0;
+  }
+  .icon + .icon {
+    margin-left: 0;
+  }
+  .caseBody {
+    gap: 0.6rem;
+  }
+  .dropRail {
+    display: none;
+  }
+  .caseGrid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 780px) {
+  .profile {
+    display: none;
+  }
+  .caseGrid,
+  .dropGrid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .caseBar > span:not(.azCoin) {
+    display: none;
+  }
+  #caseDesk button {
+    padding: 0.5rem;
+  }
+  .heroCrate {
+    width: 30%;
+  }
+  .detailHero > div + div {
+    width: 67%;
+  }
+  .rewardGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.itemArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: lighten;
+}
+.solo .dropCard:has(img) {
+  background: #101923;
+}
+.outcome.animated .dropCard {
+  animation: arrive 0.3s ease-out;
+}
+.reels.goldFlash:before,
+.reels.goldFlash:after {
+  display: none;
+}
+.exclusiveFlash {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  background: radial-gradient(ellipse at center, #8d5217, transparent 65%);
+  color: #ffda7d;
+  font-size: 2rem;
+  letter-spacing: 0.13em;
+  animation: arrive 0.45s ease-out;
+}
+#caseDesk .studioBack {
+  color: var(--cool);
+}
+@media (max-aspect-ratio: 3/2) {
+  .caseBar {
+    gap: 0.18rem;
+  }
+  .caseBar > span {
+    padding: 0 0.38rem;
+  }
+  #caseDesk button {
+    padding: 0.54rem 0.69rem;
+  }
+  .dropGrid {
+    grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  }
+}
+#caseDesk .restoreBtn {
+  background: #173b32;
+  color: #97fbc9;
+  margin-top: 0.28rem;
+  padding: 0.46rem 0.63rem;
+  font-size: 1rem;
+  max-width: 100%;
+  white-space: normal;
+}
+#caseDesk .azCoin {
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 12px #f6b73d40;
+}
+#caseDesk .azCoin:before {
+  display: none;
+}
+.spinWrap .strip {
+  will-change: transform;
+  backface-visibility: hidden;
+}
+.spinWrap .strip > div {
+  overflow: hidden;
+  contain: paint;
+  border-bottom: 3px solid var(--tone);
+}
+.spinWrap .strip strong {
+  width: 100%;
+  font-size: clamp(10px, 1.08vw, 17px);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.spinWrap .strip .itemArt {
+  width: 100%;
+  min-height: 0;
+}
+@media (max-height: 580px) {
+  #caseDesk .spinWrap {
+    margin-top: 0.25rem;
+  }
+  #caseDesk .spinWrap h2 {
+    font-size: 1.55rem;
+    margin: 0.25rem auto;
+  }
+  #caseDesk .spinWrap p {
+    margin-top: 0.25rem;
+  }
+  .reels {
+    margin: 1.5vh auto;
+  }
+}

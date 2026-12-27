@@ -1,0 +1,584 @@
+import { drawObjective } from './objectiveFx'
+import { drawDrops } from './combatFx'
+import { buildCourse, previewCamera, previewTarget } from './course'
+import { blood } from './splatter'
+import * as T from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { FirstPersonBody } from './body'
+import { buildCrossline } from './crossline'
+import { Guard } from './guard'
+import type { Item } from './vault'
+import { Arsenal, showcase, gloveShowcase } from './weapons'
+import { buildArena } from './arena'
+import { clamp, type Match } from './sim'
+
+export const canvas = document.querySelector<HTMLCanvasElement>('#world')!
+type Backend = T.WebGLRenderer | import('three/webgpu').WebGPURenderer
+let renderer: Backend
+const worlds: T.Scene[] = []
+const actors = new T.Group()
+// One draw for soft occlusion under grounded operators. This also anchors
+// their feet when dynamic sun shadows are disabled.
+function contactShadows() {
+  const pixels = new Uint8Array(64 * 64 * 4)
+  for (let i = 0; i < 4096; i++) {
+    const d = (((i % 64) - 31.5) ** 2 + (Math.floor(i / 64) - 31.5) ** 2) / 1024
+    pixels[i * 4 + 3] = 130 * Math.max(0, 1 - d) ** 3
+  }
+  const map = new T.DataTexture(pixels, 64, 64)
+  map.magFilter = T.LinearFilter
+  map.needsUpdate = true
+  const mesh = new T.InstancedMesh(
+    new T.PlaneGeometry(1.42, 1.21).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+    9,
+  )
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.frustumCulled = false
+  mesh.count = 0
+  return mesh
+}
+const contacts = contactShadows()
+const contact = new T.Matrix4()
+actors.add(contacts)
+const body = new FirstPersonBody()
+actors.add(body.root, blood.root)
+export const thumbnails: string[] = []
+const squad: HTMLSpanElement[] = []
+const labelX = new Float32Array(4),
+  labelY = new Float32Array(4)
+const anchor = new T.Vector3()
+let current = -1
+const camera = new T.PerspectiveCamera(70, 1, 0.045, 130)
+const hand = new T.Scene(),
+  eyes = new T.PerspectiveCamera(60, 1, 0.012, 5)
+const studio = new T.Scene(),
+  lens = new T.PerspectiveCamera(35, 1, 0.01, 30)
+let model: T.Group,
+  weapon: Arsenal,
+  lamps: T.Mesh[] = [],
+  guards: Guard[] = []
+export const spin = { x: 0, y: 0, zoom: 1 }
+let index = 0,
+  lastKey = '',
+  aspect = 1.7778
+export let gpu = false
+let lean = false
+const materials: { mesh: T.Mesh; detail: T.MeshStandardMaterial; fast: T.MeshLambertMaterial }[] = []
+export function performanceMode(enabled: boolean) {
+  lean = enabled
+  if (handKey) handKey.castShadow = !lean
+  for (const entry of materials) entry.mesh.material = enabled ? entry.fast : entry.detail
+}
+const impacts: Array<{ mesh: T.Mesh; life: number }> = []
+export function impact(x: number, y: number, z: number) {
+  const dot = impacts[index++ % impacts.length]
+  dot.mesh.position.set(x, y, z)
+  dot.mesh.visible = true
+  dot.life = 0.38
+}
+export function resize(scale: number, ratio: string, shadows: boolean, playing: boolean) {
+  if (!renderer) return
+  const w = window.innerWidth,
+    h = window.innerHeight
+  aspect =
+    !playing || ratio === 'Native' ? w / h : ratio.includes('4:3') ? 4 / 3 : ratio === '16:10' ? 1.6 : 16 / 9
+  const fit = ratio.includes('stretch') && playing ? w / h : aspect
+  const width = Math.min(w, h * fit),
+    height = width / fit
+  canvas.style.width = width + 'px'
+  canvas.style.height = height + 'px'
+  const px = Math.min(devicePixelRatio, 1.5) * scale
+  const rw = Math.round(height * aspect * px),
+    rh = Math.round(height * px)
+  if (canvas.width !== rw || canvas.height !== rh) renderer.setSize(rw, rh, false)
+  renderer.shadowMap.enabled = shadows
+  for (const c of [camera, eyes, lens]) {
+    c.aspect = aspect
+    c.updateProjectionMatrix()
+  }
+  eyes.fov = (2 * Math.atan(Math.tan(Math.PI / 6) * Math.max(1, 1.6 / aspect)) * 180) / Math.PI
+  eyes.updateProjectionMatrix()
+}
+let handKey: T.DirectionalLight | undefined
+function studioLight(s: T.Scene) {
+  const key = new T.DirectionalLight(0xffeee5, 2.35),
+    edge = new T.DirectionalLight(0x9bccff, 3.1)
+  key.position.set(-3, 4, 2)
+  edge.position.set(3, 1, -3)
+  if (s === hand) {
+    // A camera-space light keeps the tiny bevels and glove contacts sharp.
+    // Skip this second depth pass on the performance preset.
+    handKey = key
+    key.castShadow = !lean
+    key.target.position.z = -0.52
+    s.add(key.target)
+    const shadow = key.shadow
+    shadow.mapSize.set(768, 768)
+    Object.assign(shadow.camera, { left: -0.92, right: 0.92, top: 0.92, bottom: -0.92, near: 3, far: 8 })
+    shadow.camera.updateProjectionMatrix()
+    shadow.normalBias = 0.0014
+    shadow.bias = -0.00014
+    shadow.radius = 1.25
+    shadow.intensity = 0.74
+  }
+  s.add(new T.HemisphereLight(0xffffff, 0x9c92ad, 1.35), key, edge)
+}
+export async function initialize() {
+  let env: T.Texture | undefined
+  const room = new RoomEnvironment()
+  if (
+    (location.protocol !== 'file:' || location.search === '?renderer=webgpu') &&
+    navigator.gpu &&
+    location.search !== '?renderer=webgl' &&
+    (await navigator.gpu
+      .requestAdapter()
+      .then((a) => !!a && (!a.info?.isFallbackAdapter || location.search === '?renderer=webgpu'))
+      .catch(() => false))
+  ) {
+    try {
+      const api = await import('three/webgpu')
+      const device = new api.WebGPURenderer({ canvas, antialias: true, alpha: false })
+      await device.init()
+      const pm = new api.PMREMGenerator(device)
+      env = pm.fromScene(room, 0.035).texture
+      pm.dispose()
+      renderer = device
+      gpu = !!(device.backend as any).isWebGPUBackend
+    } catch (e) {
+      console.warn('GPU init failed', e)
+    }
+  }
+  if (!renderer) {
+    renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    const pm = new T.PMREMGenerator(renderer)
+    env = pm.fromScene(room, 0.035).texture
+    pm.dispose()
+  }
+  room.dispose()
+  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.1
+
+  weapon = new Arsenal()
+  weapon.set(0, 0, 0)
+  hand.add(weapon.root)
+  for (const s of [hand, studio]) {
+    studioLight(s)
+    s.environment = env!
+    s.environmentIntensity = 0.85
+  }
+  studio.background = new T.Color(0x101923)
+  for (let i = 0; i < 9; i++) {
+    const g = new Guard()
+    g.root.visible = false
+    actors.add(g.root)
+    guards.push(g)
+    const tag = document.createElement('span')
+    tag.className = 'squad'
+    tag.hidden = true
+    document.getElementById('hud')!.appendChild(tag)
+    squad.push(tag)
+    const spark = new T.Mesh(new T.OctahedronGeometry(0.096), new T.MeshBasicMaterial({ color: 0xffdf8e }))
+    g.root.add(spark)
+    spark.position.set(0, 1.44, 0.93)
+    lamps.push(spark)
+  }
+  const geo = new T.IcosahedronGeometry(0.055),
+    mat = new T.MeshBasicMaterial({ color: 0xffdc8e })
+  for (let i = 0; i < 18; i++) {
+    const mesh = new T.Mesh(geo, mat)
+    actors.add(mesh)
+    mesh.visible = false
+    impacts.push({ mesh, life: 0 })
+  }
+  prepareMap(0)
+  weapon.update(0, 0, { inspect: 0, reload: 0, draw: 0, land: 0, kick: 0, speed: 0, aim: 0, swing: 0 })
+  renderer.render(hand, eyes)
+}
+export function prepareMap(map: number) {
+  if (thumbnails[map]) return
+  const world = (worlds[map] = new T.Scene())
+  if (map === 0) buildCrossline(world)
+  else if (map === 2) buildCourse(world)
+  else buildArena(world)
+  world.traverse((mesh) => {
+    if (!(mesh instanceof T.Mesh) || !(mesh.material instanceof T.MeshStandardMaterial)) return
+    const detail = mesh.material
+    const map = detail.map?.clone() ?? null
+    if (map) {
+      map.anisotropy = 1
+      map.needsUpdate = true
+    }
+    const fast = new T.MeshLambertMaterial({
+      map,
+      vertexColors: detail.vertexColors,
+      color: detail.color,
+      side: detail.side,
+    })
+    materials.push({ mesh, detail, fast })
+    if (lean) mesh.material = fast
+  })
+  renderer.setSize(480, 256, false)
+  camera.aspect = 480 / 256
+  camera.updateProjectionMatrix()
+  if (map === 0) camera.position.set(6.2, 4.5, 11.67)
+  else camera.position.set(-5.1, 3.45, 12.2)
+  if (map === 0) camera.lookAt(-1.7, 1.55, -1.2)
+  else camera.lookAt(1.3, 2.25, -2)
+  if (map === 2) {
+    camera.position.copy(previewCamera)
+    camera.lookAt(previewTarget)
+  }
+  renderer.shadowMap.enabled = true
+  renderer.render(world, camera)
+  thumbnails[map] = 'url(' + canvas.toDataURL('image/jpeg', 0.9) + ')'
+}
+const buyPics = new Map<string, string>()
+export function cosmeticPic(item: Item) {
+  return buyPic(0, item)
+}
+export function buyPic(id: number, item?: Item, legacy = false) {
+  const k = [id, legacy, item?.id, item?.wear, item?.seed, item?.souvenir, item?.exclusive].join('-')
+  if (buyPics.has(k)) return buyPics.get(k)!
+  const size = renderer.getSize(new T.Vector2())
+  const saved = lens.aspect
+  renderer.setSize(456, 180, false)
+  lens.aspect = 456 / 180
+  lens.updateProjectionMatrix()
+  const keep = model
+  if (keep) studio.remove(keep)
+  model =
+    item && item.id >= 12
+      ? showcase(2, Math.floor((item.id - 12) / 4), item.id % 4, 0, 0, 0, 0, item, 'card')
+      : item && item.id >= 6
+        ? gloveShowcase(item.id - 3, item.wear, item.seed)
+        : showcase(0, 0, 0, id, item ? item.id + 1 : legacy ? -1 : 0, item?.wear, item?.seed)
+  studio.add(model)
+  lens.position.set(0, 0, 1.52)
+  model.position.set(0, 0, 0)
+  model.rotation.set(0.08, -0.1, 0.05)
+  renderer.render(studio, lens)
+  const shot = canvas.toDataURL('image/jpeg', 0.93)
+  if (buyPics.size >= 40) buyPics.delete(buyPics.keys().next().value!)
+  buyPics.set(k, shot)
+  studio.remove(model)
+  model.traverse((m) => {
+    if (m instanceof T.Mesh) m.geometry.dispose()
+  })
+  model = keep
+  if (keep) studio.add(keep)
+  lens.aspect = saved
+  lens.updateProjectionMatrix()
+  renderer.setSize(size.x, size.y, false)
+  return shot
+}
+const studioArea = document.getElementById('viewarea')!
+const studioBox = new T.Box3(),
+  rotated = new T.Box3(),
+  previewSize = new T.Vector3()
+let studioKey = ''
+export function preview(
+  id: number,
+  finish: number,
+  primary = 0,
+  item?: Item,
+  legacy = false,
+  glove = 0,
+  knifeItem?: Item,
+) {
+  const key = [
+    id,
+    finish,
+    primary,
+    item?.id,
+    item?.wear,
+    item?.seed,
+    legacy,
+    glove,
+    knifeItem?.id,
+    knifeItem?.wear,
+    knifeItem?.seed,
+    knifeItem?.souvenir,
+    knifeItem?.exclusive,
+  ].join('/')
+  if (key === studioKey) return
+  studioKey = key
+  if (model) {
+    studio.remove(model)
+    model.traverse((m) => {
+      if (m instanceof T.Mesh) m.geometry.dispose()
+    })
+  }
+  model =
+    id === 6
+      ? gloveShowcase(item ? item.id - 3 : glove, item?.wear, item?.seed)
+      : showcase(
+          Math.min(2, id),
+          Math.max(0, id - 2),
+          finish,
+          primary,
+          id < 2 && item ? item.id + 1 : legacy ? -1 : 0,
+          item?.wear,
+          item?.seed,
+          knifeItem,
+        )
+  studioBox.setFromObject(model, true)
+  studio.add(model)
+}
+export function drawStudio(_t: number) {
+  if (!model) return
+  // Use the interactive region as a shifted frustum so a long barrel or
+  // rotated pistol stays inside it on both 4:3 and ultrawide displays.
+  const box = studioArea.getBoundingClientRect()
+  if (!box.width || !box.height) return
+  const cx = box.left + box.width / 2,
+    cy = box.top + box.height / 2
+  lens.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - cx, innerHeight / 2 - cy, innerWidth, innerHeight)
+  lens.position.set(0, 0, 5)
+  model.scale.setScalar(1)
+  model.rotation.set(spin.x, spin.y, 0.105, 'YXZ')
+  model.updateMatrix()
+  rotated.copy(studioBox).applyMatrix4(model.matrix).getSize(previewSize)
+  const focal = innerHeight / (2 * Math.tan(T.MathUtils.degToRad(lens.fov / 2)))
+  const fit = (width: number, height: number, depth: number) =>
+    lens.position.z / (focal * Math.max(width / box.width, height / box.height) + depth / 2)
+  const max = fit(previewSize.x, previewSize.y, previewSize.z)
+  studioBox.getSize(previewSize)
+  const normal = fit(previewSize.x, previewSize.y + previewSize.x * 0.105, previewSize.z)
+  model.scale.setScalar(Math.min(max * 0.965, normal * 0.77 * spin.zoom))
+  renderer.render(studio, lens)
+  lens.clearViewOffset()
+}
+export function draw(
+  m: Match,
+  dt: number,
+  alpha: number,
+  knife: number,
+  finish: number,
+  fov: number,
+  bob: number,
+  left: boolean,
+  glove: number,
+  gun?: Item,
+  hands?: Item,
+  legacy = false,
+  knifeItem?: Item,
+) {
+  const world = worlds[m.sceneId]
+  drawObjective(m, world)
+  if (current !== m.sceneId) {
+    world.add(actors)
+    current = m.sceneId
+    for (const fx of impacts) {
+      fx.life = 0
+      fx.mesh.visible = false
+    }
+  }
+  const p = m.player
+  // Interpolate translations only. Mouse look stays current on every render.
+  const lerp = T.MathUtils.lerp
+  camera.position.set(
+    lerp(p.lastX, p.x, alpha),
+    lerp(p.lastY, p.y, alpha) + m.stairOffset + p.eye - Math.min(1, p.dead * 3) * 1.18,
+    lerp(p.lastZ, p.z, alpha),
+  )
+  camera.rotation.set(p.pitch + m.recoil, p.yaw + m.kickX, p.dead ? Math.min(p.dead, 0.45) : 0, 'YXZ')
+  body.update(
+    p,
+    dt,
+    m.hop || m.sceneId === 3 ? undefined : m.field,
+    camera.position.x,
+    camera.position.y - (p.eye - Math.min(1, p.dead * 3) * 1.18),
+    camera.position.z,
+    renderer.shadowMap.enabled,
+  )
+  const degrees = fov - m.aim * (m.sniper && m.slot === 0 ? fov * 0.74 : 13)
+  if (camera.fov !== degrees) {
+    camera.fov = degrees
+    camera.updateProjectionMatrix()
+  }
+  camera.updateMatrixWorld()
+  let placed = 0
+  const em = clamp(window.innerHeight * 0.0172, 12, 24)
+  contacts.count = 0
+  guards.forEach((g, i) => {
+    const a = m.actors[i + 1]
+    g.root.visible = !!a && !(m.training.mode >= 2 && !a.hp)
+    const tag = squad[i]
+    tag.hidden = true
+    if (a && a.hp && m.friendly(p, a) && m.visible(p, a)) {
+      anchor.set(a.x, a.y + 1.97, a.z).project(camera)
+      if (anchor.z < 1 && anchor.z > 0 && Math.abs(anchor.x) < 0.97 && Math.abs(anchor.y) < 1) {
+        const x = anchor.x * parseFloat(canvas.style.width) * 0.5
+        let y = anchor.y * parseFloat(canvas.style.height) * 0.5
+        // Stack overlapping tags, including at the far end of a lane.
+        for (let pass = 0; pass < placed; pass++)
+          for (let j = 0; j < placed; j++)
+            if (Math.abs(labelX[j] - x) < em * 6 && Math.abs(labelY[j] - y) < em * 1.35) y = labelY[j] + em * 1.5
+        labelX[placed] = x
+        labelY[placed++] = y
+        tag.hidden = false
+        if (!tag.textContent) tag.textContent = 'BOT  ' + a.name
+        tag.style.left = 'calc(50% + ' + x + 'px)'
+        tag.style.top = 'calc(50% - ' + y + 'px)'
+      }
+    }
+    if (a) g.setSide(a.side)
+    if (!a) return
+    g.root.position.set(lerp(a.lastX, a.x, alpha), lerp(a.lastY, a.y, alpha), lerp(a.lastZ, a.z, alpha))
+    if (a.ground && a.hp) {
+      const pos = g.root.position
+      contacts.setMatrixAt(contacts.count++, contact.makeTranslation(pos.x, pos.y + 0.005, pos.z))
+    }
+    g.setDistance(camera.position.distanceTo(g.root.position) * Math.min(1, degrees / 63) * (lean ? 1.95 : 1))
+    g.root.rotation.y = a.yaw + Math.PI // Mesh faces +Z, simulation faces -Z.
+    lamps[i].visible = a.flash > 0.66
+    g.update(dt, clamp(a.speed / 4, 0, 1), a.flash, Math.min(1, a.dead * 2.7))
+  })
+  for (const fx of impacts)
+    if (fx.life > 0) {
+      fx.life -= dt
+      fx.mesh.scale.setScalar(Math.max(0, fx.life * 2.6))
+      fx.mesh.visible = fx.life > 0
+      fx.mesh.position.y += dt * 0.29
+    }
+  contacts.visible = contacts.count > 0
+  if (contacts.visible) contacts.instanceMatrix.needsUpdate = true
+  if (m.sceneId === 3 && tourSun && renderer.shadowMap.enabled) {
+    // Follow the player in small increments. The level already has baked
+    // architectural lighting, so only the moving operator needs a depth pass.
+    const target = tourSun.target.position
+    target.set(Math.round(p.x * 8) / 8, Math.round(p.y * 8) / 8, Math.round(p.z * 8) / 8)
+    tourSun.position.copy(target).add(tourLightOffset)
+  }
+  drawDrops(m, actors, left)
+  renderer.render(world, camera)
+  if (!p.hp || m.scoped) return
+  const key = [
+    m.slot,
+    knife,
+    finish,
+    m.primaryModel,
+    m.loadout[m.slot]?.id,
+    glove,
+    m.side,
+    legacy,
+    gun?.id,
+    gun?.wear,
+    gun?.seed,
+    hands?.id,
+    hands?.wear,
+    hands?.seed,
+    knifeItem?.id,
+    knifeItem?.wear,
+    knifeItem?.seed,
+    knifeItem?.souvenir,
+    knifeItem?.exclusive,
+  ].join('-')
+  if (lastKey !== key) {
+    weapon.set(
+      m.slot,
+      knife,
+      finish,
+      m.primaryModel,
+      hands ? hands.id - 3 : glove,
+      m.side,
+      gun ? gun.id + 1 : legacy ? -1 : 0,
+      gun?.wear,
+      hands?.wear,
+      gun?.seed,
+      hands?.seed,
+      knifeItem,
+      m.loadout[m.slot]?.id,
+    )
+    lastKey = key
+  }
+  const lower = clamp((-p.pitch - 0.87) / 0.54, 0, 1)
+  weapon.root.position.y = -0.105 * lower
+  weapon.root.position.x = (left ? -1 : 1) * 0.059 * lower
+  weapon.setLeftHanded(left)
+  weapon.update(dt, m.elapsed, {
+    inspect: m.inspect,
+    reload: m.reload,
+    draw: m.draw,
+    land: m.land * bob,
+    kick: p.flash,
+    speed: Math.min(1, p.speed / 6) * bob,
+    aim: m.aim,
+    swing: m.swing,
+    heavy: m.heavy,
+  })
+  renderer.autoClear = false
+  renderer.clearDepth()
+  renderer.render(hand, eyes)
+  renderer.autoClear = true
+}
+
+export function drawBriefing(map: number, stage: T.Scene, lens: T.PerspectiveCamera, picking: boolean) {
+  const scene = worlds[map]
+  const bg = new T.PerspectiveCamera(82, lens.aspect, 0.05, 120)
+  bg.position.set(0, picking ? 4.15 : 4.75, map ? 20 : 16)
+  bg.lookAt(0, picking ? 2 : 2.9, 0)
+  const show = current === map
+  if (show) actors.visible = false
+  renderer.render(scene, bg)
+  if (show) actors.visible = true
+  stage.environment = studio.environment
+  stage.environmentIntensity = 0.65
+  renderer.autoClear = false
+  renderer.clearDepth()
+  renderer.render(stage, lens)
+  renderer.autoClear = true
+}
+
+import { createLineup } from './lineup'
+let lastLineup = '',
+  lastPhoto = ''
+export function lineupPhoto(sides: number[], map: number) {
+  if (!renderer) return ''
+  const key = map + '-' + sides.join('')
+  if (key === lastLineup) return lastPhoto
+  const stage = createLineup(sides, map)
+  const size = renderer.getSize(new T.Vector2())
+  try {
+    renderer.setSize(1440, 378, false)
+    renderer.render(stage.scene, stage.camera)
+    const url = canvas.toDataURL('image/jpeg', 0.95)
+    lastLineup = key
+    lastPhoto = url
+    return url
+  } finally {
+    renderer.setSize(size.x, size.y, false)
+    stage.dispose()
+  }
+}
+let tourSun: T.DirectionalLight | undefined
+const tourLightOffset = new T.Vector3(6, 12, 4)
+export function installExpedition(scene: T.Scene) {
+  if (tourSun && tourSun.parent !== scene) tourSun.shadow.dispose()
+  tourSun = scene.children.find((child): child is T.DirectionalLight => child instanceof T.DirectionalLight)
+  if (tourSun) {
+    const sun = tourSun
+    sun.castShadow = true
+    sun.shadow.mapSize.set(512, 512)
+    Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 8, far: 20 })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = 0.008
+    sun.shadow.bias = -0.0003
+    sun.shadow.radius = 1.4
+    sun.shadow.intensity = 0.8
+    scene.add(sun.target)
+    for (const mesh of scene.children)
+      if (mesh instanceof T.Mesh && mesh.material instanceof T.MeshStandardMaterial) mesh.receiveShadow = true
+  }
+  worlds[3] = scene
+  current = -1
+}

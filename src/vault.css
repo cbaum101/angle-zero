@@ -1,0 +1,193 @@
+.vaultNav,
+.jobs > div,
+.passCard,
+.loot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.vaultNav {
+  gap: 1rem;
+  margin: 1rem 0 1.5rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.85rem;
+}
+.vaultNav b {
+  margin-left: auto;
+  color: #ffcb64;
+  font-size: 1.35rem;
+}
+.vaultNav button {
+  font-size: 1.14rem;
+}
+.vaultNav button:disabled,
+#open:disabled {
+  cursor: default;
+  color: #8b96a1;
+}
+.track {
+  height: 0.4rem;
+  background: #ffffff24;
+  margin: 1rem 0;
+}
+.track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff702b, #ffce73);
+}
+.passRow,
+.jobs,
+.lootGrid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.48rem;
+}
+.passCard,
+.jobs > div,
+.loot {
+  padding: 0.72rem 0.85rem;
+  border: 1px solid var(--line);
+  background: #091019a1;
+}
+.passCard {
+  flex-direction: column;
+  align-items: start;
+  gap: 0.25rem;
+  border-top: 2px solid #597085;
+}
+.passCard b {
+  font-size: 1.35rem;
+  font-style: italic;
+}
+.passCard small,
+.loot small {
+  letter-spacing: 0.06em;
+  color: #b7c6d5;
+}
+.passCard.next {
+  background: linear-gradient(135deg, #ab4e1b, #502523);
+  border-color: #ffa45b;
+}
+.passCard.owned {
+  background: #17445a;
+  border-color: #76d7ff;
+}
+.jobs {
+  grid-template-columns: repeat(2, 1fr);
+  margin-top: 0.78rem;
+}
+.jobs b {
+  margin-left: auto;
+  margin-right: 1rem;
+}
+.jobs small {
+  color: #ffbf62;
+}
+.lootGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 1.3rem 0;
+}
+
+.loot {
+  --glow: #f49359;
+  flex-direction: column;
+  padding: 1.15rem 0;
+  border-top: 3px solid var(--glow);
+  gap: 0.5rem;
+  background: linear-gradient(#101923 45%, #1f2b39);
+  text-transform: uppercase;
+  min-width: 0;
+  text-align: center;
+}
+button.loot:hover {
+  border-color: var(--glow);
+  transform: translateY(-0.2rem);
+}
+.loot b {
+  font: 900 1.52rem var(--type);
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+.loot small {
+  display: block;
+  font: 700 0.88rem var(--type);
+}
+.loot small:last-child {
+  color: var(--glow);
+  font-size: 1rem;
+}
+.loot img {
+  width: 100%;
+  margin: 0.7rem 0;
+}
+.loot img {
+  height: auto;
+  mix-blend-mode: lighten;
+}
+
+.rewardPic {
+  width: 100%;
+  animation: arrive 0.42s ease-out;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem) scale(0.93);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rewardPic {
+    animation: none;
+  }
+}
+@media (max-width: 680px) {
+  .lootGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .passRow {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .jobs {
+    grid-template-columns: 1fr;
+  }
+}
+.pinGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.7rem;
+  margin: 1rem 0;
+}
+.enamel {
+  width: 2.45rem;
+  height: 2.45rem;
+  display: block;
+  filter: drop-shadow(0 4px 3px #06081099);
+}
+.pinGrid .enamel {
+  width: 5rem;
+  height: 5rem;
+}
+.pinGrid button:disabled {
+  cursor: default;
+  opacity: 0.64;
+  filter: saturate(0.55);
+}
+#codeForm {
+  display: flex;
+  gap: 0.75rem;
+}
+#codeForm input {
+  flex: 1;
+  padding: 0.9rem 1.3rem;
+  background: #0c121d;
+  border: 1px solid var(--line);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+#dialog #codeForm button {
+  width: 12rem;
+  margin-top: 0;
+}
+#codeStatus {
+  color: #85ddff;
+}

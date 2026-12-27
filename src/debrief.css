@@ -1,0 +1,411 @@
+#overlay.reportOpen {
+  background: radial-gradient(ellipse at top, #193245f5, #070e16fa 80%);
+  backdrop-filter: none;
+}
+#dialog.debrief {
+  width: min(96vw, 123vh, 1480px);
+  height: auto;
+  max-height: 97vh;
+  overflow: hidden;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background: #101d2a;
+  box-shadow: 0 20px 90px #02060b99;
+  border: 1px solid #35485a;
+  border-top: 3px solid var(--outcome);
+  font-size: clamp(12px, 1.8vh, 22px);
+  font-variant-numeric: tabular-nums;
+}
+.resultScroll {
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+.resultHead,
+.rankBox,
+.resultActions,
+.recapStats,
+.myStats,
+#watch,
+.rankTrack > div,
+.playerTile,
+#film {
+  display: flex;
+  align-items: center;
+}
+.resultHead {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.5em;
+  padding: 0.88em 1.6em;
+  background:
+    radial-gradient(ellipse at top, color-mix(in srgb, var(--outcome) 16%, transparent), transparent 72%),
+    linear-gradient(115deg, #182c3e, #0b141f);
+  position: relative;
+}
+.debrief small,
+.debrief strong {
+  display: block;
+}
+.debrief small {
+  color: #b4c5d7;
+  font-size: 0.82em;
+  letter-spacing: 0.058em;
+}
+.debrief button {
+  font-size: 1.02em;
+  padding: 0.7em 1.25em;
+  background: #223649;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.debrief button:hover {
+  color: white;
+  background: #36516e;
+}
+.matchInfo strong,
+.passGain strong {
+  font-size: 1.16em;
+  margin: 0.23em 0;
+}
+.resultCenter {
+  text-align: center;
+  min-width: 20em;
+}
+#verdict {
+  color: var(--outcome);
+  display: block;
+  letter-spacing: 0.06em;
+  font: 900 3em/0.92 var(--type);
+  transform: skew(-6deg);
+}
+.resultCenter > div {
+  font: 700 1.04em var(--type);
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75em;
+  margin-top: 0.37em;
+}
+.resultCenter > div b {
+  font-size: 1.55em;
+  line-height: 1;
+}
+.resultCenter i {
+  color: #7190ac;
+}
+#showTable {
+  justify-self: end;
+}
+#squadShot {
+  aspect-ratio: 1200/315;
+  background: #223448 center/100% 100% no-repeat;
+}
+.resultTiles {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  background: #101a25;
+}
+.playerTile {
+  flex-direction: column;
+  text-align: center;
+  justify-content: center;
+  gap: 0.25em;
+  padding: 0.65em 0.25em;
+  border-right: 1px solid #334353;
+  border-top: 2px solid var(--team);
+  background: linear-gradient(#1b2c3c, #12202e);
+}
+.playerTile strong {
+  font-size: 1.08em;
+  color: #dbe9f7;
+  letter-spacing: 0.065em;
+}
+.playerTile span {
+  color: #b9cbdd;
+  font-size: 0.88em;
+}
+.playerTile b {
+  font-size: 1.22em;
+  color: #fff;
+}
+.playerTile.local {
+  background: linear-gradient(#184869, #10304b);
+  outline: 2px solid #88daff;
+  outline-offset: -2px;
+}
+.playerTile.local strong {
+  color: #8be2ff;
+}
+.recapStats {
+  padding: 0.85em 1.35em;
+  gap: 1.4em;
+  border-block: 1px solid #364755;
+  background: #0b141f;
+}
+.myStats {
+  justify-content: space-between;
+  flex: 1;
+  text-align: center;
+  gap: 0.55em;
+}
+.myStats b {
+  display: block;
+  font-size: 1.52em;
+  margin-top: 0.12em;
+}
+.myStats small {
+  text-transform: uppercase;
+  font-size: 0.75em;
+  white-space: nowrap;
+}
+#watch {
+  gap: 1.25em;
+  text-align: left;
+  font: 600 0.91em Barlow;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 0.75em 1em;
+}
+#watch small {
+  color: #94c8f3;
+  text-transform: uppercase;
+  margin-bottom: 0.3em;
+}
+#watch i,
+#watch b {
+  color: #ffb871;
+}
+#watch b {
+  font-size: 1.2em;
+  letter-spacing: 0.04em;
+}
+.rankBox {
+  gap: 2em;
+  padding: 1.15em 1.35em;
+  background: linear-gradient(105deg, #203b50, #122030 63%);
+}
+.rankGain b {
+  font-size: 2em;
+  line-height: 1;
+  color: #7de2ff;
+}
+.rankGain small {
+  margin-top: 0.35em;
+  font-size: 0.78em;
+  letter-spacing: 0.01em;
+}
+.rankTrack {
+  flex: 1;
+  min-width: 15em;
+}
+.rankTrack > div {
+  justify-content: space-between;
+  gap: 0.45em;
+}
+.rankTrack strong {
+  font-size: 1.25em;
+  letter-spacing: 0.04em;
+}
+.rankUp {
+  color: #83f9c4;
+  font-size: 0.88em;
+}
+.rankMeter {
+  position: relative;
+  background: #08121e;
+  height: 0.8em;
+  border-radius: 2px;
+  overflow: hidden;
+  margin: 0.4em 0;
+}
+.rankMeter i,
+.rankMeter em {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #59d6fe;
+}
+.rankMeter i {
+  z-index: 1;
+  background: #227bb6;
+}
+.passGain {
+  text-align: right;
+}
+.resultActions {
+  border-top: 1px solid #304358;
+  padding: 0.85em 1.35em;
+  gap: 0.7em;
+  flex: none;
+}
+#again {
+  background: #ff792f;
+  color: #15100d;
+  min-width: 10em;
+}
+#again:hover {
+  background: #ffab6f;
+}
+#skipXP {
+  background: transparent;
+  color: #a9defa;
+}
+.debrief .standings {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.34em 1em;
+  padding: 0.75em;
+  min-height: 22em;
+  background: #0c1722;
+}
+.debrief .standings .row {
+  padding: 0.6em 1em;
+  background: #192a3b;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1em;
+}
+#film {
+  height: 22em;
+  background: #07111f;
+  justify-content: center;
+  gap: 2em;
+}
+#film canvas {
+  width: 51%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+}
+#film > div {
+  max-width: 40%;
+}
+#film strong {
+  font-size: 1.32em;
+  margin: 0.65em 0;
+}
+#filmTime {
+  display: block;
+  color: #80deff;
+  margin-bottom: 1.45em;
+}
+.entering #verdict {
+  animation: resolve 0.33s ease-out;
+}
+.entering .resultTiles {
+  animation: resolve 0.4s ease-out;
+}
+@keyframes resolve {
+  from {
+    opacity: 0.5;
+    transform: translateY(-0.35em);
+  }
+}
+@media (max-aspect-ratio: 7/5), (max-width: 850px) {
+  .resultCenter {
+    min-width: 12em;
+  }
+  .rankBox {
+    gap: 1em;
+    flex-wrap: wrap;
+  }
+  .recapStats {
+    flex-wrap: wrap;
+    gap: 0.6em;
+  }
+  .myStats {
+    min-width: 22em;
+  }
+  #watch {
+    flex: 1;
+    justify-content: space-between;
+  }
+  .debrief small {
+    letter-spacing: 0;
+  }
+  .rankTrack {
+    min-width: 17em;
+  }
+  .resultActions {
+    gap: 0.45em;
+    padding: 0.64em;
+  }
+  .debrief button {
+    padding: 0.6em 0.8em;
+  }
+  .rankGain small {
+    font-size: 0.83em;
+  }
+}
+@media (max-width: 620px) {
+  .resultHead {
+    grid-template-columns: 1fr auto;
+    padding: 0.65em;
+  }
+  .matchInfo {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 0.65em;
+  }
+  .resultCenter {
+    text-align: left;
+    min-width: auto;
+  }
+  .resultCenter > div {
+    justify-content: flex-start;
+  }
+  .playerTile strong {
+    font-size: 0.92em;
+    letter-spacing: 0;
+  }
+  .resultActions {
+    flex-wrap: wrap;
+  }
+  .rankBox {
+    gap: 0.6em;
+  }
+  .rankTrack {
+    flex-basis: 100%;
+  }
+  .resultActions button {
+    padding: 0.55em;
+  }
+  #again {
+    min-width: auto;
+  }
+  .debrief .standings {
+    grid-template-columns: 1fr;
+  }
+}
+
+#overlay.reportOpen.closingPlay {
+  animation: matchFade 0.39s ease-out;
+}
+@keyframes matchFade {
+  from {
+    background-color: transparent;
+    opacity: 0.06;
+  }
+  to {
+    opacity: 1;
+  }
+}
+#dialog.debrief #squadShot {
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 1000px) {
+  footer {
+    gap: 1.1rem;
+  }
+  footer button {
+    letter-spacing: 0.06em;
+  }
+}
