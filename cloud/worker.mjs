@@ -240,7 +240,7 @@ export default {
         const invite = data.invite || ''
         if (invite && (!/^[a-z0-9_]{3,18}$/.test(invite) || invite === who)) return fail()
         if (invite && !(await q('SELECT name FROM az_users WHERE name=?', invite).first())) return fail(404)
-        if (![0,1,2,3,4,5,6].includes(data.map) || (data.coop===true && data.map>1) || typeof data.sdp !== 'string' || data.sdp.length > 18000)
+        if (![0,1,2,3,4,5,6,7].includes(data.map) || (data.coop===true && data.map>1) || typeof data.sdp !== 'string' || data.sdp.length > 18000)
           return fail()
         const id = crypto.randomUUID().slice(0, 8).toUpperCase()
         await env.DB.batch([

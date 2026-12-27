@@ -144,7 +144,7 @@ test('relay only updates the signed-in player’s seat in a live room', async (t
   assert.equal(top.rows[0].name, 'bob')
   assert.equal(top.rows[0].score, 5)
   assert.equal(top.rows[1].rank, 2)
-  for(let map=2;map<=6;map++){
+  for(let map=2;map<=7;map++){
     const host=await (await call('bob','host',{map,sdp:'relay',invite:'alice'})).json()
     assert.ok(host.code)
     const offer=await (await call('alice','offer',{code:host.code})).json()

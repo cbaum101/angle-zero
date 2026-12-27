@@ -1,3 +1,4 @@
+import {buildDust} from './dust'
 import {detail,resetDetail} from './detail19'
 import {clearArt,craftRevision,decorate,editor,readCraft} from './craft'
 const artCamera=new T.PerspectiveCamera()
@@ -287,6 +288,7 @@ export function prepareMap(map: number) {
   if (map === 0) buildCrossline(world)
   else if (map === 2) buildCourse(world)
   else if (map === 4) buildWarehouse(world)
+  else if(map===10)buildDust(world)
   else if(map>=5)buildPvp(world,map-5)
   else buildArena(world)
   world.traverse((mesh) => {
@@ -686,7 +688,7 @@ export function drawBriefing(map: number, stage: T.Scene, lens: T.PerspectiveCam
   const bg = new T.PerspectiveCamera(82, lens.aspect, 0.05, 120)
   bg.position.set(0, picking ? 4.15 : 4.75, map ? 20 : 16)
   bg.lookAt(0, picking ? 2 : 2.9, 0)
-  if(map>=5){bg.position.set(7,7,15);bg.lookAt(0,2,0)}
+  if(map===10){bg.position.set(-17,16,22);bg.lookAt(0,1,0)}else if(map>=5){bg.position.set(7,7,15);bg.lookAt(0,2,0)}
   const show = current === map
   if (show) actors.visible = false
   try {

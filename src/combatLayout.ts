@@ -1,8 +1,10 @@
+import {dustSites} from './dust.ts'
 import { distance, type Field, type Point } from './field.ts'
 
 // Field retains the largest connected component for the imported arenas.
 const bombs = new WeakMap<Field, Point[]>()
 export function sitesFor(field: Field, map: number) {
+  if(map===7)return dustSites
   const original = [
     { x: -8, z: 4 },
     { x: 8, z: 4 },

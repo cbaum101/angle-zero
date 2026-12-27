@@ -1,3 +1,4 @@
+import {dustCover} from './dust.ts'
 import { terrains } from './terrain.ts'
 import pvp from './pvp14Cover.json' with { type: 'json' }
 import { primaries } from './firearms.ts'
@@ -6,7 +7,7 @@ import { crossCover, hall } from './crossline.ts'
 
 export type Point = { x: number; z: number; y?: number }
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
-export const maps = ['Crossline', 'Relay Yard', 'City', 'Jungle', 'Winter', 'Paradise', 'Construction']
+export const maps = ['Crossline', 'Relay Yard', 'City', 'Jungle', 'Winter', 'Paradise', 'Construction','Dust II']
 export const teams = ['NOVA', 'ROGUE']
 export const primaryNames = primaries.map((g) => g.name)
 export const gloves = ['Circuit Ivy', 'Night Orchid', 'Ion Frost']
@@ -362,4 +363,5 @@ export const fields = [
         terrains[index],
       ),
   ),
+  new Field(22,26,dustCover,0.75),
 ]

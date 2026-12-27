@@ -8,11 +8,11 @@ import { readReport, report, Tape } from '../src/report.ts'
 import { trainingLane } from '../src/combatLayout.ts'
 
 test('combat scene IDs skip the course, expedition and warehouse', () => {
-  assert.equal(maps.length, 7)
+  assert.equal(maps.length, 8)
   assert.equal(fields.length, maps.length)
   assert.deepEqual(
     maps.map((_, map) => combatScene(map)),
-    [0, 1, 5, 6, 7, 8, 9],
+    [0, 1, 5, 6, 7, 8, 9, 10],
   )
   assert.equal(new Match(HOP, 0, false, false, undefined, 6).sceneId, 2)
 })
@@ -27,7 +27,7 @@ function canReach(field, from, to) {
   }
   return true
 }
-for (let map = 2; map <= 6; map++) {
+for (let map = 2; map < maps.length; map++) {
   test(maps[map] + ' · duel paths, opening cover and FFA spawns', () => {
     const field = fields[map]
     assert.ok(field.pairs.length)

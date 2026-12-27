@@ -748,7 +748,7 @@ function setup() {
                 '"><span><b>' +
                 name +
                 '</b><small>' +
-                ['Indoor · 33 × 40 m', 'Outdoor · 36 × 48 m','Urban crossroads','Ruins & river','Snow bunker','Desert outpost','Industrial yard'][i] +
+                ['Indoor · 33 × 40 m', 'Outdoor · 36 × 48 m','Urban crossroads','Ruins & river','Snow bunker','Desert outpost','Industrial yard','Mid doors · Long A · B tunnels'][i] +
                 '</small></span></button>',
             )
             .join('')+'</div>') +
