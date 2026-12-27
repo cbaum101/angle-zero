@@ -84,6 +84,7 @@ function contactShadows() {
 const contacts = contactShadows()
 const contact = new T.Matrix4()
 actors.add(contacts)
+const localLegs=new Map<number,Swat>()
 const body = new FirstPersonBody()
 actors.add(body.root, blood.root)
 export const thumbnails: string[] = []
@@ -491,7 +492,17 @@ export function draw(
     lerp(p.lastZ, p.z, alpha),
   )
   camera.rotation.set(p.pitch + m.recoil, p.yaw + m.kickX, p.dead ? Math.min(p.dead, 0.45) : 0, 'YXZ')
-  body.update(
+  localLegs.forEach(op=>op.root.visible=false)
+  body.root.visible=false
+  if(style && p.hp && (p.pitch<-.3 || renderer.shadowMap.enabled)){
+    let op=localLegs.get(style)
+    if(!op){op=new Swat(style).lowerBody();localLegs.set(style,op);actors.add(op.root)}
+    op.root.visible=true
+    op.root.position.copy(camera.position)
+    op.root.position.y-=p.eye
+    op.root.rotation.y=p.yaw+Math.PI
+    op.update(m.elapsed,p.ground?p.speed:0,0,0,(1.61-p.eye)/.59,{dt,yaw:p.yaw,vx:p.ground?p.vx:0,vz:p.ground?p.vz:0})
+  } else if(!style) body.update(
     p,
     dt,
     m.hop || m.sceneId === 3 ? undefined : m.field,
@@ -577,13 +588,13 @@ export function draw(
       const fall=a.hp?0:Math.min(1,a.dead*2.7)
       op.root.position.y+=fall*.19
       op.root.rotation.set(-fall*1.56,a.yaw+Math.PI,0,"YXZ")
-      op.update(m.elapsed,a.speed,a.pitch,a.flash,clamp((1.61-a.eye)/.59,0,1))
+      op.update(m.elapsed,a.speed,a.pitch,a.flash,clamp((1.61-a.eye)/.59,0,1),{dt,yaw:a.yaw,vx:a.vx,vz:a.vz})
       return
     }
     g.setDistance(camera.position.distanceTo(g.root.position) * Math.min(1, degrees / 63) * (lean ? 1.95 : 1))
     g.root.rotation.y = a.yaw + Math.PI // Mesh faces +Z, simulation faces -Z.
     lamps[i].visible = a.flash > 0.66
-    g.update(dt, clamp(a.speed / 4, 0, 1), a.flash, Math.min(1, a.dead * 2.7))
+    g.update(dt, clamp(a.speed / 4, 0, 1), a.flash, Math.min(1, a.dead * 2.7),a)
   })
   for (const fx of impacts)
     if (fx.life > 0) {

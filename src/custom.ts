@@ -113,7 +113,7 @@ export function customize(panel: Panel, dismiss: () => void) {
       ui.style.setProperty('--look',['','#9ad9ff','#ffbc90','#bdaaff'][swat])
       scene.innerHTML='<img alt="'+names[swat]+'" src="'+portraits[swat]+'">'
       ui.querySelector('.azLookName b')!.textContent=names[swat]
-      ui.querySelector('#swatInfo')!.innerHTML='<b>'+names[swat]+'</b><p>'+(swat===1?'Operator Remastered by SpatialNeglect':'Anime elf by TopNotch Assets · '+(swat===2?'Dawn':'Twilight'))+'</p><p>Third-person character with a Vector. Your first-person arms, weapons and hitboxes stay the same.</p>'
+      ui.querySelector('#swatInfo')!.innerHTML='<b>'+names[swat]+'</b><p>'+(swat===1?'Operator Remastered by SpatialNeglect':'Anime elf by TopNotch Assets · '+(swat===2?'Dawn':'Twilight'))+'</p><p>Matching first-person legs and third-person character with a Vector. Your first-person arms, weapons and hitboxes stay the same.</p>'
       return
     }
     if(scene.querySelector('img'))scene.replaceChildren()

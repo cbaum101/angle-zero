@@ -1,3 +1,5 @@
+import {segment} from './segment'
+import {Gait} from './gait'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -94,36 +96,6 @@ function contactPatch() {
   return patch
 }
 
-// Match the bind-pose vector of each leg segment to its target, keeping the
-// calf and padded thigh joined as the knee flexes. Units are millimeters.
-const from = new T.Vector3(),
-  to = new T.Vector3()
-function segment(
-  mesh: T.Object3D,
-  x: number,
-  y: number,
-  z: number,
-  dx: number,
-  dy: number,
-  dz: number,
-  side: number,
-  thigh: boolean,
-) {
-  const bindY = thigh ? -409 : -394
-  const bindX = side * (thigh ? 53 : 36)
-  const bindZ = thigh ? (side < 0 ? 105 : -22) : -83
-  const sy = Math.max(
-    0.5,
-    Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - bindX * bindX - bindZ * bindZ)) / -bindY,
-  )
-  mesh.position.set(x, y, z)
-  mesh.scale.y = sy
-  mesh.quaternion.setFromUnitVectors(
-    from.set(bindX, bindY * sy, bindZ).normalize(),
-    to.set(dx, dy, dz).normalize(),
-  )
-}
-
 export class FirstPersonBody {
   root = new T.Group()
   private rig = new Guard().root.children[0]
@@ -134,7 +106,7 @@ export class FirstPersonBody {
     shin: this.rig.getObjectByName('shin' + side)!,
     boot: this.rig.getObjectByName('boot' + side)!,
   }))
-  private phase = 0
+  private gait = new Gait()
   private motion = 0
   private upper: T.Object3D[] = []
   private waist = new T.Mesh(webbing())
@@ -164,13 +136,13 @@ export class FirstPersonBody {
   }
   update(p: Actor, dt: number, field: Field | undefined, x: number, y: number, z: number, shadow: boolean) {
     this.root.visible = !!p.hp && (p.pitch < -0.3 || shadow)
+    this.gait.update(dt,p.yaw,p.vx,p.vz,p.ground)
     if (!this.root.visible) return
     const crouch = clamp((1.61 - p.eye) / 0.59, 0, 1)
     this.root.position.set(x, y, z)
     this.root.rotation.y = p.yaw + Math.PI
     this.motion += ((p.ground ? clamp(p.speed / 4.5, 0, 1) : 0) - this.motion) * (1 - Math.exp(-22 * dt))
-    const forward = -(Math.sin(p.yaw) * p.vx + Math.cos(p.yaw) * p.vz)
-    this.phase += dt * p.speed * 4 * (forward < -0.1 ? -1 : 1)
+
     // Keep the visible kit inside the nearest wall. The collision radius
     // guarantees 330 mm of clearance, even during a running stride.
     let clearance = 0.57
@@ -196,12 +168,13 @@ export class FirstPersonBody {
     this.waist.visible = p.pitch < -0.55
     this.waist.position.set(0, hy, hz)
     for (const { side, thigh, shin, boot, patch } of this.legs) {
-      const lift = this.motion * Math.max(0, side * Math.cos(this.phase)) ** 2 * 98
-      const stride = side * Math.sin(this.phase) * this.motion * 151
-      const ax = side * (210 + 32 * crouch),
+      const lift = this.motion * Math.max(0, side * Math.cos(this.gait.phase)) ** 2 * 98
+      const swing=side*Math.sin(this.gait.phase)
+      const stride=swing*this.gait.z*151, lateral=swing*this.gait.x*112
+      const ax = side * (210 + 32 * crouch)+lateral,
         ay = 108 + lift,
         az = 56 - side * 37 + stride
-      const kx = side * (175 + 94 * crouch),
+      const kx = side * (175 + 94 * crouch)+lateral*.52,
         ky = 505 - 57 * crouch + lift * 0.6,
         kz = -136 + 112 * crouch + stride * 0.55 - side * 27
       const hx = side * 101

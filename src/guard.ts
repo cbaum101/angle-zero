@@ -1,5 +1,7 @@
 // NOVA and ROGUE operators. The sculpt is generated once in millimeters and shared
 // by all actors. Each rigid joint packs its parts into a single indexed mesh.
+import {Gait} from './gait'
+import {segment} from './segment'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
@@ -819,6 +821,7 @@ export class Guard {
   private phase = 0
   infected = false
   private step = 0
+  private gait=new Gait()
   private body: T.Group
   private joints: Record<string, T.Mesh> = {}
   private side = 1
@@ -849,10 +852,10 @@ export class Guard {
     this.far = next
     this.refreshKit()
   }
-  update(dt: number, speed: number, fire: number, dead: number) {
+  update(dt: number, speed: number, fire: number, dead: number, actor?:{yaw:number,vx:number,vz:number}) {
     this.phase += dt * 2.8 * (1 - dead)
     speed *= 1 - dead
-    this.step += dt * (7 + speed * 5)
+    if(actor){this.gait.update(dt,actor.yaw,actor.vx,actor.vz);this.step=this.gait.phase}else this.step += dt * (7 + speed * 5)
     const j = this.joints,
       hero = this.hero,
       breath = Math.sin(this.phase),
@@ -887,7 +890,7 @@ export class Guard {
         shin = j['shin' + side],
         boot = j['boot' + side]
       const z = side === -1 ? 105 : -22,
-        stride = side * swing * 248
+        stride = actor?side*Math.sin(this.step)*this.gait.z*248*(1-dead):side*swing*248
       const lift = 119 * speed * Math.max(0, side * Math.cos(this.step)) ** 2
       const dz = z - 83 + stride,
         dy = 803 - lift - bob
@@ -897,6 +900,16 @@ export class Guard {
         target = Math.atan2(dz, dy)
       const a = target + Math.acos(Math.min(1, (upper * upper + d * d - lower * lower) / (2 * upper * d)))
       const b = target - Math.acos(Math.min(1, (lower * lower + d * d - upper * upper) / (2 * lower * d)))
+      if(actor){
+        const lateral=side*Math.sin(this.step)*this.gait.x*115*(1-dead)
+        const kx=side*155+lateral*.52,ky=913-upper*Math.cos(a),kz=upper*Math.sin(a)
+        const ax=side*191+lateral,ay=110+bob+lift
+        segment(thigh,side*102,913,0,kx-side*102,ky-913,kz,side,true)
+        segment(shin,kx,ky,kz,ax-kx,ay-ky,dz-kz,side,false)
+        boot.position.set(ax,ay,dz)
+        boot.rotation.x=lift*.002
+        continue
+      }
       thigh.rotation.x = Math.atan2(z, 409) - a
       shin.rotation.x = Math.atan2(-83, 394) - b
       shin.position.set(side * 155, 913 - upper * Math.cos(a), upper * Math.sin(a))

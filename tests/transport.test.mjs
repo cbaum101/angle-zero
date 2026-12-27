@@ -191,3 +191,14 @@ for (const map of [2,3,4,5,6]) test('operator handshake on arena '+map,t=>{
   assert.ok(players.every(m=>m.netReady&&m.map===map))
   assert.deepEqual(players.map(m=>peers.get(m).swat),[true,false])
 })
+
+for(const style of [0,1,2,3]) test('operator style '+style+' reaches peer',t=>{
+  t.mock.timers.enable({apis:['setInterval','setTimeout']})
+  const ch=channel(), m=new Match(0,0,false,false)
+  t.after(connectMatch(m,{side:0,map:0,channel:ch,rival:'rival',style,swat:style===1},'player',()=>assert.fail()))
+  t.mock.timers.tick(500)
+  const hello=ch.messages.find(msg=>msg[0]==='ready')
+  assert.equal(hello[3],style)
+  ch.deliver(hello)
+  assert.equal(peers.get(m).style,style)
+})

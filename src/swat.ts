@@ -106,7 +106,33 @@ const a = v(),
 const q = new T.Quaternion(),
   aim = new T.Quaternion(),
   euler = new T.Euler()
+import {Gait} from './gait'
 export class Swat {
+  private gait=new Gait()
+  lowerBody(){
+    const geo=this.body.geometry.clone(), idx=geo.index!, y=geo.getAttribute('position')
+    const kept:number[]=[]
+    for(let i=0;i<idx.count;i+=3){
+      const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2)
+      if(Math.max(y.getY(a),y.getY(b),y.getY(c))<.96)kept.push(a,b,c)
+    }
+    // Place hips behind the camera while retaining the ankle anchors.
+    for(let i=0;i<y.count;i++){
+      const t=T.MathUtils.smoothstep(y.getY(i),.18,.92)
+      y.setZ(i,y.getZ(i)-.39*t)
+    }
+    geo.setIndex(kept)
+    geo.computeVertexNormals()
+    const belt=new T.Mesh(new T.CapsuleGeometry(.145,.245,5,12),new T.MeshStandardMaterial({
+      color:[0,0x242732,0x582e27,0x342b50][this.style],roughness:.9
+    }))
+    belt.rotation.z=Math.PI/2
+    belt.position.set(0,.92,-.38)
+    this.frame.add(belt)
+    this.body.geometry=geo
+    this.head.visible=this.gun.visible=false
+    return this
+  }
   root = new T.Group()
   private frame = new T.Group()
   private bones = pos.slice(0, 15).map(() => new T.Bone())
@@ -178,10 +204,11 @@ export class Swat {
       q.setFromUnitVectors(a.subVectors(end, p).normalize(), b.subVectors(target, joint).normalize()),
     )
   }
-  update(time: number, speed: number, pitch: number, recoil: number, duck: number) {
+  update(time: number, speed: number, pitch: number, recoil: number, duck: number, motion?:{dt:number,yaw:number,vx:number,vz:number}) {
     const run = Math.min(1, Math.abs(speed) / 5.2),
       sink = 0.34 * T.MathUtils.clamp(duck, 0, 1)
-    const phase = time * 11.2
+    if(motion)this.gait.update(motion.dt,motion.yaw,motion.vx,motion.vz)
+    const phase = motion?this.gait.phase:time*11.2
     const step = Math.sin(phase) * run
     const drop = sink + 0.032 * run + 0.021 * Math.abs(step) + 0.002 * (1 + Math.cos(time * 3))
     this.frame.position.set(step * 0.015, 0.007 - 0.978 * drop, 0)
@@ -207,8 +234,9 @@ export class Swat {
       this.pivot(i + 2, hand, aim)
       const leg = i + 6
       goal.copy(pos[leg + 2])
-      goal.y += drop + Math.max(0, -sign * Math.cos(phase)) * 0.13 * run
-      goal.z += step * sign * 0.269
+      goal.y += drop + Math.max(0, sign * Math.cos(phase)) * 0.13 * run
+      goal.z += sign*(motion?Math.sin(phase)*this.gait.z*.21:step*.269)
+      if(motion)goal.x+=sign*Math.sin(phase)*this.gait.x*.105
       this.reach(leg, goal, 0.26 * sign, 0, 1)
       this.pivot(leg + 2, goal, q.identity())
     }
