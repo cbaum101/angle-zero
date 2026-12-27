@@ -27,7 +27,7 @@ window.sheet=async()=>{
   preview.traverse(o=>{if(o.isMesh)o.geometry.dispose()})
   arm.set(2,kind,kind,0,0,0,0,0,0,0,0,print)
   if(kind===2)await Promise.all(arm.current.model.children.filter(x=>x.isMesh&&x.material.map?.image).map(x=>x.material.map.image.decode()))
-  let count=0, peak=0
+  let count=0, peak=0, previous=null
   const rest=arm.current.model
   arm.update(1/60,0,{speed:0,land:0,kick:0,draw:0,inspect:0,reload:0,swing:0,aim:0})
   const initial=rest.position.clone()
@@ -35,7 +35,11 @@ window.sheet=async()=>{
   for(let i=0;i<=176;i++){
     const inspect=i<145?i/145:0
     arm.update(1/60,i/60,{speed:0,land:0,kick:0,draw:0,inspect,reload:0,swing:0,aim:0})
-    peak=Math.max(peak,Math.abs(kind===0 ? arm.rig.rotation.x : kind===1 ? Math.sin(rest.rotation.z/2) : arm.current.blade.rotation.z))
+    const wrist=arm.knifeHand.getWorldQuaternion(new T.Quaternion())
+    if(previous && wrist.angleTo(previous)>.18)throw Error('wrist snap '+kind+' frame '+i)
+    previous=wrist
+    if(Math.abs(arm.rig.rotation.x)>.7)throw Error('excess wrist roll')
+    peak=Math.max(peak,Math.abs(kind===0 ? arm.rig.rotation.x + .34 : kind===1 ? Math.sin(rest.rotation.z/2) : arm.current.blade.rotation.z))
     if(![0,35,46,59,73,90,110,176].includes(i))continue
     renderer.render(scene,camera)
     const box=new T.Box3().setFromObject(arm.current.model,true)
@@ -43,7 +47,7 @@ window.sheet=async()=>{
     ctx.drawImage(renderer.domElement,count%4*480,(kind*2+Math.floor(count/4))*270)
     count++
   }
-  if(peak<[2,.98,2][kind])throw Error("missing motion")
+  if(peak<[.65,.98,2][kind])throw Error("missing motion")
   if(rest.position.distanceTo(initial)>.0001||Math.abs(arm.current.blade.rotation.z)>.0001)throw Error("residual pose")
   for(const hz of [30,60,144]){
    arm.setLeftHanded(hz===144)

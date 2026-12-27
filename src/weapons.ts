@@ -1068,6 +1068,7 @@ export class Arsenal {
       pistol = this.slot === 1,
       hook = blade && this.kind === 1,
       flip = blade && this.kind === 2
+    this.elbows[0].x = 0.41
     this.trigger.position.set(0, 0, 0)
     this.trigger.rotation.x = 0
     this.rig.position.set(0, 0, 0)
@@ -1154,27 +1155,22 @@ export class Arsenal {
         -0.39 +
           (hook ? 0 : 0.11) * guard -
           0.53 * f -
-          0.38 * upright +
+          0.12 * upright +
           0.17 * turn * upright +
           0.54 * draw +
           (hook ? 0.22 : 0) * (1 - f) +
           0.826 * slash +
           0.3 * thrust -
           0.25 * wind +
-          0.45 * twirl -
-          0.29 * pivot,
+          0.21 * twirl -
+          0.15 * pivot,
         'YXZ',
       )
+      // Carry the inspection with the forearm. The spin belongs to the
+      // ring or hinge, never the entire hand.
       this.rig.rotation.set(
-        -0.34 +
-          0.24 * f +
-          turn * (hook ? 1.13 : 1.03 + 1.61 * upright) +
-          0.32 * twirl +
-          0.48 * slash +
-          0.43 * thrust,
-        0,
-        0,
-      )
+        -0.34 + 0.18*f + turn*(hook ? 0.16 : flip ? 0.22 : 0.46)
+          + 0.12*twirl + 0.48*slash + 0.43*thrust, 0, 0)
       const motion =
         edge && handle
           ? this.knifeMotion.apply(this.current.model, edge, handle, this.kind, inspect, dt, draw)
@@ -1183,24 +1179,25 @@ export class Arsenal {
         this.pose.position.x += 0.036 * f
         this.pose.position.y += 0.003 * f
         this.pose.position.z -= 0.096 * motion
-        this.rig.rotation.x -= turn * 0.95
+        this.pose.rotation.y += 0.12 * turn
       } else if (flip) {
         this.pose.position.x += 0.085 * f
         this.pose.position.y -= 0.049 * f
         this.pose.position.y += 0.03 * guard
         this.pose.rotation.z += 0.22 * motion
-        this.rig.rotation.x -= turn * 0.86
+        this.pose.rotation.y += 0.08 * turn
       } else {
         this.pose.position.y -= 0.028 * f
         this.pose.position.x += 0.032 * f + 0.036 * motion
         this.pose.rotation.z += 0.34 * motion
         this.pose.rotation.y += 0.24 * motion
-        this.rig.rotation.x += 2.84 * motion - turn * 2.44
+        this.rig.rotation.x += 0.19 * motion
       }
       this.knifeHand.pose(hook ? motion * 0.54 : flip ? 0.64 * motion : 0.1 * motion)
       this.knifeHand.position.set(hook ? -0.017 : 0, hook ? 0.007 : flip ? -0.009 * pivot : 0, 0)
       this.knifeHand.rotation.z = hook ? -0.075 : 0
       this.elbows[1].x = -0.37
+      this.elbows[0].x = 0.41 - 0.12*f
       this.connect(this.knifeHand, 0)
       this.connect(this.free, 1)
     } else {

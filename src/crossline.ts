@@ -463,7 +463,23 @@ export function buildCrossline(scene: T.Scene) {
       }
       b.uv.push(u, t)
     }
-    for (const k of g.index!.array) b.indices.push(start + k)
+    // Remove faces pointing away from every possible eye in the hall.
+    // Small decorative fasteners only need their front face.
+    const trim = g === geo && b === beam && d <= 0.019 && w <= 0.14 && h <= 0.14
+    // Flat window panes and inset crate boards have opaque backing.
+    const facade = g === geo && (b === pane && d === 0.028 ||
+      b === timber && d === 0.046 || b === roof && d <= 0.02)
+    const indices = g.index!.array
+    for (let k=0; k<indices.length; k+=3) {
+      if (g === geo) {
+        const id = indices[k], offset = 3*(start+id)
+        if ((trim || facade) && a.normal.getZ(id) !== 1) continue
+        const nx=b.norm[offset], ny=b.norm[offset+1], nz=b.norm[offset+2]
+        const planeDistance=nx*b.xyz[offset]+ny*b.xyz[offset+1]+nz*b.xyz[offset+2]
+        if (planeDistance > Math.abs(nx)*hall.w + Math.abs(nz)*hall.d + Math.max(0,ny*6.7)) continue
+      }
+      b.indices.push(start+indices[k],start+indices[k+1],start+indices[k+2])
+    }
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, col: number, b = beam, roll = 0) {
     add(b, geo, x, y, z, w, h, d, col, roll)

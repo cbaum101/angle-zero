@@ -172,6 +172,7 @@ picture(o.avatar)
 setUnlimited(developer && o.devCash)
 if (!killTargets.includes(o.killTarget)) o.killTarget = 100
 let autoFactor = 1,
+  stableWindows = 0,
   adjustAt = 0,
   rate = 0
 for (const k of ['mode', 'combatMode', 'difficulty', 'knife', 'finish', 'map', 'side', 'glove'] as const)
@@ -1455,6 +1456,7 @@ function resume() {
   diagnostics.resume(frameTime)
   lag = 0
   last = frameTime
+  stableWindows = 0
   adjustAt = last
   frames = sampleCount = 0
   rate = 60
@@ -2057,7 +2059,11 @@ function frame(now: number) {
     if (m.over) diagnostics.finish('Completed')
     if (o.adaptive && now - adjustAt > 1200 && m.elapsed > 1) {
       adjustAt = now
-      const next = clamp(autoFactor + (rate < 49 ? -0.1 : rate > 58 ? 0.05 : 0), 0.6, 1)
+      // Reallocating the canvas on every brief FPS recovery causes a
+      // resize hitch. Require sustained headroom before raising resolution.
+      stableWindows = rate > 58 ? stableWindows + 1 : 0
+      const next = clamp(autoFactor + (rate < 49 ? -0.1 : stableWindows >= 3 ? 0.05 : 0), 0.6, 1)
+      if (next !== autoFactor) stableWindows = 0
       if (Math.abs(autoFactor - next) > 0.001) {
         autoFactor = next
         resize(o.scale * autoFactor, o.ratio, o.shadows, true)

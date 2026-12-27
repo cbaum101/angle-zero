@@ -66,7 +66,7 @@ export class KnifeMotion {
     dt: number,
     draw: number,
   ) {
-    const alpha = 1 - Math.exp(-Math.max(0, dt) * 45)
+    const alpha = 1 - Math.exp(-Math.max(0, dt) * 26)
     if (kind === 2) {
       // Keep the lower rail in the glove. Move blade and loose rail around their own pins.
       const t = (time - 0.1) / 0.72
@@ -91,8 +91,10 @@ export class KnifeMotion {
       model.position.y += 0.02
       return Math.abs(Math.sin(this.spin * 0.5))
     }
-    // Map the two quick grip changes from the generic clip to the long bayonet's wrist.
-    this.roll += (track(source.roll, (time - 0.16) / 0.68) - this.roll) * alpha
-    return this.roll / Math.PI
+    // A slow edge reveal replaces the clip's abrupt reverse-grip jumps.
+    const phase = Math.max(0, Math.min(1, (time - 0.14) / 0.72))
+    const reveal = Math.sin(Math.PI * phase) ** 2
+    this.roll += (reveal - this.roll) * alpha
+    return this.roll
   }
 }
