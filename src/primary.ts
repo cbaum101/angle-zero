@@ -8,13 +8,13 @@ const pi = Math.PI
 const paint = (color: number, metalness = 0.52, roughness = 0.36, glow = 0) =>
   new T.MeshStandardMaterial({ color, metalness, roughness, emissive: color, emissiveIntensity: glow })
 const rubber = paint(0x161623, 0.08, 0.71),
-  dusk = paint(0x28273b),
-  midnight = paint(0x171b2a, 0.68, 0.24),
-  gunmetal = paint(0x535d78, 0.64, 0.29),
+  dusk = paint(0x272b30),
+  midnight = paint(0x171a1c, 0.68, 0.24),
+  gunmetal = paint(0x535961, 0.64, 0.29),
   silver = paint(0xb6c5dc, 0.7, 0.25),
   copper = paint(0xb77a4a, 0.65, 0.27),
-  blue = paint(0x428aed, 0.42, 0.26),
-  ice = paint(0x80dfff, 0.18, 0.23, 0.76),
+  blue = paint(0x606971, 0.42, 0.26),
+  ice = paint(0xabb9ba, 0.18, 0.23, 0.76),
   amber = paint(0xff8937, 0.22, 0.31, 0.6)
 const glass = new Map<boolean, Paint>()
 function opticGlass(warm: boolean) {

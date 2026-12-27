@@ -42,3 +42,209 @@
 footer #account {
   color: #ffad73;
 }
+#menu header {
+  gap: 1.1rem;
+}
+#menu nav {
+  gap: 0.75rem;
+  margin-left: 0.7vw;
+}
+#account,
+#newProfile {
+  font: bold 0.94rem Barlow;
+  white-space: nowrap;
+  padding: 9px 12px;
+  letter-spacing: 0.05em;
+  background: #101d2dd9;
+  border: 1px solid #59799b;
+  color: #fff;
+}
+#newProfile,
+#account:hover {
+  color: #ffad73;
+  border-color: #ff914c;
+}
+#newProfile:hover,
+#duel:hover {
+  background: #243d55;
+}
+#duel {
+  background: linear-gradient(115deg, #132c42f5, #101c2b);
+  width: 100%;
+  padding: 0 1.15rem;
+  height: 5.4vh;
+  color: #f4fbff;
+  border-left: 4px solid #71ceff;
+  font: bold 1.28rem 'Barlow Condensed';
+  letter-spacing: 0.08em;
+  text-align: left;
+  margin-bottom: 0.65vh;
+}
+#duel span {
+  float: right;
+  color: #89d6ff;
+}
+#front h1 {
+  font-size: min(15.7vh, 13vw);
+  margin-bottom: 3.1vh;
+}
+#accountPanel,
+#rooms {
+  margin: auto;
+  max-height: 92vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#accountPanel label,
+#rooms label {
+  display: block;
+  margin-top: 12px;
+  font-weight: bold;
+}
+#accountPanel input,
+#rooms input,
+#rooms select {
+  padding: 11px;
+  background: #081320;
+  color: white;
+  border: 1px solid #587389;
+  width: 100%;
+  font: 16px Barlow;
+  margin: 6px 0;
+  user-select: text;
+}
+#accountPanel p,
+#rooms p {
+  margin: 12px 0;
+  font-size: 15px;
+  color: #c6dcf0;
+}
+#accountPanel [role='status'],
+#rooms output {
+  display: block;
+  margin-top: 12px;
+  font-size: 15px;
+  color: #ffc391;
+}
+#accountPanel section {
+  user-select: text;
+}
+#rooms {
+  background: linear-gradient(135deg, #20364a, #071320);
+  color: white;
+  border: 1px solid #607b91;
+  border-top: 3px solid #72ceff;
+  padding: 28px;
+  width: min(440px, 90vw);
+  font: 17px/1.4 Barlow;
+}
+#rooms::backdrop {
+  background: #030a14ce;
+}
+#rooms h2 {
+  font: 900 38px 'Barlow Condensed';
+  margin-top: 6px;
+}
+#rooms small {
+  color: #8bd4ff;
+  letter-spacing: 0.12em;
+}
+#rooms button {
+  padding: 11px 18px;
+  background: #36526b;
+  color: white;
+  margin: 8px 6px 2px 0;
+  font: bold 16px Barlow;
+}
+#rooms button:hover,
+#rooms #hostRoom {
+  background: #ff8d48;
+  color: #091627;
+}
+#rooms strong {
+  display: block;
+  font: 900 36px 'Barlow Condensed';
+  letter-spacing: 0.13em;
+  user-select: all;
+}
+#devReadout {
+  position: fixed;
+  top: 20%;
+  right: 12px;
+  background: #02111dde;
+  color: #98ebff;
+  padding: 12px;
+  z-index: 50;
+  pointer-events: none;
+  font: 13px/1.6 monospace;
+}
+@media (max-width: 1080px) {
+  #menu nav {
+    gap: 0;
+  }
+  #menu header {
+    gap: 0.55rem;
+  }
+  #menu .profile > div {
+    display: none;
+  }
+  #account,
+  #newProfile {
+    padding: 6px;
+  }
+}
+@media (max-width: 800px) {
+  #menu header .profile,
+  #menu .az {
+    display: none;
+  }
+  #menu nav button {
+    padding: 0 0.33rem;
+  }
+}
+#rooms .roomCols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+}
+#rooms .roomCols button {
+  margin: 0 0 6px;
+}
+#rooms details {
+  margin: 14px 0 4px;
+  padding: 12px;
+  background: #07152388;
+}
+#rooms summary {
+  cursor: pointer;
+  font-weight: bold;
+  color: #a4e1ff;
+}
+#friendRows > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#friendRows button {
+  font-size: 14px;
+  padding: 6px 8px;
+}
+#friendRows button:first-child {
+  margin-left: auto;
+}
+#roomInvites button {
+  color: #9bf6d5;
+  background: #113f43;
+}
+#netWarning {
+  position: absolute;
+  right: 3%;
+  top: 23%;
+  background: #231109dd;
+  color: #ffbd7e;
+  font: 700 2vmin Barlow;
+  letter-spacing: 0.04em;
+  padding: 1vmin;
+  pointer-events: none;
+}

@@ -4,7 +4,8 @@ import { difficulties, modes } from './sim'
 import { profileProgress } from './vault'
 
 const clock = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
-const name = (p: Report['players'][number]) => (p.id ? 'BOT · ' + p.name : 'You')
+const name = (p: Report['players'][number]) =>
+  p.id ? (p.name === p.name.toLowerCase() ? '' : 'BOT · ') + p.name : 'You'
 const color = (side: number) => (side ? '#ff975b' : '#69d9ff')
 
 export function showDebrief(
@@ -26,7 +27,7 @@ export function showDebrief(
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const run = animate && !reduced && award.xp > 0
   const label = team ? teams[r.side] : 'You',
-    foe = team ? teams[1 - r.side] : 'BOT · ' + r.opponent
+    foe = team ? teams[1 - r.side] : (r.online ? '' : 'BOT · ') + r.opponent
   const line = clip
     ? `${name(r.players[clip.killer])} <i>›</i> ${name(r.players[clip.victim])} &nbsp; / &nbsp; ${clip.weapon}${clip.head ? ' · Headshot' : ''}`
     : ''
@@ -45,7 +46,7 @@ export function showDebrief(
  </div>
  <section id="reviewStage">
  <div id="squadShot" role="img" aria-label="${team ? teams[r.side] + ' squad' : 'Match participants'}"></div>
- <div class="resultTiles" style="--cols:${row.length}">${row.map((p) => `<div class="playerTile ${p.id ? '' : 'local'}" style="--team:${color(p.side)}" data-id="${p.id}" data-kills="${p.kills}" data-deaths="${p.deaths}"><strong>${p.id ? 'BOT · ' + p.name : 'You · ' + p.name}</strong><span><b>${p.kills}</b> K &nbsp; / &nbsp; <b>${p.deaths}</b> D</span></div>`).join('')}</div>
+ <div class="resultTiles" style="--cols:${row.length}">${row.map((p) => `<div class="playerTile ${p.id ? '' : 'local'}" style="--team:${color(p.side)}" data-id="${p.id}" data-kills="${p.kills}" data-deaths="${p.deaths}"><strong>${p.id ? (p.name === p.name.toLowerCase() ? '' : 'BOT · ') + p.name : 'You · ' + p.name}</strong><span><b>${p.kills}</b> K &nbsp; / &nbsp; <b>${p.deaths}</b> D</span></div>`).join('')}</div>
  </section>
  <section class="standings" hidden>${[...r.players]
    .sort(
@@ -93,7 +94,7 @@ export function showDebrief(
     base = meter.querySelector('i')!
   function display(total: number) {
     const p = profileProgress(total),
-      max = p.lv === 50,
+      max = p.lv === 100,
       need = 25 + 5 * p.lv
     const fraction = max ? 1 : p.xp / need
     base.style.width = 100 * (max ? 1 : p.lv === first.lv ? first.xp / need : 0) + '%'
@@ -110,6 +111,7 @@ export function showDebrief(
   }
   el('skipXP').onclick = finishXP
   display(run ? r.before : r.after)
+  const photoDeadline = performance.now() + 5000
   function intro() {
     if (disposed) return
     let url = ''
@@ -119,6 +121,11 @@ export function showDebrief(
         r.map,
       )
     } catch {
+      el('squadShot').textContent = 'Lineup preview unavailable'
+      finishXP()
+      return
+    }
+    if (!url && performance.now() >= photoDeadline) {
       el('squadShot').textContent = 'Lineup preview unavailable'
       finishXP()
       return
@@ -163,9 +170,14 @@ export function showDebrief(
         start = performance.now(),
         begin = frames[0][0],
         end = frames.at(-1)![0]
-      const ctx = (el('tactical') as HTMLCanvasElement).getContext('2d')!
+      const ctx = (el('tactical') as HTMLCanvasElement).getContext('2d')
+      if (!ctx) {
+        show('team')
+        el('watch').textContent = 'Replay unavailable'
+        return
+      }
       const field = fields[r.map],
-        scale = 418 / (field.d * 2)
+        scale = Math.min(418 / (field.d * 2), 748 / (field.w * 2))
       const x = (pos: number) => 390 + pos * scale,
         z = (pos: number) => 225 + pos * scale
       el('skipReplay').textContent = 'Skip replay'
@@ -179,9 +191,10 @@ export function showDebrief(
         ctx.fillStyle = '#07111f'
         ctx.fillRect(0, 0, 780, 450)
         ctx.fillStyle = '#1e3648'
-        ctx.fillRect(x(-field.w), 16, 2 * field.w * scale, 418)
+        ctx.fillRect(x(-field.w), z(-field.d), 2 * field.w * scale, 2 * field.d * scale)
         ctx.fillStyle = '#586f80'
-        for (const b of field.boxes) ctx.fillRect(x(b.x - b.w / 2), z(b.z - b.d / 2), b.w * scale, b.d * scale)
+        for (const b of field.boxes)
+          ctx.fillRect(x(b.x - b.w / 2), z(b.z - b.d / 2), b.w * scale, b.d * scale)
         const point = (i: number) => {
           const k = i * 3 + 1,
             t = f[k + 2] && next[k + 2] ? mix : 0

@@ -1,4 +1,9 @@
+import {changedPaint} from './detail19'
+import {decorate,readCraft,craftRevision} from './craft'
+import { balisong, KnifeMotion } from './knifeMotion'
+import { primaries, pistols } from './firearms'
 import { factoryFinish } from './factoryFinish'
+import { kitId, kitPaint, sniperAction } from './fieldKit'
 import { parts } from './issuedMesh'
 // Local weapon coordinates are a side elevation in metres. +Z faces the viewer
 // in the armory. The same models are posed in camera space during play.
@@ -148,7 +153,8 @@ function finishMaterial(id: number, stars = false) {
     for (let x = 0; x < N; x++) {
       const u = x / N,
         v = y / N
-      const n = noise(u, v, 8) * 0.15 + noise(u, v, 16) * 0.056 + noise(u, v, 32) * 0.024 + noise(u, v, 64) * 0.01
+      const n =
+        noise(u, v, 8) * 0.15 + noise(u, v, 16) * 0.056 + noise(u, v, 32) * 0.024 + noise(u, v, 64) * 0.01
       const a = u + n * 0.55,
         b = v + n * (stars ? 1 : 0.38)
       const cloud = noise(a, b, 4) * 0.62 + noise(a, b, 8) * 0.28 + noise(a, b, 32) * 0.1
@@ -214,7 +220,8 @@ function bladePrint(base: Paint, item: Item, view: BladeView) {
     const source = base.map!.image as HTMLCanvasElement
     const offsetX = (seed * 241 + 17) % n,
       offsetY = (seed * 139 + 91) % n
-    for (const dx of [0, -n]) for (const dy of [0, -n]) ctx.drawImage(source, dx + offsetX, dy + offsetY, n, n)
+    for (const dx of [0, -n])
+      for (const dy of [0, -n]) ctx.drawImage(source, dx + offsetX, dy + offsetY, n, n)
     // Layer a set of continuous etched paths over the polish. All curves
     // join with matching tangent and height at the edges of the texture.
     const phase = 2 * pi * (seed / 1000)
@@ -225,7 +232,8 @@ function bladePrint(base: Paint, item: Item, view: BladeView) {
         ctx.beginPath()
         for (let x = -4; x <= n + 4; x += 4) {
           const t = (2 * pi * x) / n
-          const v = (y * n) / 4 + 31 * sin(t + phase) + 16 * sin(3 * t + 2 * phase) + k * (9 + 4 * sin(t - phase))
+          const v =
+            (y * n) / 4 + 31 * sin(t + phase) + 16 * sin(3 * t + 2 * phase) + k * (9 + 4 * sin(t - phase))
           ctx.lineTo(x, v)
         }
         ctx.globalAlpha = k === 1 ? 0.61 : 0.47
@@ -326,7 +334,17 @@ function box(
 ) {
   return piece(g, m, r ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d), x, y, z, angle)
 }
-function rod(g: Group, m: Paint, x: number, y: number, z: number, len: number, r: number, axis = 'x', top = r) {
+function rod(
+  g: Group,
+  m: Paint,
+  x: number,
+  y: number,
+  z: number,
+  len: number,
+  r: number,
+  axis = 'x',
+  top = r,
+) {
   const o = piece(g, m, new T.CylinderGeometry(top, r, len, 16), x, y, z)
   if (axis === 'x') o.rotation.z = pi / 2
   if (axis === 'z') o.rotation.x = pi / 2
@@ -382,7 +400,7 @@ function bolts(g: Group, x: number, y: number, z: number, r = 0.0035) {
   rod(g, satin, x, y, 0, z * 2, r, 'z')
   for (const s of [-1, 1]) box(g, obsidian, x, y, s * (z + 0.00025), r * 1.35, r * 0.42, 0.0006, 0, 0.6)
 }
-function gun(pistol: boolean, primary = 0) {
+function gun(pistol: boolean, primary = 0, id = '') {
   const g = node(),
     mag = node(g),
     slide = node(g)
@@ -395,8 +413,8 @@ function gun(pistol: boolean, primary = 0) {
         bridge,
         iron,
         [
-          -0.159, 0.081, -0.121, 0.127, -0.011, 0.127, -0.011, 0.083, -0.027, 0.083, -0.032, 0.113, -0.115, 0.113,
-          -0.14, 0.081,
+          -0.159, 0.081, -0.121, 0.127, -0.011, 0.127, -0.011, 0.083, -0.027, 0.083, -0.032, 0.113, -0.115,
+          0.113, -0.14, 0.081,
         ],
         0.032,
       )
@@ -426,7 +444,7 @@ function gun(pistol: boolean, primary = 0) {
     for (const s of [-1, 1]) box(slide, neon, 0.062, 0.057, s * 0.01, 0.002, 0.003, 0.003)
     box(slide, neon, -0.095, 0.06, 0, 0.002, 0.004, 0.004)
     for (let j = 0; j < 7; j++) box(slide, iron, 0.06 - j * 0.005, 0.03, 0, 0.002, 0.031, 0.039, 0.0006, 0.28)
-    if (primary % 2 === 0) {
+    if (id !== 'pist_223') {
       // Compact ROGUE slide and muzzle, shared palm contacts and ballistics.
       rod(g, iron, -0.111, 0.033, 0, 0.012, 0.011)
       rod(g, obsidian, -0.117, 0.033, 0, 0.002, 0.007)
@@ -439,9 +457,23 @@ function gun(pistol: boolean, primary = 0) {
       for (let j = 0; j < 6; j++) rod(g, iron, -0.286 + j * 0.004, 0.033, 0, 0.002, 0.0208)
       for (const x of [-0.263, -0.149]) rod(g, brass, x, 0.033, 0, 0.003, 0.0209)
     }
+    if (id === 'pist_deagle' || id === 'pist_revolver' || id === 'pist_tec9') {
+      const reach = id === 'pist_tec9' ? 0.145 : 0.115
+      rod(g, iron, -0.102 - reach / 2, 0.034, 0, reach, 0.018)
+      box(g, graphite, -0.102 - reach / 2, 0.048, 0, reach, 0.016, 0.025, 0.003)
+      box(g, obsidian, -0.095 - reach, 0.059, 0, 0.011, 0.009, 0.004)
+      if (id === 'pist_revolver') {
+        rod(g, satin, -0.026, 0.025, 0, 0.062, 0.031)
+        for (let i = 0; i < 8; i++)
+          rod(g, iron, -0.029, 0.025 + 0.028 * cos((i * pi) / 4), 0.028 * sin((i * pi) / 4), 0.045, 0.004)
+      }
+      if (id === 'pist_tec9')
+        for (let i = 0; i < 6; i++) rod(g, obsidian, -0.125 - 0.019 * i, 0.033, 0, 0.04, 0.006, 'z')
+    }
     box(mag, obsidian, 0.047, -0.118, 0, 0.053, 0.012, 0.04, 0.004, 0.09)
     box(mag, iron, 0.042, -0.072, 0, 0.025, 0.088, 0.026, 0.001, 0.21)
-    for (let i = 0; i < 4; i++) box(slide, iron, -0.09 + i * 0.008, 0.037, 0, 0.004, 0.016, 0.039, 0.001, 0.32)
+    for (let i = 0; i < 4; i++)
+      box(slide, iron, -0.09 + i * 0.008, 0.037, 0, 0.004, 0.016, 0.039, 0.001, 0.32)
     box(slide, brass, 0.003, 0.017, 0, 0.038, 0.002, 0.038, 0.0004)
     box(slide, iron, 0.063, 0.031, 0, 0.011, 0.034, 0.037, 0.003)
     bolts(g, 0.011, 0.006, 0.019)
@@ -452,29 +484,62 @@ function gun(pistol: boolean, primary = 0) {
     box(g, leather, 0.34, -0.015, 0, 0.027, 0.15, 0.051, 0.006, 0.08)
     box(g, graphite, 0.22, -0.031, 0, 0.237, 0.03, 0.028, 0.003, -0.24)
     box(g, iron, 0.108, 0.003, 0, 0.046, 0.077, 0.043, 0.004)
-    profile(
-      mag,
-      iron,
-      [
-        -0.111, 0.012, -0.04, 0.012, -0.045, -0.09, -0.067, -0.158, -0.102, -0.213, -0.179, -0.184, -0.138, -0.124,
-        -0.119, -0.07,
-      ],
-      0.043,
-    )
-    profile(
-      mag,
-      graphite,
-      [
-        -0.105, -0.037, -0.05, -0.037, -0.054, -0.09, -0.077, -0.155, -0.105, -0.2, -0.164, -0.18, -0.131, -0.126,
-        -0.112, -0.07,
-      ],
-      0.044,
-    )
-    for (let i = 0; i < 4; i++) {
-      box(mag, obsidian, -0.062 - i * 0.012, -0.078, 0, 0.004, 0.081, 0.048, 0.001, -0.15)
-      box(mag, obsidian, -0.085 - i * 0.012, -0.15, 0, 0.004, 0.079, 0.048, 0.001, -0.46)
+    if (id.startsWith('mach_')) {
+      box(mag, leather, -0.105, -0.075, 0, 0.128, 0.135, 0.149, 0.012)
+      box(mag, graphite, -0.105, -0.025, 0, 0.131, 0.029, 0.152, 0.005)
+      for (let i = 0; i < 9; i++) {
+        rod(mag, brass, -0.075, 0.052 - 0.001 * i * i, 0.029 + i * 0.008, 0.071, 0.005)
+        rod(mag, iron, -0.064, 0.052 - 0.001 * i * i, 0.029 + i * 0.008, 0.021, 0.0055)
+      }
+      box(g, iron, -0.028, 0.07, 0, 0.284, 0.035, 0.084, 0.01)
+      rod(g, iron, -0.52, 0.031, 0, id === 'mach_m249' ? 0.37 : 0.25, 0.016)
+    } else if (id.startsWith('shot_')) {
+      const length = id === 'shot_sawedoff' ? 0.44 : id === 'shot_mag7' ? 0.37 : 0.66
+      rod(g, iron, -length / 2, 0.038, 0, length, 0.023)
+      rod(g, obsidian, -length, 0.038, 0, 0.001, 0.015)
+      rod(g, satin, -length / 2, -0.002, 0, length - 0.06, 0.015)
+      box(mag, graphite, -0.269, -0.003, 0, 0.176, 0.05, 0.058, 0.012)
+      for (let i = 0; i < 11; i++) box(mag, iron, -0.19 - i * 0.015, -0.003, 0, 0.006, 0.053, 0.061, 0.009)
+      box(g, iron, -0.245, 0.039, 0, 0.19, 0.046, 0.046, 0.01)
+      box(g, brass, -length + 0.016, 0.063, 0, 0.01, 0.006, 0.006)
+    } else if (id.startsWith('smg_')) {
+      if (id === 'smg_bizon') rod(mag, graphite, -0.194, -0.023, 0, 0.282, 0.033)
+      else if (id === 'smg_p90') box(mag, satin, -0.044, 0.092, 0, 0.283, 0.016, 0.052, 0.005)
+      else {
+        box(mag, iron, -0.074, -0.081, 0, 0.041, 0.177, 0.034, 0.005, -0.095)
+        box(mag, graphite, -0.082, -0.17, 0, 0.045, 0.014, 0.037, 0.003)
+      }
+      const length = id === 'smg_mp5sd' ? 0.45 : id === 'smg_mac10' ? 0.21 : id === 'smg_mp9' ? 0.26 : 0.32
+      box(g, graphite, -0.173, 0.036, 0, 0.061, 0.07, 0.054, 0.009)
+      rod(g, iron, -length / 2, 0.033, 0, length, id === 'smg_mp5sd' ? 0.024 : 0.016)
+      for (let i = 0; i < 4; i++)
+        rod(g, obsidian, -length + 0.004 + i * 0.008, 0.033, 0, 0.004, id === 'smg_mp5sd' ? 0.025 : 0.017)
+      ring(g, iron, -0.183, 0.087, 0, 0.017, 0.003).rotation.y = pi / 2
+    } else {
+      profile(
+        mag,
+        iron,
+        [
+          -0.111, 0.012, -0.04, 0.012, -0.045, -0.09, -0.067, -0.158, -0.102, -0.213, -0.179, -0.184, -0.138,
+          -0.124, -0.119, -0.07,
+        ],
+        0.043,
+      )
+      profile(
+        mag,
+        graphite,
+        [
+          -0.105, -0.037, -0.05, -0.037, -0.054, -0.09, -0.077, -0.155, -0.105, -0.2, -0.164, -0.18, -0.131,
+          -0.126, -0.112, -0.07,
+        ],
+        0.044,
+      )
+      for (let i = 0; i < 4; i++) {
+        box(mag, obsidian, -0.062 - i * 0.012, -0.078, 0, 0.004, 0.081, 0.048, 0.001, -0.15)
+        box(mag, obsidian, -0.085 - i * 0.012, -0.15, 0, 0.004, 0.079, 0.048, 0.001, -0.46)
+      }
+      box(mag, iron, -0.14, -0.199, 0, 0.089, 0.016, 0.05, 0.003, -0.36)
     }
-    box(mag, iron, -0.14, -0.199, 0, 0.089, 0.016, 0.05, 0.003, -0.36)
     box(g, iron, -0.029, 0.02, 0, 0.254, 0.053, 0.054, 0.005)
     box(g, graphite, -0.033, 0.025, 0, 0.23, 0.051, 0.056, 0.005)
     box(g, obsidian, -0.08, -0.012, 0, 0.092, 0.021, 0.056, 0.002)
@@ -496,22 +561,24 @@ function gun(pistol: boolean, primary = 0) {
     for (let i = 0; i < 4; i++)
       box(g, iron, 0.122 + i * 0.031, -0.004 - i * 0.0075, 0, 0.024, 0.011, 0.03, 0.001, -0.24)
     box(g, brass, -0.071, 0.002, 0, 0.115, 0.002, 0.056, 0.0006)
-    box(g, iron, -0.259, 0.037, 0, 0.21, 0.068, 0.046, 0.007)
-    box(g, graphite, -0.256, 0.03, 0, 0.185, 0.06, 0.059, 0.008)
-    rod(g, iron, -0.292, 0.069, 0, 0.295, 0.017)
-    for (let i = 0; i < 9; i++) {
-      box(g, obsidian, -0.176 - i * 0.019, 0.044, 0, 0.012, 0.01, 0.06, 0.003)
-      box(g, obsidian, -0.176 - i * 0.019, 0.006, 0, 0.007, 0.021, 0.06, 0.002)
+    if (!id.startsWith('smg_') && !id.startsWith('shot_')) {
+      box(g, iron, -0.259, 0.037, 0, 0.21, 0.068, 0.046, 0.007)
+      box(g, graphite, -0.256, 0.03, 0, 0.185, 0.06, 0.059, 0.008)
+      rod(g, iron, -0.292, 0.069, 0, 0.295, 0.017)
+      for (let i = 0; i < 9; i++) {
+        box(g, obsidian, -0.176 - i * 0.019, 0.044, 0, 0.012, 0.01, 0.06, 0.003)
+        box(g, obsidian, -0.176 - i * 0.019, 0.006, 0, 0.007, 0.021, 0.06, 0.002)
+      }
+      for (const x of [-0.153, -0.354]) box(g, iron, x, 0.034, 0, 0.018, 0.082, 0.062, 0.006)
+      rod(g, obsidian, -0.445, 0.031, 0, 0.2, 0.014)
+      rod(g, iron, -0.421, 0.031, 0, 0.043, 0.021)
+      rod(g, satin, -0.508, 0.031, 0, 0.009, 0.017)
+      rod(g, iron, -0.546, 0.031, 0, 0.065, 0.019)
+      for (let i = 0; i < 4; i++) rod(g, obsidian, -0.535 - i * 0.011, 0.031, 0, 0.006, 0.0195)
+      profile(g, iron, [-0.487, 0.034, -0.449, 0.034, -0.47, 0.103, -0.485, 0.103], 0.02)
+      ring(g, iron, -0.478, 0.112, 0, 0.012, 0.003).rotation.y = pi / 2
+      box(g, neon, -0.478, 0.11, 0, 0.004, 0.009, 0.003)
     }
-    for (const x of [-0.153, -0.354]) box(g, iron, x, 0.034, 0, 0.018, 0.082, 0.062, 0.006)
-    rod(g, obsidian, -0.445, 0.031, 0, 0.2, 0.014)
-    rod(g, iron, -0.421, 0.031, 0, 0.043, 0.021)
-    rod(g, satin, -0.508, 0.031, 0, 0.009, 0.017)
-    rod(g, iron, -0.546, 0.031, 0, 0.065, 0.019)
-    for (let i = 0; i < 4; i++) rod(g, obsidian, -0.535 - i * 0.011, 0.031, 0, 0.006, 0.0195)
-    profile(g, iron, [-0.487, 0.034, -0.449, 0.034, -0.47, 0.103, -0.485, 0.103], 0.02)
-    ring(g, iron, -0.478, 0.112, 0, 0.012, 0.003).rotation.y = pi / 2
-    box(g, neon, -0.478, 0.11, 0, 0.004, 0.009, 0.003)
   }
   return { model: batch(g), mag: batch(mag), slide: batch(slide), blade: undefined, handle: undefined }
 }
@@ -568,7 +635,8 @@ function knife(id: number, finish: number) {
       [-0.024, 0.031, -0.018],
       [0.001, 0.031, -0.018],
     ])
-    for (let i = 0; i < 9; i++) box(blade, iron, -0.046 - i * 0.008, 0.029, 0, 0.003, 0.008, 0.009, 0.0004, 0.4)
+    for (let i = 0; i < 9; i++)
+      box(blade, iron, -0.046 - i * 0.008, 0.029, 0, 0.003, 0.008, 0.009, 0.0004, 0.4)
     for (const s of [-1, 1]) {
       profile(
         blade,
@@ -580,6 +648,14 @@ function knife(id: number, finish: number) {
       )
       box(blade, satin, -0.112, 0.009, s * 0.0057, 0.112, 0.001, 0.0003, 0, 0.024)
       box(blade, brass, -0.02, 0.01, s * 0.0055, 0.002, 0.018, 0.0005, 0, -0.22)
+    }
+    // Oval wire-cutter recess on the custom M9-style blade.
+    for (const sign of [-1, 1]) {
+      const inset = new T.Mesh(new T.CircleGeometry(1, 24), obsidian)
+      inset.position.set(-0.153, 0.001, sign * 0.0056)
+      inset.scale.set(0.012, 0.004, 1)
+      inset.rotation.y = sign === 1 ? 0 : Math.PI
+      blade.add(inset)
     }
     box(g, iron, 0.003, -0.002, 0, 0.012, 0.083, 0.034, 0.003)
     ring(g, satin, 0.003, 0.055, 0, 0.018, 0.005)
@@ -595,15 +671,19 @@ function knife(id: number, finish: number) {
     for (let i = 0; i <= 20; i++) {
       const t = i / 20,
         x = 1 - t
-      stations.push([-0.133 * x, -0.107 + 0.141 * Math.sqrt(1 - x * x), -0.107 + 0.095 * (1 - Math.pow(x, 2))])
+      stations.push([
+        -0.133 * x,
+        -0.107 + 0.141 * Math.sqrt(1 - x * x),
+        -0.107 + 0.095 * (1 - Math.pow(x, 2)),
+      ])
     }
     grind(blade, gem, stations)
     profile(
       g,
       iron,
       [
-        -0.01, 0.035, 0.044, 0.039, 0.09, 0.027, 0.13, 0.009, 0.121, -0.024, 0.108, -0.016, 0.055, -0.004, 0.027,
-        -0.015, 0.009, -0.006, -0.011, -0.035,
+        -0.01, 0.035, 0.044, 0.039, 0.09, 0.027, 0.13, 0.009, 0.121, -0.024, 0.108, -0.016, 0.055, -0.004,
+        0.027, -0.015, 0.009, -0.006, -0.011, -0.035,
       ],
       0.029,
     )
@@ -617,62 +697,8 @@ function knife(id: number, finish: number) {
     bolts(g, 0.001, 0.012, 0.019, 0.005)
     bolts(g, 0.112, -0.004, 0.019, 0.004)
   } else {
-    grind(blade, gem, [
-      [-0.199, 0.024, 0.024],
-      [-0.166, 0.027, 0.001],
-      [-0.142, 0.022, -0.009],
-      [-0.119, 0.021, -0.014],
-      [-0.092, 0.024, -0.015],
-      [-0.071, 0.027, -0.013],
-      [-0.048, 0.024, -0.011],
-      [-0.031, 0.022, -0.016],
-      [-0.017, 0.022, -0.017],
-      [0.006, 0.02, -0.016],
-    ])
-    box(blade, satin, -0.021, 0.022, 0, 0.019, 0.012, 0.013, 0.002, -0.28)
-    for (const s of [-1, 1]) {
-      const bar = s === 1 ? handle : g
-      profile(
-        bar,
-        iron,
-        [
-          -0.013,
-          0.021 * s,
-          0.064,
-          0.023 * s,
-          0.145,
-          0.03 * s,
-          0.184,
-          0.025 * s,
-          0.183,
-          0.003 * s,
-          0.084,
-          0.001 * s,
-          -0.009,
-          0.002 * s,
-        ],
-        0.029,
-      )
-      for (const face of [-1, 1]) {
-        box(bar, gem, 0.092, 0.014 * s, 0.015 * face, 0.145, 0.014, 0.002, 0.001, 0.031 * s)
-        for (let i = 0; i < 8; i++)
-          box(
-            bar,
-            obsidian,
-            0.035 + i * 0.016,
-            (0.012 + 0.0005 * i) * s,
-            0.016 * face,
-            0.006,
-            0.011,
-            0.002,
-            0.0005,
-            -0.32 * s,
-          )
-      }
-      bolts(bar, 0, 0.012 * s, 0.018, 0.009)
-      bolts(bar, 0.175, 0.015 * s, 0.017, 0.006)
-      rod(bar, brass, 0, 0.012 * s, 0, 0.037, 0.004, 'z')
-    }
+    balisong(g, blade, handle, gem)
+    return { model: g, blade, handle, mag: undefined, slide: undefined }
   }
   return { model: batch(g), blade: batch(blade), handle: batch(handle), mag: undefined, slide: undefined }
 }
@@ -682,32 +708,79 @@ function issuedGun(id: string) {
     slide = node(model)
   const bounds = new T.Box3()
   for (const part of parts(id)) {
-    const steel = part.mag ? issuedMag : issuedBase
-    const target = part.mag ? mag : model
-    target.add(new T.Mesh(part.geometry, steel))
+    const kit = kitId(id)
+    model.userData.kit = kit
+    const steel = kit !== undefined ? kitPaint(kit) : part.mag ? issuedMag : issuedBase
+    const target = part.mag ? mag : part.name === 'slide' ? slide : model
+    const piece = new T.Mesh(part.geometry, part.name === 'glass' ? satin : steel)
+    piece.name = part.name ?? 'body'
+    target.add(piece)
     bounds.union(part.geometry.boundingBox!)
+  }
+  // Bullpup and grip-fed magazines sit well outside the rifle hand pose.
+  if (mag.children.length) {
+    const center = new T.Box3().setFromObject(mag).getCenter(vec())
+    model.userData.grabX = center.x + 0.098
+    model.userData.grabY = Math.min(0.068, center.y + 0.073)
   }
   model.userData.issued = true
   model.userData.factory = id
   model.userData.tip = bounds.min.x
+  // Average the forward rim to locate the muzzle on imported meshes.
+  let rimY = 0,
+    rimZ = 0,
+    count = 0
+  for (const part of parts(id)) {
+    const p = part.geometry.attributes.position
+    for (let i = 0; i < p.count; i++)
+      if (p.getX(i) < bounds.min.x + 0.002) {
+        rimY += p.getY(i)
+        rimZ += p.getZ(i)
+        count++
+      }
+  }
+  model.userData.muzzleY = rimY / count
+  model.userData.muzzleZ = rimZ / count
+  if (id === 'rif_m4a1_s' && model.userData.kit === 21) {
+    const { tip, muzzleY, muzzleZ } = model.userData
+    rod(model, graphite, tip - 0.085, muzzleY, muzzleZ, 0.18, 0.021)
+    rod(model, obsidian, tip - 0.174, muzzleY, muzzleZ, 0.004, 0.016)
+    model.userData.tip -= 0.176
+  }
   return { model, mag, slide, blade: undefined, handle: undefined }
 }
-function create(slot: number, kind: number, finish: number, primary = 0) {
+function create(slot: number, kind: number, finish: number, primary = 0, firearm?: string) {
   if (slot === 2) return knife(kind, finish)
-  const result = gun(slot === 1, primary)
-  result.model.userData.factory = slot === 1 ? 'sidearm' : String(primary)
+  const id = firearm ?? (slot === 1 ? pistols[1 - (primary % 2)] : primaries[primary]).id
+  if (parts(id).length) return issuedGun(id)
+  const shape = id.startsWith('snip_')
+    ? id === 'snip_awp' || id === 'snip_g3sg1'
+      ? 2
+      : 3
+    : ['rif_m4a1', 'rif_m4a1_s', 'rif_famas', 'rif_aug'].includes(id)
+      ? 1
+      : 0
+  const result = gun(slot === 1, shape, id)
+  result.model.userData.factory = id
+  result.model.userData.tip = new T.Box3().setFromObject(result.model).min.x
   return result
 }
 // Material replacement after batching preserves every original panel UV,
 // bolt, scope lens, and moving part. Never cache geometry per pattern seed.
 function coat(model: Group, skin: number, wear: number, seed: number, preview = false) {
   const paint =
-    skin === 0
-      ? factoryFinish(model.userData.issued ? issuedBase : graphite, model.userData.factory)
-      : skin === -1
-        ? finishMaterial(0, true)
-        : coating(graphite, skin, wear, seed, preview)
+    skin === 0 && model.userData.kit !== undefined
+      ? kitPaint(model.userData.kit)
+      : skin === 0
+        ? factoryFinish(model.userData.issued ? issuedBase : graphite, model.userData.factory)
+        : skin === -1
+          ? finishMaterial(0, true)
+          : coating(graphite, skin, wear, seed, preview)
+  changedPaint(model)
+  model.userData.factoryPaint=skin===0?paint:undefined
   model.traverse((part) => {
+    if (part instanceof T.Mesh && !part.userData.art && !part.material.userData.coating && part.material!==galaxy && !part.material.emissiveIntensity)
+      part.userData.detailTrim=true
     if (part instanceof T.Mesh && (part.material === galaxy || part.material.userData.coating))
       part.material = paint
   })
@@ -722,9 +795,15 @@ export function showcase(
   gunSeed = 0,
   knifeItem?: Item,
   view: BladeView = 'studio',
+  firearm?:string,
 ) {
   const root = node(),
-    model = create(slot, kind, finish, primary).model
+    model = create(slot, kind, finish, primary,firearm).model
+  // The studio disposes its geometry on selection changes. Keep cached live meshes intact.
+  if (model.userData.issued)
+    model.traverse((p) => {
+      if (p instanceof T.Mesh) p.geometry = p.geometry.clone()
+    })
   if (slot !== 2) coat(model, gunSkin, gunWear, gunSeed, true)
   else if (knifeItem) finishBlade(model, kind, finish, view, knifeItem)
   root.add(model)
@@ -735,6 +814,7 @@ export function showcase(
   return root
 }
 type State = {
+  actionTime?: number
   inspect: number
   reload: number
   kick: number
@@ -767,17 +847,27 @@ export class Arsenal {
   private trigger = new Glove('trigger')
   private cradle = new Glove('fore')
   private cup = new Glove('pistol')
+  private twin?: { pose: Group; gun: ReturnType<typeof create>; hand: Glove; flash: Group }
+  private lastKick = 0
+  private leftShot = false
   private forearms = [new Forearm(false), new Forearm(true)]
   private elbows = [vec(0.41, -0.39, 0.03), vec(-0.37, -0.39, 0.018)]
   private scratch = vec()
   private gait = 0
+  private knifeMotion = new KnifeMotion()
   private fan = 0
   private twist = 0
   private focus = 0
   private roll = 0
   // The first-person scene owns its own environment and rim light. Vary those
   // during inspection, leaving the world, poses, shadow budget and light count alone.
-  private lighting?: { scene: T.Scene; rim: T.DirectionalLight; pos: T.Vector3; strength: number; env: number }
+  private lighting?: {
+    scene: T.Scene
+    rim: T.DirectionalLight
+    pos: T.Vector3
+    strength: number
+    env: number
+  }
   private inspectLight(focus: number, progress: number) {
     const scene = this.root.parent
     if (!(scene instanceof T.Scene)) return
@@ -803,12 +893,17 @@ export class Arsenal {
     scene.environmentIntensity = env * (1 + focus * 0.34)
   }
   private flare = node(this.rig)
+  private shell = node(this.rig)
   constructor() {
     this.root.add(...this.forearms, this.free)
     this.rig.add(this.knifeHand, this.trigger, this.cradle, this.cup)
     this.root.traverse((part) => {
       if (part instanceof T.Mesh) part.castShadow = part.receiveShadow = true
     })
+    rod(this.shell, paint(0xab3025), 0, 0, 0, 0.055, 0.011)
+    rod(this.shell, brass, 0.029, 0, 0, 0.011, 0.0116)
+    rod(this.shell, satin, 0.035, 0, 0, 0.002, 0.005)
+    this.shell.visible = false
     const flash = new T.MeshBasicMaterial({
       color: 0xffdf80,
       transparent: true,
@@ -825,6 +920,7 @@ export class Arsenal {
     this.set(0, 0, 0)
     this.update(0, 0, { inspect: 0, reload: 0, kick: 0, draw: 0, speed: 0, swing: 0, aim: 0, land: 0 })
   }
+  get activeModel(){return this.current.model}
   setLeftHanded(left: boolean) {
     const sign = left ? -1 : 1
     if (this.root.scale.x === sign) return
@@ -881,19 +977,50 @@ export class Arsenal {
     }
     this.primary = primary
     const variant = slot === 1 ? Number(!side) : primary
-    const key = firearm ?? (slot === 2 ? [slot, kind, finish].join('-') : [slot, variant].join('-'))
+    const id =
+      firearm ?? (slot === 2 ? '' : slot === 1 ? pistols[1 - (variant % 2)].id : primaries[variant].id)
+    const key = slot === 2 ? [slot, kind, finish].join('-') : id + ':' + kitId(id)
     if (!this.cache.has(key)) {
-      const selected =
-        firearm && parts(firearm).length ? issuedGun(firearm) : create(slot, kind, finish, variant)
-      if (firearm) selected.model.userData.factory = firearm
+      const selected = create(slot, kind, finish, variant, firearm)
       selected.model.traverse((part) => {
         if (part instanceof T.Mesh) part.castShadow = part.receiveShadow = true
       })
       this.cache.set(key, selected)
     }
     const next = this.cache.get(key)!
+    if (firearm === 'pist_elite') {
+      // Mirror each variant once. Rebuilding the procedural off-hand pistol
+      // leaves twelve GPU geometries behind on every return to Classic.
+      const mirror = 'offhand:' + key
+      if (!this.cache.has(mirror)) this.cache.set(mirror, create(1, 0, 0, 0, firearm))
+      const gun = this.cache.get(mirror)!
+      if (this.twin && this.twin.gun.model.userData.kit !== kitId(firearm)) {
+        this.twin.pose.remove(this.twin.gun.model)
+        coat(this.twin.gun.model, 0, 0, 0)
+        this.twin.gun = gun
+        this.twin.pose.add(this.twin.gun.model)
+      }
+      if (!this.twin) {
+        const pose = node(this.root)
+        const hand = new Glove('trigger'),
+          flash = this.flare.clone()
+        pose.scale.x = -1
+        pose.add(gun.model, hand, flash)
+        this.twin = { pose, gun, hand, flash }
+      }
+      this.twin.hand.design(glove, gloveWear, gloveSeed)
+      coat(this.twin.gun.model, gunSkin, gunWear, gunSeed)
+      this.twin.pose.visible = true
+    } else if (this.twin?.pose.visible) {
+      this.twin.pose.visible = false
+      coat(this.twin.gun.model, 0, 0, 0)
+    }
     if (slot === 2) finishBlade(next.model, kind, finish, 'live', knifeItem)
     else {
+      const craftKey=side+':'+id
+      if(typeof window!=='undefined'&&next.model.userData.artKey!==craftKey+'/'+craftRevision){
+        decorate(next.model,readCraft(craftKey));next.model.userData.artKey=craftKey+'/'+craftRevision
+      }
       const print = [gunSkin, gunWear, gunSeed].join('/')
       if (this.current !== next || print !== this.selectedPrint) {
         coat(next.model, gunSkin, gunWear, gunSeed)
@@ -915,6 +1042,7 @@ export class Arsenal {
     this.slot = slot
     this.kind = kind
     this.finish = finish
+    this.knifeMotion.reset()
     this.fan = this.twist = this.focus = this.roll = 0
     this.refreshWinding()
   }
@@ -925,7 +1053,7 @@ export class Arsenal {
     tip.copy(hand.wrist)
     let part: Group = hand
     while (part !== this.root) {
-      tip.applyQuaternion(part.quaternion).add(part.position)
+      tip.multiply(part.scale).applyQuaternion(part.quaternion).add(part.position)
       part = part.parent as Group
     }
     arm.position.copy(elbow)
@@ -940,6 +1068,10 @@ export class Arsenal {
       pistol = this.slot === 1,
       hook = blade && this.kind === 1,
       flip = blade && this.kind === 2
+    this.trigger.position.set(0, 0, 0)
+    this.trigger.rotation.x = 0
+    this.rig.position.set(0, 0, 0)
+    this.cradle.rotation.set(0, 0, 0)
     const { slide, mag, handle, blade: edge } = this.current
     const run = (this.gait += dt * speed * 10)
     const dx = sin(run) * 0.009 * speed,
@@ -953,13 +1085,14 @@ export class Arsenal {
     const rollTarget = ease(inspect, 0.23, 0.42) - ease(inspect, 0.55, 0.75)
     const turn = (this.roll += (rollTarget - this.roll) * (1 - Math.exp(-dt * 28)))
     if (galaxy?.map) galaxy.map.offset.set(t * 0.016, t * 0.009)
+    this.shell.visible = false
     this.flare.visible = !blade && kick > 0.67
     if (this.flare.visible) {
       this.flare.position.set(
         this.current.model.userData.tip ??
           (pistol ? (this.side ? -0.121 : -0.3) : [-0.58, -0.56, -0.81, -0.81][this.primary]),
-        0.032,
-        0,
+        this.current.model.userData.muzzleY ?? 0.032,
+        this.current.model.userData.muzzleZ ?? 0,
       )
       this.flare.scale.setScalar((pistol ? 0.44 : 0.94) * (kick + 0.1))
       this.flare.rotation.x = t * 211
@@ -981,7 +1114,7 @@ export class Arsenal {
       this.free.pose(0.21 + 0.12 * sin(t * 1.7) + 0.44 * w + 0.19 * f)
       this.free.position.set(
         -0.248 + 0.061 * guard + dx + 0.015 * f - 0.049 * w,
-        -0.161 - 0.033 * guard + dy - lower * 0.41 - 0.175 * f - 0.114 * w,
+        -0.161 - 0.033 * guard + dy - lower * 0.41 - 0.198 * f - 0.114 * w,
         -0.393 + 0.052 * w,
       )
       this.free.rotation.set(0.28 - 0.09 * f, -0.57 + 0.2 * w, -0.24 - 0.1 * w, 'YXZ')
@@ -1013,7 +1146,8 @@ export class Arsenal {
         0.75 * (ease(inspect, 0.6, 0.74) - ease(inspect, 0.75, 0.9))
       const damping = 1 - Math.exp(-dt * 38)
       const pivot = (this.fan += ((flip ? Math.min(1, arc + 0.7 * smooth(draw)) : 0) - this.fan) * damping)
-      const twirl = (this.twist += ((hook ? sin(2 * pi * ease(inspect, 0.19, 0.85)) : 0) - this.twist) * damping)
+      const twirl = (this.twist +=
+        ((hook ? sin(2 * pi * ease(inspect, 0.19, 0.85)) : 0) - this.twist) * damping)
       this.pose.rotation.set(
         -0.13 - 0.045 * f + 0.2 * slash,
         -0.65 + 0.5 * f + 0.41 * slash - 0.44 * thrust + 0.24 * wind + 0.18 * twirl,
@@ -1041,20 +1175,93 @@ export class Arsenal {
         0,
         0,
       )
-      // Keep the ring and tang locked to the fingers throughout a wrist roll.
-      // The butterfly is held by the lower handle. The upper rail fans away.
-      if (edge && handle) {
-        handle.rotation.z = ease(pivot, 0.13, 1) * pi * 0.9
-        edge.rotation.z = -pivot * pi * 0.37
+      const motion =
+        edge && handle
+          ? this.knifeMotion.apply(this.current.model, edge, handle, this.kind, inspect, dt, draw)
+          : 0
+      if (hook) {
+        this.pose.position.x += 0.036 * f
+        this.pose.position.y += 0.003 * f
+        this.pose.position.z -= 0.096 * motion
+        this.rig.rotation.x -= turn * 0.95
+      } else if (flip) {
+        this.pose.position.x += 0.085 * f
+        this.pose.position.y -= 0.049 * f
+        this.pose.position.y += 0.03 * guard
+        this.pose.rotation.z += 0.22 * motion
+        this.rig.rotation.x -= turn * 0.86
+      } else {
+        this.pose.position.y -= 0.028 * f
+        this.pose.position.x += 0.032 * f + 0.036 * motion
+        this.pose.rotation.z += 0.34 * motion
+        this.pose.rotation.y += 0.24 * motion
+        this.rig.rotation.x += 2.84 * motion - turn * 2.44
       }
-      this.knifeHand.pose(ease(pivot, 0, 0.13) * (1 - 0.81 * ease(pivot, 0.39, 0.75)))
+      this.knifeHand.pose(hook ? motion * 0.54 : flip ? 0.64 * motion : 0.1 * motion)
       this.knifeHand.position.set(hook ? -0.017 : 0, hook ? 0.007 : flip ? -0.009 * pivot : 0, 0)
       this.knifeHand.rotation.z = hook ? -0.075 : 0
       this.elbows[1].x = -0.37
       this.connect(this.knifeHand, 0)
       this.connect(this.free, 1)
     } else {
+      if (this.twin?.pose.visible) {
+        // Alternate the recoil and flare. Keep the second muzzle clear of
+        // the crosshair when the two wrists rise during inspection.
+        if (kick > this.lastKick + 0.2) this.leftShot = !this.leftShot
+        this.lastKick = kick
+        this.cup.visible = false
+        this.rig.rotation.set(0, 0, 0)
+        const flash = this.flare.visible
+        for (const left of [false, true]) {
+          const sign = left ? -1 : 1,
+            shot = left === this.leftShot ? kick : 0
+          const pose = left ? this.twin.pose : this.pose
+          const hand = left ? this.twin.hand : this.trigger
+          const gun = left ? this.twin.gun : this.current
+          const muzzle = left ? this.twin.flash : this.flare
+          const swap = left ? clamp((reload - 0.43) / 0.57) : clamp(reload / 0.57)
+          const tilt = hold(swap, 0.22, 0.72),
+            out = ease(swap, 0.2, 0.46) * (1 - ease(swap, 0.57, 0.8))
+          pose.position.set(
+            sign * (0.224 - aim * 0.087 + f * 0.008) + dx,
+            -0.179 +
+              dy -
+              lower +
+              0.043 * shot +
+              f * (0.131 + 0.043 * sign * sin(2 * pi * inspect)) +
+              0.064 * tilt,
+            -0.496 + 0.066 * shot - 0.064 * f,
+          )
+          pose.rotation.set(
+            0.038 + 0.137 * shot,
+            sign * (-1.32 - aim * 0.11 + f * 0.48 + tilt * 0.24),
+            sign * (-0.25 * f - 0.48 * turn + tilt * 0.39),
+            'YXZ',
+          )
+          hand.pose(shot)
+          if (gun.mag) gun.mag.position.set(0.045 * out, -0.33 * out, 0)
+          if (gun.slide) gun.slide.position.x = 0.04 * shot
+          muzzle.visible = flash && shot > 0
+          if (left) {
+            muzzle.position.copy(this.flare.position)
+            muzzle.rotation.copy(this.flare.rotation)
+            muzzle.scale.copy(this.flare.scale)
+          }
+          this.elbows[+left].x = sign * 0.39
+          this.connect(hand, +left)
+        }
+        this.elbows[0].x = 0.41
+        return
+      }
       const sniper = !pistol && this.primary >= 2
+      const { factory, grabX = 0, grabY = 0, issued } = this.current.model.userData
+      const tube = factory === 'shot_nova' || factory === 'shot_xm1014' || factory === 'shot_sawedoff'
+      const top = factory === 'smg_p90'
+      const cylinder = factory === 'pist_revolver'
+      const rock = factory === 'rif_ak47' || factory === 'rif_galilar'
+      const seat = hold(reload, 0.74, 0.76) * ease(reload, 0.68, 0.746) * (1 - ease(reload, 0.76, 0.842))
+      const inspectYaw = sin(inspect * 2 * pi) * f
+      const examine = sin(inspect * 4 * pi) * f
       // Inspect in two beats. Let the support hand fall clear, then tip the
       // receiver up into the light before the fingers close on the fore-end.
       const cradleDrop = !pistol && !sniper ? f * (1 - r) : 0
@@ -1069,41 +1276,76 @@ export class Arsenal {
           lower +
           f * 0.157 -
           cradleDrop * 0.048 +
-          r * 0.084 +
+          r * (top ? 0.022 : 0.084) +
+          0.012 * seat +
+          0.008 * examine +
           0.017 * kick +
           centered * (pistol ? 0.125 : 0.075),
         depth - (pistol ? 0.022 : sniper ? 0.325 : 0.103) * f - 0.032 * r + 0.053 * kick + 0.053 * centered,
       )
       this.pose.rotation.set(
         0.07 * (1 - centered) + 0.074 * kick,
-        -1.28 - 0.291 * centered + f * 0.94 + 0.36 * r,
+        -1.28 - 0.291 * centered + f * 0.94 + 0.36 * r + 0.13 * inspectYaw,
         -0.05 * f - tilt + 0.14 * draw + 0.21 * r,
         'YXZ',
       )
       this.rig.rotation.set(
         -0.07 * (1 - centered) - 0.36 * r + 0.19 * f + 0.68 * turn - 0.42 * cradleDrop,
         0,
-        -0.11 * kick,
+        -0.11 * kick + 0.046 * seat + 0.042 * examine,
       )
       this.trigger.pose(kick)
       const support = pistol ? this.cup : this.cradle
       const grab = hold(reload, 0.255, 0.745)
-      const extract = hold(reload, 0.426, 0.565) * ease(reload, 0.25, 0.42) * (1 - ease(reload, 0.56, 0.74))
+      // Follow the magazine with the hand through unseating, withdrawal and
+      // insertion. Tube-fed shotguns have a separate repeated shell motion.
+      const extract = ease(reload, 0.25, 0.42) * (1 - ease(reload, 0.56, 0.74))
       const release = 4 * grab * (1 - grab)
+      const cycle = (clamp((reload - 0.2) / 0.56) * 3) % 1
+      const feed = tube ? hold(cycle, 0.38, 0.61) * grab : 0
+      const dxMag = tube ? 0 : top ? -0.052 * extract : (rock ? -0.099 : -0.038) * extract
+      const dyMag = tube ? 0 : (top ? 0.094 : rock ? -0.21 : -0.254) * extract
+      const dzMag = tube ? 0 : (top ? 0.089 : 0.038) * extract
+      const twist = tube ? 0 : (rock ? -0.38 : top ? 0.15 : -0.16) * extract
       support.pose(Math.min(1, release + cradleDrop), pistol ? 0 : grab)
       support.position.set(
-        -0.043 * extract +
-          (pistol ? 0.065 : 0) * grab +
+        dxMag +
+          (pistol ? 0.065 : tube ? 0.018 : top ? 0.092 : grabX) * grab -
+          0.035 * feed +
           (!pistol ? Math.max(0, (this.current.model.userData.tip ?? -1) + 0.32) * (1 - grab) : 0),
-        -0.254 * extract - (pistol ? 0.086 : 0) * grab - 0.066 * release - 0.48 * cradleDrop,
-        0.035 * extract + 0.111 * release + 0.072 * cradleDrop,
+        dyMag +
+          (pistol ? -0.086 : top ? 0.17 : tube ? -0.012 : grabY) * grab +
+          0.067 * feed -
+          0.066 * release -
+          0.48 * cradleDrop,
+        dzMag + 0.111 * release + 0.072 * cradleDrop + (top ? 0.068 * grab : 0),
       )
-      support.rotation.z = -0.16 * extract
-      if (mag) {
-        mag.position.set(-0.043 * extract, -0.254 * extract, 0.035 * extract)
-        mag.rotation.z = -0.16 * extract
+      // Pack models vary in fore-end height relative to their grip. Return
+      // to the unmodified hand anchors before the magazine transfer.
+      const shellId = this.current.model.userData.kit
+      if (!pistol && shellId !== undefined) {
+        const travel = (1 - grab) * (1 - cradleDrop)
+        support.position.y += (shellId === 21 || shellId === 28 ? .036 : shellId === 3 ? .016 : .006) * travel
+        support.position.x += (shellId === 24 ? .047 : shellId === 21 ? .014 : 0) * travel
+        if (shellId === 3 || shellId === 21) this.trigger.position.x += .012
       }
-      if (slide) slide.position.x = 0.043 * kick
+      support.rotation.z = twist
+      if (tube && reload > 0.2 && reload < 0.76) {
+        this.shell.visible = cycle < 0.66
+        this.shell.position.copy(support.position).add(this.scratch.set(-0.103, -0.056, 0.007))
+        this.shell.rotation.z = -0.48 * (1 - feed)
+      }
+      if (mag) {
+        mag.position.set(dxMag, dyMag, dzMag)
+        mag.rotation.z = twist
+        // On procedural pump guns the moving group is the fore-end.
+        if (tube && !issued) mag.position.x = 0.055 * sin(pi * kick)
+      }
+      if (cylinder) support.position.set(-0.049 * grab, 0.081 * grab, 0.06 * grab + 0.089 * extract)
+      if (slide)
+        slide.position.x = 0.043 * kick + 0.032 * hold(reload, 0.85, 0.875) * ease(reload, 0.79, 0.85)
+      if (mag && this.current.model.userData.kit === 99)
+        sniperAction(this.rig, this.current.model, mag, this.trigger, support, state.actionTime ?? -1, reload)
       this.elbows[1].x = -0.37 + f * (pistol ? 0.245 : 0.093)
       this.connect(this.trigger, 0)
       this.connect(support, 1)

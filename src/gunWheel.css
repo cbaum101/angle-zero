@@ -160,3 +160,25 @@
     letter-spacing: 0;
   }
 }
+.azList .kitSelect {
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  padding: 0.22rem 0.7rem 0.38rem;
+  color: #afc7da;
+  text-transform: uppercase;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  background: #0b171f;
+}
+.azList .kitSelect select {
+  min-width: 0;
+  flex: 1;
+  font: inherit;
+  color: #f8c391;
+  background: #162736;
+  border: 1px solid #496172;
+  padding: 0.19rem 0.35rem;
+  cursor: pointer;
+}

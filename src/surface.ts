@@ -57,6 +57,7 @@ export function fitSun(
   ceiling: number,
   resolution: number,
   softness: number,
+  floor = 0,
 ) {
   const shadow = sun.shadow
   const camera = shadow.camera
@@ -64,7 +65,7 @@ export function fitSun(
   camera.lookAt(sun.target.position)
   camera.updateMatrixWorld()
   const padding = 0.55
-  const bounds = new T.Box3(new T.Vector3(-halfWidth, 0, -halfDepth), new T.Vector3(halfWidth, ceiling, halfDepth))
+  const bounds = new T.Box3(new T.Vector3(-halfWidth, floor, -halfDepth), new T.Vector3(halfWidth, ceiling, halfDepth))
     .applyMatrix4(camera.matrixWorldInverse)
     .expandByScalar(padding)
   const w = bounds.max.x - bounds.min.x

@@ -23,7 +23,7 @@ export function locomotion(a: Body, keys: ReadonlySet<string>, dt: number, run: 
   // previous velocity through the contact rather than dropping a tick of speed.
   if (a.ground && keys.has('Space')) {
     a.ground = false
-    a.vy = jumpImpulse
+    a.vy = duck ? 7.45 : jumpImpulse
   }
   if (a.ground) {
     const speed = Math.hypot(a.vx, a.vz)

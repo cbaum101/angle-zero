@@ -122,7 +122,7 @@ test('local pin codes are idempotent, earned pins and equipment survive reload',
   m.player.kills = 100
   m.finish()
   payout(m, profile)
-  assert.deepEqual(restore(JSON.parse(JSON.stringify(w))).pins, [true, true, false, true, true, true])
+  assert.deepEqual(restore(JSON.parse(JSON.stringify(w))).pins, [true, true, false, true, true, true, false])
   assert.equal(restore(w).pin, 4)
 })
 
@@ -184,11 +184,27 @@ test('A corrupt locker record cannot silently change the equipped duplicate afte
 
 test('Every advertised case returns its exact probabilities and every finish is reachable', () => {
   const seen = new Set()
-  assert.equal(caseCatalog.length, 10)
+  assert.equal(caseCatalog.length, 11)
   const collections = new Set()
   for (const [index, c] of caseCatalog.entries()) {
     collections.add(c.name)
     const w = makeWallet()
+    if (!c.price) {
+      const counts = c.drops.map(() => 0)
+      for(let i=0;i<1000;i++){
+        const [item]=openBatch(w,index,1,false,()=>i/1000)
+        counts[c.drops.findIndex(d=>d.id===item.id)]++
+      }
+      assert.deepEqual(counts,[500,340,154,6])
+      assert.equal(w.credits,1000)
+      assert.equal(w.items.length,1000)
+      assert.equal(w.cases,1)
+      assert.deepEqual(openBatch(w,index,1,true),[])
+      w.credits=Number.MAX_SAFE_INTEGER
+      assert.deepEqual(openBatch(w,index,1,false),[])
+      assert.equal(w.items.length,1000)
+      continue
+    }
     w.credits = c.price * 100
     const counts = c.drops.map(() => 0)
     let expected = 0
@@ -311,7 +327,7 @@ test('One gift per Eastern rotation survives reload and clocks going backwards',
   assert.equal(loaded.cases, 3)
   assert.equal(loaded.credits, giftAZ(shopDay(reset - 1)) + giftAZ(shopDay(reset)))
 })
-test('Profile level AZ pays for each crossing once and stops at 50', () => {
+test('Profile level AZ pays for each crossing once and stops at 100', () => {
   const p = { points: 29, wallet: makeWallet(), passXP: 0, season: Date.now() }
   assert.deepEqual(profileProgress(p.points), { lv: 1, xp: 29 })
   const m = new Match(3, 1, false, false)
@@ -325,6 +341,20 @@ test('Profile level AZ pays for each crossing once and stops at 50', () => {
   p.points = 999999
   const next = new Match(3, 1, false, false)
   next.finish()
-  assert.equal(profileProgress(p.points).lv, 50)
+  assert.equal(profileProgress(p.points).lv, 100)
   assert.equal(payout(next, p).levelBonus, 0)
+})
+
+test('secret gold pin upgrades six-pin saves without changing equipment or awarding twice', () => {
+  const w = restore({ ...makeWallet(), pin: 5, pins: [true, false, false, false, false, true] })
+  assert.equal(w.pin, 5)
+  assert.equal(w.pins[6], false)
+  assert.equal(claimPin(w, 'neegy!'), 'Unknown code')
+  assert.equal(claimPin(w, ' neegy '), 'Unlocked')
+  assert.equal(w.pin, 5)
+  w.pin = 6
+  const loaded = restore(JSON.parse(JSON.stringify(w)))
+  assert.equal(loaded.pin, 6)
+  assert.equal(claimPin(loaded, 'NeEgY'), 'Already redeemed')
+  assert.equal(restore({ ...w, pins: [true] }).pin, 0)
 })

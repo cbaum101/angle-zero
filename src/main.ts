@@ -1,4 +1,18 @@
-import {readSave,writeSave} from './account'
+import {craftOwner,cancelCraft} from './craft'
+import {customize as customizeGun} from './render'
+import {ladderHint} from './ladder'
+import {api} from './account'
+import {levelMap,advance,insignia,giftTime} from './rank'
+import './update.css'
+import goldPin from '../assets/gold-special.webp'
+import { connectHorde } from './coop'
+import { playerName } from './account'
+import { openCoop } from './duel'
+import { pistols } from './firearms'
+import { developer, verify } from './account'
+import { rematch, lobby, linkMatch, type Room } from './duel'
+let unlink: (() => void) | undefined
+import { readSave, writeSave } from './account'
 import { survey } from './survey'
 import { balance, setUnlimited, unlimited } from './cash'
 import { loadLevel, titles, type Expedition } from './expedition'
@@ -9,14 +23,19 @@ let tour: Expedition | undefined
 let loading = 0
 import { gunWheel } from './gunWheel'
 import './style.css'
+import './outbreak.css'
+import { editor, validPicture } from './avatar'
+import { portraitPicture } from './telemetry'
+import { Horde } from './horde'
 import { caseDesk } from './cases'
 import nightShift from '../assets/night-shift.mp3'
 
+import { combatScene } from './sim'
 import { maps, teams, primaryId, primaryNames, gloves } from './field'
 import { performanceMode, prepareMap, thumbnails } from './render'
 import { Actor, Match, clamp, difficulties, names, modes, skins, step } from './sim'
 import { canvas, initialize, resize, preview, drawStudio, spin, draw, impact, gpu } from './render'
-import { sound, unlock, volume } from './sound'
+import { sound, unlock, volume, announce, previewVoice, stopReload } from './sound'
 import { duration, tier } from './progress'
 import {
   claimPin,
@@ -68,6 +87,7 @@ const version = 'V' + pkg.version + ' ALPHA'
 label('version', version)
 const defaults = {
   map: 0,
+  swat:false,operatorStyle:0,
   killTarget: 100,
   kit: true,
   competitive: false,
@@ -77,6 +97,7 @@ const defaults = {
   side: 0,
   glove: 1,
   sniper: false,
+  novaScope:false,rogueScope:false,silenced:false,commentator:0,
   mode: 3,
   difficulty: 2,
   moving: true,
@@ -92,7 +113,8 @@ const defaults = {
   fov: 70,
   scale: 1,
   shadows: true,
-  lean: false,
+  lean: true,
+  graphicsRevision: 1,
   adaptive: true,
   bob: 0.8,
   left: false,
@@ -106,7 +128,8 @@ const defaults = {
   dynamic: false,
   xp: true,
   ratio: 'Native',
-  points: 0,
+  avatar: '',
+  points: 0,prestige:0,banked:0,
   passXP: 0,
   season: Date.now(),
   wallet: makeWallet(),
@@ -116,6 +139,7 @@ type Options = typeof defaults
 const options = { ...defaults }
 function save() {
   try {
+    options.wallet.stats.highestLevel=Math.max(options.wallet.stats.highestLevel,profileProgress(options.points).lv,options.prestige?100:1)
     writeSave(options)
   } catch {
     label('storage', 'Storage unavailable · Session only')
@@ -125,13 +149,26 @@ try {
   const saved = readSave()
   for (const [k, v] of Object.entries(defaults))
     if (typeof v === typeof saved[k]) Object.assign(options, { [k]: saved[k] })
+  // Migrate legacy default-heavy saves once. Subsequent explicit selections persist.
+  if(saved.graphicsRevision!==1){options.lean=true;options.graphicsRevision=1}
+  if(saved.novaScope===undefined)options.novaScope=options.rogueScope=options.sniper
   options.wallet = restore(saved?.wallet)
   options.latest = readReport(saved?.latest)
 } catch {
   options.wallet = makeWallet()
 }
 const o = options
-setUnlimited(false)
+craftOwner(playerName())
+function picture(url: string) {
+  o.avatar = validPicture(url)
+  portraitPicture(o.avatar)
+  const img = document.getElementById('myPicture') as HTMLImageElement
+  img.hidden = !o.avatar
+  if (o.avatar) img.src = o.avatar
+  else img.removeAttribute('src')
+}
+picture(o.avatar)
+setUnlimited(developer && o.devCash)
 if (!killTargets.includes(o.killTarget)) o.killTarget = 100
 let autoFactor = 1,
   adjustAt = 0,
@@ -140,7 +177,7 @@ for (const k of ['mode', 'combatMode', 'difficulty', 'knife', 'finish', 'map', '
   o[k] = clamp(
     Math.round(o[k]),
     0,
-    { map: 1, side: 1, glove: 2, mode: HOP, combatMode: 3, difficulty: 4, knife: 2, finish: 3 }[k],
+    { map: maps.length-1, side: 1, glove: 2, mode: HOP, combatMode: 3, difficulty: 4, knife: 2, finish: 3 }[k],
   )
 for (const [key, lo, hi] of [
   ['volume', 0, 100],
@@ -155,7 +192,7 @@ for (const [key, lo, hi] of [
   ['passXP', 0, 10000],
   ['season', 0, Number.MAX_SAFE_INTEGER],
   ['bestRun', 0, Number.MAX_SAFE_INTEGER],
-  ['points', 0, Number.MAX_SAFE_INTEGER],
+  ['prestige',0,10],['banked',0,Number.MAX_SAFE_INTEGER],['points', 0, Number.MAX_SAFE_INTEGER],
 ] as const) {
   o[key] = Number.isFinite(o[key]) ? clamp(o[key], lo, hi) : defaults[key]
 }
@@ -178,8 +215,42 @@ let page = 'home',
 let captureRetry = false
 let unlocked = false,
   drag = false
+import { Diagnostics, showDiagnostics } from './diagnostics'
+import './diagnostics.css'
+import {career} from './career'
+import {initCustom,customize} from './custom'
+import {silhouette} from './issuedMesh'
+import './home.css'
+const diagnostics = new Diagnostics(() => {
+  const game = page === 'game' ? m : undefined
+  return {
+    build: version,
+    renderer: gpu ? 'WebGPU' : 'WebGL2',
+    mode: game ? (game.horde ? 'Zombies' : game.objective ? 'C4' : modes[game.mode]) : page,
+    map: game
+      ? tour
+        ? titles[tour.id]
+        : game.hop
+          ? 'Highline'
+          : game.horde
+            ? 'Depot 17'
+            : maps[game.map]
+      : 'Menu',
+    online: !!game?.online,
+    round: game?.horde?.wave ?? game?.round ?? 0,
+    seconds: Math.floor(game?.elapsed ?? 0),
+    resolution: canvas.width + '×' + canvas.height,
+    lean: o.lean,
+    shadows: o.shadows,
+  }
+})
+window.addEventListener('pagehide', () => diagnostics.leave())
+window.addEventListener('error', (e) => diagnostics.incident('Uncaught error', e.error))
+window.addEventListener('unhandledrejection', (e) =>
+  diagnostics.incident('Unhandled promise rejection', e.reason),
+)
 const playing = () => page === 'game' && !paused && !m.over
-const medals = ['Unit Zero', 'Switchyard', 'Long Wave', 'Century', 'First Light', 'Orbit 03']
+const medals = ['Unit Zero', 'Switchyard', 'Long Wave', 'Century', 'First Light', 'Orbit 03', 'Neegy']
 const seals = [
   'M13 46L30 15H38L51 46H40L34 28L24 46ZM29 46L33 37L37 46Z',
   'M12 18H23L52 46H41ZM41 18H52L38 31L33 25ZM12 46L26 33L31 39L23 46Z',
@@ -189,6 +260,8 @@ const seals = [
   'M23 32A9 9 0 1 1 41 32A9 9 0 1 1 23 32ZM10 45Q7 31 43 17Q66 9 49 32L51 24Q31 24 10 45ZM15 47Q36 42 52 30Q40 49 15 47Z',
 ]
 function enamel(i: number) {
+  if (i === 6)
+    return `<svg class="enamel goldPin" aria-hidden="true" viewBox="0 0 64 64"><image href="${goldPin}" width="64" height="64"/></svg>`
   return (
     '<svg class="enamel" style="color:' +
     colors[i] +
@@ -199,14 +272,15 @@ function enamel(i: number) {
 }
 function pinBoard(message = '') {
   const w = o.wallet
+  const visible = w.pins[6] ? medals : medals.slice(0, 6)
   const req = ['Starter', 'Finish Crossline', 'Finish Relay Yard', 'Win a 5v5', 'Enter code', 'Enter code']
   panel(
     'pins',
     'Pins & codes',
     '<div class="slot-line"><span>Profile pins</span><b>' +
       w.pins.filter(Boolean).length +
-      ' / 6</b></div><div class="pinGrid">' +
-      medals
+      ' / ' + visible.length + '</b></div><div class="pinGrid">' +
+      visible
         .map(
           (name, i) =>
             '<button class="loot" id="pin' +
@@ -228,7 +302,7 @@ function pinBoard(message = '') {
       '</p>',
     true,
   )
-  medals.forEach((name, i) =>
+  visible.forEach((name, i) =>
     click('pin' + i, () => {
       if (!w.pins[i]) return
       w.pin = i
@@ -240,20 +314,28 @@ function pinBoard(message = '') {
   $('codeForm').onsubmit = (e) => {
     e.preventDefault()
     const value = ($('code') as HTMLInputElement).value
+    const hadGold = w.pins[6]
     const status = claimPin(w, value)
     save()
-    pinBoard(status)
+    const special = !hadGold && w.pins[6]
+    pinBoard(special ? 'Neegy unlocked. Select the gold pin to equip it.' : status)
+    if (special) $('pin6').focus()
   }
 }
 click('pins', () => pinBoard())
 click('medal', () => pinBoard())
 
 function score() {
+  $('casesTab').textContent=o.wallet.playSeconds>=giftTime(o.wallet.gifts)*60?'Cases •':'Cases'
   $('medal').innerHTML = enamel(o.wallet.pin)
+  $('medal').title = medals[o.wallet.pin] + ' · Pins & codes'
   const { xp, lv } = profileProgress(o.points)
-  document.querySelector('.level')!.textContent = String(lv)
+  document.querySelector('.level')!.innerHTML=o.prestige?insignia(o.prestige):String(lv)
+  $('xpTrack').title='Level '+lv+' · '+(lv===100?'Prestige available':xp+' / '+(25+lv*5)+' XP')
+  $('progressTab').textContent=o.prestige?'LV '+lv:'XP'
+  document.querySelector<HTMLElement>('#xpTrack i')!.style.width =
   document.querySelector<HTMLElement>('.xpbar i')!.style.width =
-    (lv === 50 ? 100 : (xp / (25 + 5 * lv)) * 100) + '%'
+    (lv === 100 ? 100 : (xp / (25 + 5 * lv)) * 100) + '%'
   document.querySelector<HTMLElement>('.profile')!.title = 'Level ' + lv + ' · ' + o.points + ' local XP'
 }
 const track = new Audio()
@@ -279,7 +361,7 @@ function configure() {
   const course = o.mode === HOP
   if (o.mode !== 3) o.competitive = false
   if (!course) o.combatMode = o.mode
-  const scene = course ? 2 : o.map
+  const scene = course ? 2 : combatScene(o.map)
   $('combat').setAttribute('aria-pressed', String(!course))
   $('bhop').setAttribute('aria-pressed', String(course))
   if (ready) label('start', course ? 'Start run' : 'Play local')
@@ -287,11 +369,20 @@ function configure() {
     'chosen',
     o.competitive ? 'Competitive · C4' : o.mode === 3 ? '5v5 · First to ' + o.killTarget : modes[o.mode],
   )
-  label('sideName', teams[o.side])
-  label('arenaName', course ? 'Highline' : maps[o.map])
-  label('ally', teams[o.side])
-  $('hud').classList.toggle('rogue', o.side === 1)
-  $('menu').classList.toggle('rogue', o.side === 1)
+  label('sideName', playerName() || teams[o.side])
+  label(
+    'arenaName',
+    page === 'game' && (m.online || m.horde)
+      ? m.horde
+        ? 'Depot 17'
+        : maps[m.map]
+      : course
+        ? 'Highline'
+        : maps[o.map],
+  )
+  label('ally', page === 'game' && m.online ? m.player.name : teams[o.side])
+  $('hud').classList.toggle('rogue', (page === 'game' && m.online ? m.side : o.side) === 1)
+  $('menu').classList.toggle('rogue', (page === 'game' && m.online ? m.side : o.side) === 1)
   if (ready) {
     performanceMode(o.lean)
     prepareMap(scene)
@@ -338,6 +429,13 @@ function dismiss() {
   modal = ''
 }
 function go(target: string) {
+  cancelCraft()
+  if (page === 'game' && target !== 'game'){stopReload();diagnostics.finish('Left match')}
+  if (target !== 'game') {
+    lastIntroMatch=undefined
+    unlink?.()
+    unlink = undefined
+  }
   dismiss()
   scoreboard()
   $('briefing').hidden = true
@@ -366,6 +464,7 @@ function go(target: string) {
 }
 function closePanel() {
   loading++
+  if (modal === 'recovery') return document.getElementById('faultHome')?.click()
   if (modal === 'pause' || modal === 'buy') return resume()
   if (modal === 'results') return go('home')
   dismiss()
@@ -409,6 +508,13 @@ function setting(k: keyof Options, title: string, values?: string[] | [number, n
 function syncSlider(input: HTMLInputElement) {
   const k = input.closest<HTMLElement>('[data-setting]')!.dataset.setting
   const v = input.valueAsNumber
+  if(k==='commentator'){
+    const name=v?'Anime':'Commander'
+    input.setAttribute('aria-valuetext',name)
+    input.style.setProperty('--fill',v?'100%':'0%')
+    input.parentElement!.querySelector('output')!.textContent=name
+    return
+  }
   const unit = k === 'fov' ? '°' : k === 'music' || k === 'volume' ? '%' : ''
   const display = k === 'scale' || k === 'bob' ? Math.round(v * 100) + '%' : input.value + unit
   input.setAttribute('aria-valuetext', display)
@@ -452,6 +558,7 @@ function bind() {
       }
       if (k === 'scale' || k === 'adaptive') autoFactor = 1
       configure()
+      if(k==='commentator'&&!o.mute&&o.volume){unlock();audio();previewVoice(o.commentator===1)}
       if (['gap', 'size', 'thick', 'cross'].includes(k)) crossPreview()
     }
   })
@@ -468,7 +575,8 @@ function settings() {
         setting('scale', 'Render scale', [0.5, 1.25, 0.05]) +
         setting('adaptive', 'Adaptive resolution') +
         setting('shadows', 'Dynamic shadows') +
-        setting('lean', 'Lightweight materials'),
+        setting('lean', 'Lightweight materials<small>1K gun materials · Off for 4K · Reload for anti-aliasing</small>') +
+        button('openDiagnostics', 'Performance & crash reports'),
     },
     {
       title: 'Controls',
@@ -499,8 +607,14 @@ function settings() {
       rows:
         setting('volume', 'Master volume<small>Controls game sounds and case music</small>', [0, 100, 1]) +
         setting('mute', 'Mute all audio') +
+        setting('commentator','Announcer<small>Commander ↔ Anime</small>',[0,1,1]) +
         setting('music', 'Case music<small>Set to 0% to listen to game sounds only</small>', [0, 100, 1]) +
         setting('instantCases', 'Instant reveals<small>Skip the case opening animation</small>'),
+    },
+    {
+      title: 'Avatar',
+      icon: 'M4 22V19Q12 10 20 19V22M7 7A5 5 0 1 0 17 7A5 5 0 1 0 7 7',
+      rows: '<div id="editPic" class="picEdit"></div><p>Players in your private room can see your picture. Sign in to sync across devices.</p>',
     },
   ]
   const tabs = sections
@@ -510,7 +624,10 @@ function settings() {
     )
     .join('')
   const body = sections
-    .map(({ rows }, i) => `<div id="prefs${i}" role="tabpanel" aria-labelledby="prefTab${i}" hidden>${rows}</div>`)
+    .map(
+      ({ rows }, i) =>
+        `<div id="prefs${i}" role="tabpanel" aria-labelledby="prefTab${i}" hidden>${rows}</div>`,
+    )
     .join('')
   panel(
     'options',
@@ -525,6 +642,21 @@ function settings() {
     true,
   )
   dialog.classList.add('preferences')
+  click('openDiagnostics', () => {
+    panel(
+      'diagnostics',
+      'Performance & crash reports',
+      '<p>Up to five recent records stay in this browser. Nothing is uploaded. Each record includes the latest 30 performance samples. A session interruption can also mean the tab closed unexpectedly.</p><div id="reportHistory"></div>' +
+        button('historyBack', 'Back to settings', true),
+      true,
+    )
+    showDiagnostics($('reportHistory'), diagnostics)
+    click('historyBack', settings)
+  })
+  editor($('editPic'), o.avatar, (url) => {
+    picture(url)
+    save()
+  })
   const select = (active: number) => {
     sections.forEach((_, i) => {
       const tab = $('prefTab' + i)
@@ -552,7 +684,7 @@ function settings() {
   click('reset', () => {
     for (const key of Object.keys(defaults).slice(
       Object.keys(defaults).indexOf('volume'),
-      Object.keys(defaults).indexOf('points'),
+      Object.keys(defaults).indexOf('avatar'),
     ) as (keyof Options)[])
       Object.assign(o, { [key]: defaults[key] })
     autoFactor = 1
@@ -598,14 +730,14 @@ function targetControl() {
 function setup() {
   if (!ready) return
   const course = o.mode === HOP
-  if (!course) prepareMap(1)
+  if (!course) maps.forEach((_,i)=>prepareMap(combatScene(i)))
   panel(
     'setup',
     'Local match',
     '<div class="config-grid"><div><div class="label">01 &nbsp; / &nbsp; ARENA</div>' +
       (course
         ? runInfo(thumbnails[2], o.bestRun)
-        : maps
+        : '<div class="azMaps">'+maps
             .map(
               (name, i) =>
                 '<button id="map' +
@@ -615,10 +747,10 @@ function setup() {
                 '"><span><b>' +
                 name +
                 '</b><small>' +
-                ['Indoor · 33 × 40 m', 'Outdoor · 36 × 48 m'][i] +
+                ['Indoor · 33 × 40 m', 'Outdoor · 36 × 48 m','Urban crossroads','Ruins & river','Snow bunker','Desert outpost','Industrial yard'][i] +
                 '</small></span></button>',
             )
-            .join('')) +
+            .join('')+'</div>') +
       (o.competitive
         ? '<p>First to 3 rounds · Hold E to plant or defuse. NOVA kits cut 10 seconds to 5.</p>' +
           setting('kit', 'NOVA defuse kit')
@@ -677,14 +809,14 @@ function setup() {
   )
   maps.forEach((_, i) => {
     if (!course) {
-      $('map' + i).style.backgroundImage = thumbnails[i]
+      $('map' + i).style.backgroundImage = thumbnails[combatScene(i)]
       click('map' + i, () => {
         o.map = i
         configure()
         setup()
       })
     }
-    click('side' + i, () => {
+    if(i<teams.length) click('side' + i, () => {
       o.side = i
       configure()
       setup()
@@ -727,8 +859,9 @@ function controls() {
     ['Move / Look', 'W A S D  /  Mouse'],
     ['Fire or slash / Scope or thrust', 'Left / Right mouse'],
     ['Buy primary / Cycle gloves', 'B / G'],
-    ['Walk / Crouch', 'Shift / Ctrl or C'],
-    ['Jump / Chain jumps', 'Space / Hold Space'],
+    ['Walk / Crouch', 'Shift / C'],
+    ['Jump / Higher jump', 'Space / C + Space'],
+    ['Ladder · face rungs', 'W up / S down'],
     ['Rifle / Pistol / Knife', '1 / 2 / 3 or scroll'],
     ['Live scoreboard / Pistol', 'Hold Tab / Q'],
     ['Switch hands / Reset hop stage', 'H / R'],
@@ -740,7 +873,8 @@ function controls() {
   panel(
     'controls',
     'Controls',
-    pairs.map(([a, b]) => '<div class="row">' + a + '<b>' + b + '</b></div>').join('') +
+    '<p>Use C to crouch. Ctrl + W can close your browser tab.</p>' +
+      pairs.map(([a, b]) => '<div class="row">' + a + '<b>' + b + '</b></div>').join('') +
       button('done', 'Done', true),
   )
   click('done', closePanel)
@@ -751,7 +885,9 @@ area.setAttribute('aria-label', 'Rotate with arrow keys. Use plus and minus to z
 const sidebar = document.createElement('div')
 sidebar.id = 'loadout'
 $('armory').prepend(sidebar)
-sidebar.append(...document.querySelectorAll('#armory > .label, #armory > h2, #armory > #list, #armory > #kit'))
+sidebar.append(
+  ...document.querySelectorAll('#armory > .label, #armory > h2, #armory > #list, #armory > #kit'),
+)
 area.insertAdjacentHTML(
   'afterend',
   '<div id="turntable"><button id="less" aria-label="Zoom out">−</button><button id="recenter">Reset view</button><button id="more" aria-label="Zoom in">+</button></div>',
@@ -761,10 +897,31 @@ function resetStudio() {
   spin.y = -0.14
   spin.zoom = 1
 }
+let armSide=o.side
+function scopeFor(side:number){return side?o.rogueScope:o.novaScope}
+function setPrimary(side:number,scope:boolean){
+  if(side)o.rogueScope=scope
+  else o.novaScope=scope
+  o.sniper=scopeFor(o.side)
+}
+function primaryPick(){return scopeFor(armSide)?5:!armSide&&o.silenced?7:0}
+function studioGun(){
+  return selection===7?'rif_m4a1_s':selection===5?'snip_awp':selection===1?pistols[armSide].id:armSide?'rif_ak47':'rif_m4a1'
+}
+function skinKey(){
+  return page==='game'?m.side+':'+m.loadout[m.slot]?.id:armSide+':'+studioGun()
+}
+function gunIndex(){return o.wallet.finishes[skinKey()]??o.wallet.gun}
+const tabs18=document.createElement('div')
+tabs18.id='team18'
+sidebar.querySelector('h2')!.after(tabs18)
+const owned18=document.createElement('div')
+owned18.id='owned18'
+$('armory').append(owned18)
 function arsenal() {
   if (!ready) return
   go('armory')
-  if (selection === 0 || selection === 5) selection = o.sniper ? 5 : 0
+  if ([0,5,7].includes(selection)) selection=primaryPick()
   resetStudio()
   updateStudio()
 }
@@ -772,19 +929,22 @@ function updateStudio() {
   const focus = document.activeElement?.id
   const scroll = sidebar.scrollTop
   const items = [
-    primaryNames[primaryId(o.side, false)],
-    o.side ? 'S-9 Compact' : 'S-9 Silent',
+    primaryNames[primaryId(armSide, false)],
+    pistols[armSide].name,
     ...names.slice(2),
-    primaryNames[primaryId(o.side, true)],
-    'Sport gloves',
+    primaryNames[primaryId(armSide, true)],
+    'Sport gloves','M4A1-S',
   ]
   const blade = selection >= 2 && selection <= 4
   const hands = selection === 6
   const item = hands ? handItem() : blade ? o.wallet.items[o.wallet.blade] : gunItem()
-  sidebar.querySelector('.label')!.textContent = teams[o.side] + '  /  Loadout'
-  $('list').innerHTML = [0, 5, 1, 2, 3, 4]
+  sidebar.querySelector('.label')!.textContent = teams[armSide] + '  /  Loadout'
+  tabs18.innerHTML=teams.map((t,i)=>'<button id="team18_'+i+'" aria-pressed="'+(armSide===i)+'">'+t+'</button>').join('')
+  teams.forEach((_,i)=>click('team18_'+i,()=>{armSide=i;selectStudio(primaryPick());sidebar.scrollTop=0}))
+  const picks=armSide?[0,5,1,2,3,4]:[0,7,5,1,2,3,4]
+  $('list').innerHTML = picks
     .map((i) => {
-      const equipped = i === 1 || (i === 0 && !o.sniper) || (i === 5 && o.sniper) || o.knife + 2 === i
+      const equipped = i === 1 || i===primaryPick() || o.knife + 2 === i
       const section =
         i === 0 ? '01 &nbsp; Primary' : i === 1 ? '02 &nbsp; Sidearm' : i === 2 ? '03 &nbsp; Knife' : ''
       return (
@@ -803,9 +963,12 @@ function updateStudio() {
       )
     })
     .join('')
-  for (let i = 0; i < 6; i++)
+  for (const i of picks)
     click('item' + i, () => {
-      if (i === 0 || i === 5) o.sniper = i === 5
+      if ([0,5,7].includes(i)){
+        if(!armSide&&i!==5)o.silenced=i===7
+        setPrimary(armSide,i===5)
+      }
       else if (i >= 2) {
         if (i - 2 !== o.knife) o.wallet.blade = -1
         o.knife = i - 2
@@ -850,7 +1013,7 @@ function updateStudio() {
   $('swatches').innerHTML =
     swatches
       .map((paint, i) => {
-        const active = blade ? o.wallet.blade < 0 && i === o.finish : o.wallet.gun === -1 - i
+        const active = blade ? o.wallet.blade < 0 && i === o.finish : gunIndex() === -1 - i
         return (
           '<button id="gem' +
           i +
@@ -868,6 +1031,16 @@ function updateStudio() {
         )
       })
       .join('') + '<button id="locker" class="access">Open locker &nbsp; ›</button>'
+  $('locker').textContent='Locker · '+o.wallet.items.length+' ›'
+  const owned=o.wallet.items.map((it,i)=>({it,i})).reverse().filter(({it})=>hands?it.id>=6&&it.id<12:blade?Math.floor((it.id-12)/4)===o.knife:it.id<6)
+  owned18.innerHTML='<b>Owned finishes · '+owned.length+'</b><div>'+owned.map(({it,i})=>'<button id="finish18_'+i+'" aria-pressed="'+(it===item)+'" style="--tone:'+colors[it.id%6]+'">'+kits[it.id]+'<small>'+wear[it.wear]+' · #'+it.seed+'</small></button>').join('')+(!owned.length?'<small>No owned finishes for this item</small>':'')+'</div>'
+  for(const {it,i} of owned)click('finish18_'+i,()=>{
+    if(hands)o.wallet.hands=i
+    else if(blade){o.wallet.blade=i;o.finish=it.id%4}
+    else o.wallet.finishes[skinKey()]=i
+    selectStudio(selection)
+    document.getElementById('finish18_'+i)?.scrollIntoView({block:'nearest',inline:'nearest'})
+  })
   click('locker', () => {
     shop(2)
   })
@@ -876,7 +1049,7 @@ function updateStudio() {
       if (blade) {
         o.wallet.blade = -1
         o.finish = i
-      } else o.wallet.gun = -1 - i
+      } else o.wallet.finishes[skinKey()] = -1 - i
       selectStudio(selection)
     }),
   )
@@ -887,14 +1060,19 @@ function updateStudio() {
       (item ? ' · ' + wear[item.wear] + ' / #' + item.seed : ''),
   )
   preview(
-    selection === 5 ? 0 : selection,
+    selection === 5 || selection===7 ? 0 : selection,
     blade ? o.finish : 0,
-    primaryId(o.side, selection === 5),
+    primaryId(armSide, selection === 5),
     item,
-    o.wallet.gun === -2,
+    gunIndex() === -2,
     hands ? o.glove : 0,
     o.wallet.items[o.wallet.blade],
+    blade||hands?undefined:studioGun(),blade||hands?undefined:skinKey(),
   )
+  if(!blade&&!hands){
+   $('swatches').insertAdjacentHTML('beforeend','<button class="access" id="customize18">Customize gun</button>')
+   click('customize18',()=>customizeGun(skinKey()))
+  }
   if (focus && !modal) document.getElementById(focus)?.focus({ preventScroll: true })
   sidebar.scrollTop = scroll
 }
@@ -941,7 +1119,8 @@ area.onkeydown = (e) => {
   if (e.key === 'Home') resetStudio()
   else if (e.key === '+' || e.key === '=') zoomStudio(0.1)
   else if (e.key === '-') zoomStudio(-0.1)
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') turnStudio(e.key === 'ArrowLeft' ? -0.12 : 0.12, 0)
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+    turnStudio(e.key === 'ArrowLeft' ? -0.12 : 0.12, 0)
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') turnStudio(0, e.key === 'ArrowUp' ? -0.12 : 0.12)
   else return
   e.preventDefault()
@@ -962,19 +1141,59 @@ click('notes', () =>
   panel(
     'notes',
     'Patch notes',
-    '<b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
+    '<b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
   ),
 )
+function progressPage(){
+ const eligible=profileProgress(o.points).lv===100&&o.prestige<10
+ panel('progress','XP & Progression',button('viewStats','Career & achievements')+levelMap(o)+(eligible?button('rise','Prestige '+(o.prestige+1)+' · Restart at level 1',true):'')+button('ranks','Leaderboards'),true)
+ click('viewStats',()=>career(o,panel,()=>shop(),'stats'))
+ if(eligible)click('rise',()=>{if(confirm('Restart at level 1? Unclaimed level cases expire. Equipment and credits stay.')&&advance(o)){save();score();progressPage()}})
+ click('ranks',()=>void boards())
+}
+const metrics={highestLevel:'Highest level',bestKills:'Best match · kills',bestRifle:'Best rifle match · kills',rifleKills:'Career rifle kills',kd:'K/D',bestStreak:'Best streak',winRate:'Win rate',assists:'Assists',headshots:'Headshots',kills:'Kills',wins:'Wins',credits:'Credits',opened:'Cases opened',hop:'Bunny Hop · seconds'}
+async function boards(metric:keyof typeof metrics='highestLevel'){
+ panel('boards','Leaderboards','<div class="rankGrid"><section>'+Object.entries(metrics).map(([k,v])=>button('by_'+k,v,k===metric)).join('')+'</section><section><div class="label">'+metrics[metric]+'</div><div id="rankData"></div><p>Registered players only · Synced scores are unverified</p>'+button('toXp','My progression')+'</section></div>',true)
+ for(const key of Object.keys(metrics))click('by_'+key,()=>void boards(key as keyof typeof metrics))
+ click('toXp',progressPage)
+ const box=$('rankData');box.textContent='Loading…'
+ if(!playerName()){box.textContent='Log in to see ranked accounts.';return}
+ try{
+ const {rows}=await api('boards',{metric,hop:metric==='hop'})
+ box.textContent=rows.length?'':'No results yet.'
+ for(const row of rows){const line=document.createElement('p');line.className='rankLine';line.textContent='#'+row.rank+'　'+row.name+(row.name===playerName()?' · YOU':'')+'　'+(metric==='hop'?Number(row.score).toFixed(3)+' s':metric==='kd'||metric==='winRate'?Number(row.score).toFixed(2)+(metric==='winRate'?'%':''):(metric==='credits'?'$':'')+Number(row.score).toLocaleString());box.append(line)}
+ }catch{box.textContent='Rankings unavailable. Check your session.'}
+}
+initCustom(o.operatorStyle||Number(o.swat),id=>{o.operatorStyle=id;o.swat=id===1;save()})
+click('customTab',()=>customize(panel,dismiss))
+click('careerTab',()=>career(o,panel,()=>shop(),'stats'))
+click('awardTab',()=>career(o,panel,()=>shop(),'awards'))
+click('leaderTab',()=>void boards())
+$('sideName').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();progressPage()}}
+function news(weapons=false){
+ panel('news',"What's new",weapons?
+ '<div class="newsGuns">'+[['rif_ak47','AK-47','Rebuilt receiver'],['snip_awp','AWP','Bolt action'],['mach_m249','M249','Belt-fed heavy'],['pist_deagle','Desert Eagle','New sidearm model']].map(([id,n,d])=>'<article><img alt="" src="'+silhouette(id)+'"><b>'+n+'</b><small>'+d+'</small></article>').join('')+'</div><p>20 new firearm models. Open B in local combat and select Model for alternate looks. Damage and ammo stay the same. Press F to inspect your loadout.</p>':
+ '<div class="feature"><small>SEASON 01　 /　 FRONTLINES</small><strong>Five new arenas</strong><span>Choose S.W.A.T. in Customize. Play City, Jungle, Winter, Paradise and Construction in local matches and private duels.</span></div><div class="highlights"><article><b>Road to 100</b>Track your stats, earn 15 achievements and prestige at level 100.</article><article><b>Depot 17</b>Take on boss waves with a friend and earn profile XP.</article><article><b>Case rewards</b>Claim playtime gifts and try the Upgrader with your spare finishes.</article></div>',
+ true)
+ dialog.insertAdjacentHTML('beforeend','<div class="newsActions">'+button('newsNext',weapons?'‹ Overview':'New weapons ›')+button('newsDone','Continue',true)+'</div>')
+ click('newsNext',()=>news(!weapons));click('newsDone',dismiss)
+}
+click('news',()=>news())
+click('progressTab',progressPage);click('xpTrack',progressPage)
+document.querySelector('.profile')!.addEventListener('click',e=>{if(!(e.target as Element).closest('#medal'))progressPage()})
 click('credits', () =>
   panel(
     'credits',
     'Asset credits',
-    '<p>Original procedural arms and weapons</p><p>Three.js · MIT &nbsp; / &nbsp; Barlow · SIL OFL</p>',
+    `<p><b>Announcers</b> · Jacob L. and VALF via ElevenLabs. M4A4 fire and reload · supplied Voicemod recording.</p><p><b>Weapon recordings</b><br>Knife draw · u_dtbxmnju4i. AK-47 · microsammy. Suppressed Springfield 1911 for USP-S · areniporgen (Freesound 827945). M4A1 Silenced, Glock 17, AWP and Desert Eagle HQ · SoundEffectsFactory.com. Edited and mixed for Angle Zero.</p><p><a href="https://sketchfab.com/3d-models/swat-operator-remastered-732d2eec5a0c456bafedd08af35134c3" target="_blank" rel="noopener">S.W.A.T. Operator - Remastered</a> · SpatialNeglect (Mateusz Woliński) · <a href="https://sketchfab.com/licenses" target="_blank" rel="noopener">Sketchfab Standard</a><br><small>Optimized and animated for ANGLE ZERO. CC BY components credited by the creator include gloves by bobeer, NVGs by VassKacsoHunor, helmet by Simon Coenen, uniform by Bzovius, boots by Albin, balaclava by Shedmon and KRSV VECTOR by h1ggs.</small></p>
+<p><a href="https://shuriken.studio/kits/pvp-battle-maps" target="_blank" rel="noopener">PvP Battle Maps</a> · Shuriken Studio · <a href="https://shuriken.studio/legal/models" target="_blank" rel="noopener">Free model license</a><br><small>Adapted for City, Jungle, Winter, Paradise and Construction.</small></p>
+<p>Models and motion · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons Attribution 4.0</a></p>
+${[['oSJtM','RIFLE | M4A4 Weapon Model (CS2)','gettan · Valve credited in listing','Separated magazine, adapted geometry and textures. Listing states CC BY. Game-use rights unverified.'],['pvNJR','Anime style elf (rigged)','TopNotch Assets','Arms and operator adapted, posed, recolored and animated'],['pR7MV','Weapons Pack Lowpoly Pro','00amza','Separated, fitted and refinished'],['o6SME','sniper animated','DJMaesen','Bolt, magazine and firing motion adapted'],['6UsAo','knife animated','DJMaesen','Grip motion retargeted to M9-style blade'],['ouzJx','FPS butterfly knife','BURNER','Knife geometry and motion adapted']].map(([key,title,by,change])=>'<p><a target="_blank" rel="noopener" href="https://skfb.ly/'+key+'">'+title+'</a> · '+by+'<br><small>'+change+'</small></p>').join('')}<p>Three.js · MIT &nbsp; / &nbsp; Barlow · SIL OFL</p>`,
   ),
 )
 click('controls', controls)
 click('settingsTab', settings)
-click('playTab', () => go('home'))
+click('playTab', () => (page === 'home' ? start() : go('home')))
 click('arsenalTab', arsenal)
 click('config', setup)
 overlay.onclick = (e) => {
@@ -1003,10 +1222,20 @@ function debrief(animate: boolean) {
   cleanReport = showDebrief(dialog, r, animate, lineupPhoto, {
     home: () => go('home'),
     setup: () => {
+      if (r.online) {
+        go('home')
+        $('duel').click()
+        return
+      }
       reuse()
       setup()
     },
     rematch: () => {
+      if (r.online) {
+        go('home')
+        rematch()
+        return
+      }
       reuse()
       start()
     },
@@ -1014,82 +1243,26 @@ function debrief(animate: boolean) {
 }
 click('lastMatch', () => debrief(false))
 const bladeName = () => (o.wallet.blade >= 0 ? kits[o.wallet.items[o.wallet.blade].id] : skins[o.finish])
-const gunItem = () => o.wallet.items[o.wallet.gun]
+const gunItem = () => o.wallet.items[gunIndex()]
 const handItem = () => o.wallet.items[o.wallet.hands]
-const gunName = () => (gunItem() ? kits[gunItem().id] : o.wallet.gun === -2 ? 'Void Current' : 'Carbon Black')
+const gunName = () => (gunItem() ? kits[gunItem().id] : gunIndex() === -2 ? 'Void Current' : 'Carbon Black')
 const handName = () => (handItem() ? kits[handItem().id] : gloves[o.glove])
-let activePage = 0,
-  openedDay = -1
-function pass(first = Math.min(9, Math.floor(tier(o.passXP) / 10))) {
-  refresh(o.wallet)
-  save()
-  const level = tier(o.passXP),
-    days = Math.max(0, Math.ceil((o.season + duration - Date.now()) / 86400000))
-  activePage = first
-  const cards = Array.from({ length: 10 }, (_, i) => {
-    const n = 10 * first + i + 1
-    return (
-      '<div class="passCard ' +
-      (n <= level ? 'owned' : n === level + 1 ? 'next' : '') +
-      '"><small>TIER ' +
-      String(n).padStart(2, '0') +
-      '</small><b>' +
-      (n === 100 ? 'GILT ABYSS' : n % 5 ? '$25' : '1 CASE') +
-      '</b><small>' +
-      (n <= level ? 'Earned' : n === 100 ? 'Gloves · #777' : n % 5 ? 'Credits' : 'Token') +
-      '</small></div>'
-    )
-  }).join('')
-  panel(
-    'pass',
-    'Operation Genesis',
-    '<div class="slot-line"><span class="blue">Season 01 &nbsp; / &nbsp; Free pass &nbsp; · &nbsp; ' +
-      (days ? days + ' days left' : 'Ended') +
-      '</span><span>Tier ' +
-      level +
-      ' / 100 &nbsp; · &nbsp; ' +
-      o.passXP +
-      ' XP</span></div><div class="track"><i style="width:' +
-      (level === 100 ? 100 : o.passXP % 100) +
-      '%"></i></div><div class="passRow">' +
-      cards +
-      '</div><div class="vaultNav"><button id="prev">‹ Previous</button><span>' +
-      (first + 1) +
-      ' / 10</span><button id="next">Next ›</button></div><div class="slot-line"><b>Daily contracts</b><small>Refresh &nbsp; 7 PM ET</small></div><div class="jobs">' +
-      jobs
-        .map(
-          (j, i) =>
-            '<div><span>' +
-            j +
-            '</span><b>' +
-            o.wallet.counts[i] +
-            ' / ' +
-            goals[i] +
-            '</b><small>' +
-            (o.wallet.counts[i] === goals[i] ? 'Paid' : '$' + bounty[i]) +
-            '</small></div>',
-        )
-        .join('') +
-      '</div><p>Complete a match for 100 pass XP, plus 5 per kill and 40 for a win. Every 100 pass XP unlocks a tier automatically. Tier 100 awards Gilt Abyss gloves in Mintline, pattern 777. Warm-up and early exits give no rewards.</p>' +
-      button('wallet', 'Shop & cases  ·  ' + balance(o.wallet.credits), true),
-    true,
-  )
-  ;($('prev') as HTMLButtonElement).disabled = first === 0
-  ;($('next') as HTMLButtonElement).disabled = first === 9
-  click('prev', () => pass(first - 1))
-  click('next', () => pass(first + 1))
-  click('wallet', () => shop())
+let openedDay=-1
+function pass(){
+ refresh(o.wallet)
+ save()
+ career(o,panel,()=>shop(),'pass')
 }
 const desk = caseDesk($('caseDesk'), o.wallet, {
   save,
-  instant: () => o.instantCases,
+  level:()=>profileProgress(o.points).lv, instant: () => o.instantCases,
   blade: (id: number) => {
     o.knife = Math.floor((id - 12) / 4)
     o.finish = (id - 12) % 4
     selection = o.knife + 2
   },
   preview: (id: number) => {
-    selection = id >= 12 ? o.knife + 2 : id >= 6 ? 6 : o.sniper ? 5 : 0
+    selection = id >= 12 ? o.knife + 2 : id >= 6 ? 6 : primaryPick()
     arsenal()
   },
   pass: () => pass(),
@@ -1133,7 +1306,8 @@ function shop(section = 0, note = '') {
     '<div class="vaultNav">' +
     tabs
       .map(
-        (t, i) => '<button id="pane' + i + '" class="' + (section === i ? 'active' : '') + '">' + t + '</button>',
+        (t, i) =>
+          '<button id="pane' + i + '" class="' + (section === i ? 'active' : '') + '">' + t + '</button>',
       )
       .join('') +
     '<b>' +
@@ -1218,6 +1392,7 @@ function reveal(item: Item) {
       button('store', 'View locker'),
   )
   click('equipNow', () => {
+    if(item.id<6)o.wallet.finishes={}
     o.wallet[item.id >= 6 ? 'hands' : 'gun'] = idx
     shop(2, kits[item.id] + ' equipped')
   })
@@ -1232,12 +1407,12 @@ click('passTab', () => {
 setInterval(() => {
   if (page === 'cases' && !modal) desk.refresh()
   if (modal === 'shop' && shopDay() !== openedDay) shop(0, 'Rotation refreshed')
-  if (modal === 'pass' && shopDay() !== o.wallet.day) pass(activePage)
+  if (modal === 'pass' && shopDay() !== o.wallet.day) pass()
 }, 1000)
 
 function equipPrimary(sniper: boolean) {
   if (!m.buy(sniper)) return
-  o.sniper = sniper
+  setPrimary(m.side,sniper)
   save()
   resume()
 }
@@ -1258,8 +1433,8 @@ function pause() {
   document.exitPointerLock?.()
   panel(
     'pause',
-    'Paused',
-    `<div class="pauseScene" style="background-image:${thumbnails[m.sceneId] ?? 'none'}"><b>${tour ? titles[tour.id] : m.hop ? 'Highline' : maps[o.map]}</b><small>${modes[m.mode]} · Local</small></div>
+    m.online ? (m.horde ? 'Co-op still live' : 'Duel still live') : 'Paused',
+    `<div class="pauseScene" style="background-image:${thumbnails[m.sceneId] ?? 'none'}"><b>${tour ? titles[tour.id] : m.hop ? 'Highline' : m.horde ? 'Depot 17' : maps[m.map]}</b><small>${m.horde ? 'Zombies' : modes[m.mode]} · ${m.online ? 'Online' : 'Local'}</small></div>
     <div class="actions">${button('resume', 'Resume', true)}${button('options', 'Settings')}${button('help', 'Controls')}${m.hop ? button('restartRun', 'Restart run') : ''}${button('quit', m.hop ? 'Leave course' : 'Leave match')}</div>
     <p>${m.hop ? 'R resets this stage. Hold Tab for split times.' : 'Hold Tab during play to see the scoreboard.'}</p>`,
   )
@@ -1270,15 +1445,17 @@ function pause() {
   click('help', controls)
 }
 function resume() {
+  lookPending = false
   dismiss()
   paused = false
   unlocked = false
   captureRetry = false
   frameTime = performance.now()
+  diagnostics.resume(frameTime)
   lag = 0
   last = frameTime
   adjustAt = last
-  frames = 0
+  frames = sampleCount = 0
   rate = 60
   unlock()
   audio()
@@ -1301,6 +1478,7 @@ function start() {
   choose(true)
 }
 function choose(picking: boolean) {
+  prepareMap(combatScene(o.map))
   go('briefing')
   $('menu').hidden = true
   const lobby = new Match(
@@ -1311,8 +1489,8 @@ function choose(picking: boolean) {
     undefined,
     o.map,
     o.side,
-    o.sniper,
-    o.killTarget,
+    scopeFor(o.side),
+    o.killTarget,o.silenced,
   )
   if (o.competitive) lobby.objective = new Objective(lobby, o.kit)
   briefing(
@@ -1325,18 +1503,44 @@ function choose(picking: boolean) {
     },
     () => (picking ? go('home') : choose(true)),
     () => deploy(),
-    (stage, camera, pick) => drawBriefing(o.map, stage, camera, pick),
+    (stage, camera, pick) => drawBriefing(combatScene(o.map), stage, camera, pick),
+    scopeFor,
   )
   $('briefing').dataset.step = picking ? 'side' : 'squad'
 }
-function deploy(level?: Expedition) {
+click('zombies', () => {
+  prepareMap(4)
+  panel(
+    'survive',
+    'Depot 17',
+    '<div class="pauseScene" style="background-image:' +
+      thumbnails[4] +
+      '"><b>Warehouse</b><small>Survive 5 waves · Bosses on 3 & 5</small></div><p>Loop through both loading bays and around the van. Keep the generator running. Survive a wave to bring your teammate back.</p><p>Start with $500. Press E at a gun outline to buy, at the generator to repair, or at Overdrive to double weapon damage for $2,000.</p>' +
+      button('survive0', 'Play solo', true) +
+      (location.protocol === 'file:'
+        ? '<p>Co-op requires the online build.</p>'
+        : button('survive1', 'Co-op · Invite a friend')),
+  )
+  click('survive0', () => deploy(undefined, undefined, 0))
+  if ($('survive1'))
+    click('survive1', () => {
+      dismiss()
+      openCoop()
+    })
+})
+function deploy(level?: Expedition, room?: Room, survival?: number) {
+  if (survival !== undefined) {
+    dismiss()
+    prepareMap(4)
+  }
   autoFactor = 1
   m = new Match(
-    level ? 2 : o.mode,
+    survival !== undefined ? 3 : room ? 0 : level ? 2 : o.mode,
     o.difficulty,
     o.instant,
     o.moving,
     (kind, a, x, y, z) => {
+      if(kind==='round')announce(m,o.commentator===1)
       if (kind === 'impact') impact(x!, y!, z!)
       const surface =
         !m.hop && (kind === 'impact' || kind === 'step' || kind === 'land')
@@ -1354,16 +1558,31 @@ function deploy(level?: Expedition) {
         !!a.id && !m.visible(m.player, a),
         x,
         z,
+        a.id ? (a.side ? "rif_ak47" : "rif_m4a1") : m.loadout[m.slot]?.id,
       )
     },
-    o.map,
-    o.side,
-    o.sniper,
-    o.killTarget,
+    survival !== undefined ? 0 : (room?.map ?? o.map),
+    room?.side ?? o.side,
+    survival !== undefined ? false : scopeFor(room?.side??o.side),
+    survival !== undefined ? 100 : o.killTarget,survival===undefined&&o.silenced,
   )
+  if(room){room.swat=o.swat;room.style=o.operatorStyle||Number(o.swat)}
   tour = level
   $('hud').classList.toggle('exploring', !!tour)
-  if (tour) tour.bind(m)
+  $('hud').classList.toggle('survival', survival !== undefined)
+  if (survival !== undefined) {
+    m.horde = new Horde(m, !!room, !!room?.side)
+    if (room)
+      unlink = connectHorde(m, room, playerName(), () => {
+        go('home')
+        panel('left', 'Co-op ended', '<p>Your teammate disconnected.</p>')
+      })
+  } else if (room) {
+    unlink = linkMatch(m, room, () => {
+      go('home')
+      panel('left', 'Duel ended', '<p>Connection closed. No match rewards were issued.</p>')
+    })
+  } else if (tour) tour.bind(m)
   else if (o.competitive) m.objective = new Objective(m, o.kit)
   tape = new Tape()
   blood.reset()
@@ -1373,36 +1592,73 @@ function deploy(level?: Expedition) {
   $('hud').classList.toggle('running', !!m.hop)
   $('runHud').hidden = !m.hop
   $('scope').hidden = true
-  $('cross').hidden = false
+  $('cross').hidden = m.slot===0&&m.sniper
   if (m.hop) runHUD(m, o.bestRun, false)
   go('game')
+  diagnostics.begin(performance.now())
+  if (room || m.horde) label('arenaName', m.horde ? 'Depot 17' : maps[m.map])
   resume()
 }
 click('start', start)
+lobby((room) => {
+  if (room.coop) return deploy(undefined, room, 0)
+  prepareMap(combatScene(room.map))
+  deploy(undefined, room)
+})
 let cached: Expedition | undefined
+async function ops(){
+ if(!developer)return
+ panel('ops','Development',`<div id="metrics">Checking backend…</div><p>Engineering log · ${version} · Build snapshot</p><div class="ops">${['Performance • input and transport','Weapons • 20 fitted gun models','Blades • three inspect cycles','Integration • elf grips and progression'].map(x=>'<article>'+x+'</article>').join('')}</div><p>Local diagnostics · ${diagnostics.history().length} recent records. Open Display for frame history.</p>`+button('refreshOps','Refresh')+button('backOps','Developer tools'),true)
+ click('refreshOps',ops);click('backOps',debug)
+ const target=$('metrics')
+ try{const stats=await api('ops');target.className='ops';target.innerHTML=['accounts','sessions','rooms'].map(key=>'<article><b>'+Number(stats[key])+'</b>'+key+'</article>').join('')}
+ catch{target.textContent='Developer session or backend unavailable.'}
+}
 function debug() {
   panel(
     'debug',
     'Developer tools',
-    '<p>Public alpha</p><div class="devMoney">' +
+    '<p>F3 · Live diagnostics &nbsp; / &nbsp; F4 · Tools</p><div class="devMoney">' +
       balance(o.wallet.credits) +
       '</div><p>Earned balance $' +
       o.wallet.credits +
       ' · Unlimited spending covers shop and case prices. Tokens stay separate.</p>' +
       setting('devCash', 'Unlimited cash') +
       setting('stats', 'Performance overlay') +
-      setting('lean', 'Lightweight materials') +
+      setting('lean', 'Lightweight materials<small>1K gun materials · Off for 4K · Reload for anti-aliasing</small>') +
       setting('shadows', 'Dynamic shadows') +
-      button('devClose', 'Done', true),
+      button('ops','Backend & development')+button('devClose', 'Done', true),
   )
   bind()
   dialog.querySelector('[data-setting=devCash] input')!.addEventListener('input', () => {
-    setUnlimited(false)
+    setUnlimited(developer && o.devCash)
     debug()
   })
+  click('ops',ops)
   click('devClose', closePanel)
 }
-$('debug').remove()
+window.addEventListener('devready', () => setUnlimited(developer && o.devCash))
+click('debug', () => {
+  if (developer) debug()
+})
+const readout = document.createElement('pre')
+readout.id = 'devReadout'
+readout.hidden = true
+document.body.append(readout)
+let devStats = false
+setInterval(() => {
+  readout.hidden = !developer || !devStats || page !== 'game'
+  if (!readout.hidden)
+    readout.textContent = [
+      'DEV   /   F3     ' + Math.round(rate) + ' FPS',
+      (m.horde ? 'Depot 17' : maps[m.map]) + '  •  ' + (m.online ? m.ping + ' ms' : 'Local'),
+      'XYZ  ' + [m.player.x, m.player.y, m.player.z].map((x) => x.toFixed(2)).join('  '),
+      'Speed ' + m.player.speed.toFixed(2) + ' m/s  ' + (m.player.ground ? 'ground' : 'air'),
+      'HP ' + m.player.hp + '  •  ' + m.actors.length + ' actors',
+      'Shots ' + m.shots + '  Hits ' + m.hits,
+      'F4  Developer tools',
+    ].join('\n')
+}, 150)
 // A Chromium cursor warp may arrive on capture or the next click.
 // Exclude only a jump exactly to the origin from the last unlocked click.
 let anchorX = 0,
@@ -1429,13 +1685,33 @@ document.onpointerlockchange = () => {
 window.onblur = () => {
   if (playing()) pause()
 }
-window.onresize = () => (page === 'briefing' ? choose($('briefing').dataset.step === 'side') : configure())
+window.onresize = () =>
+  recovering ? undefined : page === 'briefing' ? choose($('briefing').dataset.step === 'side') : configure()
+// Browser accelerators such as Ctrl+W bypass keydown even in pointer lock.
+// Arm the native confirmation only while leaving would abandon a live match.
+window.addEventListener('beforeunload',e=>{
+ if(page!=='game'||!m||m.over||recovering)return
+ e.preventDefault()
+ e.returnValue=true
+})
+let shortcutUntil=0
 window.onkeydown = (e) => {
-  if (document.querySelector('#accountPanel[open]')) return
+  if (document.querySelector('dialog[open]')) return
+  if (developer && page === 'game' && ['F3', 'F4'].includes(e.code)) {
+    e.preventDefault()
+    if (e.repeat) return
+    if (e.code === 'F3') devStats = !devStats
+    else if (playing()) {
+      pause()
+      debug()
+    }
+    return
+  }
   if (page === 'briefing') {
     if (e.repeat) return
     if (e.code === 'Escape') $('stageBack').click()
-    if (e.code === 'Enter' && document.activeElement === document.body) document.getElementById('deploy')?.click()
+    if (e.code === 'Enter' && document.activeElement === document.body)
+      document.getElementById('deploy')?.click()
     return
   }
   if (modal === 'results' && cleanReport && e.code === 'Tab') {
@@ -1451,6 +1727,7 @@ window.onkeydown = (e) => {
     if (!e.repeat) {
       if (modal === 'pause') return
       else if (modal) closePanel()
+      else if(page==='armory'&&cancelCraft())return
       else if (page === 'armory' || (page === 'cases' && !desk.back())) go('home')
       else if (playing()) pause()
     }
@@ -1464,8 +1741,13 @@ window.onkeydown = (e) => {
     return
   }
   if (!playing()) return
+  if(e.code==='ControlLeft'||e.code==='ControlRight'){
+    shortcutUntil=performance.now()+3200
+    label('tip','Use C to crouch · Ctrl + W closes the tab')
+  }
   if (e.ctrlKey || ['Space', 'Tab', 'AltLeft'].includes(e.code)) e.preventDefault()
   if (e.repeat) return
+  flushLook()
   if (tour && (e.code === 'KeyV' || e.code === 'KeyN')) {
     if (e.code === 'KeyN') tour.reset(m.player, m.side)
     else tour.place(m.player, tour.checkpoint)
@@ -1487,6 +1769,7 @@ window.onkeydown = (e) => {
     return
   }
   if (e.code === 'KeyP') return pause()
+  if (e.code === 'KeyB' && m.horde) return m.horde.say('Use E at a glowing gun outline')
   if (e.code === 'KeyB' && !m.hop) return buy()
   if (e.code === 'KeyG') {
     o.wallet.hands = -1
@@ -1509,10 +1792,22 @@ window.onkeyup = (e) => {
   if (e.code === 'Tab') scoreboard()
   m?.keys.delete(e.code)
 }
+// Use a single pending view per frame. Clamp pitch in event order so the
+// first movement away from a vertical limit is never lost. Shots and actions
+// consume the pending view immediately. Network timers read live angles.
+let lookPending = false, lookX = 0, lookPitch = 0, lookScale = 0
+function flushLook() {
+  if (!lookPending) return
+  m.player.yaw -= lookX * lookScale
+  m.player.pitch = lookPitch
+  lookPending = false
+}
 window.onmousemove = (e) => {
-  if (!playing() || !m.player.hp || m.wait || (!unlocked && document.pointerLockElement !== canvas)) return
+  if (!playing() || !m.player.hp || m.wait) return
+  const captured = document.pointerLockElement === canvas
+  if (!unlocked && !captured) return
   if (
-    document.pointerLockElement === canvas &&
+    captured &&
     e.isTrusted &&
     Math.abs(e.movementX + anchorX) < 2 &&
     Math.abs(e.movementY + anchorY) < 2 &&
@@ -1520,12 +1815,19 @@ window.onmousemove = (e) => {
     ((e.clientX === 0 && e.clientY === 0) || (e.clientX === anchorX && e.clientY === anchorY))
   )
     return
-  const d = 0.002 * o.sensitivity * (1 - m.aim * (m.sniper && m.slot === 0 ? 0.74 : 0.26))
-  m.player.yaw -= e.movementX * d
-  m.player.pitch = clamp(m.player.pitch - e.movementY * d * (o.invert ? -1 : 1), -1.49, 1.49)
+  if (!lookPending) {
+    lookScale = 0.002 * o.sensitivity * (1 - m.aim * (m.sniper && m.slot === 0 ? 0.74 : 0.26))
+    lookX = 0
+    lookPitch = m.player.pitch
+    lookPending = true
+  }
+  lookX += e.movementX
+  lookPitch = clamp(lookPitch - e.movementY * lookScale * (o.invert ? -1 : 1), -1.49, 1.49)
+  if (m.online) flushLook()
 }
 canvas.onmousedown = (e) => {
   if (!playing() || !m.player.hp || m.wait) return
+  flushLook()
   if (unlocked && e.isTrusted && e.button === 0 && !captureRetry && canvas.requestPointerLock) {
     captureRetry = true
     try {
@@ -1546,6 +1848,7 @@ canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onwheel = (e) => {
   if (playing()) {
     e.preventDefault()
+    flushLook()
     m.switch((m.slot + (e.deltaY > 0 ? 1 : 2)) % 3)
   }
 }
@@ -1555,39 +1858,64 @@ function hud() {
     other = m.actors.slice(1).sort((a, b) => b.kills - a.kills)[0]
   label(
     'mission',
-    tour
-      ? titles[tour.id] + '   /   ' + Math.round(a.speed / 0.0254) + ' u/s   ·   V reset   ·   N start'
-      : (m.objective?.hud() ?? ''),
+    m.horde
+      ? m.horde.rest
+        ? 'Resupply in ' + Math.ceil(m.horde.rest)
+        : (m.horde.underAttack ? 'UNDER ATTACK · ' : '') +
+          'Generator ' +
+          m.horde.power +
+          '% · ' +
+          m.horde.left +
+          ' infected'
+      : tour
+        ? titles[tour.id] + '   /   ' + Math.round(a.speed / 0.0254) + ' u/s   ·   V reset   ·   N start'
+        : (m.objective?.hud() ?? ''),
   )
   label(
     'mode',
-    m.objective
-      ? 'C4 · Round ' + m.round
-      : (m.mode === 3 ? '5v5 · 9 BOTS' : modes[m.mode]) + (m.mode === 0 ? '  /  R' + m.round : ''),
+    m.horde
+      ? 'ZOMBIES'
+      : m.objective
+        ? 'C4 · Round ' + m.round
+        : m.online
+          ? (m.relay ? 'Relay · R' : '1v1 · R') + m.round + ' / ' + m.ping + ' ms'
+          : (m.mode === 3 ? '5v5 · 9 BOTS' : modes[m.mode]) + (m.mode === 0 ? '  /  R' + m.round : ''),
   )
   const ownScore = m.mode === 3 ? m.total(m.side) : a.kills
-  const rivalScore = m.mode === 3 ? m.total(1 - m.side) : (other?.kills ?? 0)
+  const rivalScore = m.horde ? m.horde.left : m.mode === 3 ? m.total(1 - m.side) : (other?.kills ?? 0)
   label('aScore', String(ownScore))
   label('bScore', String(rivalScore))
-  label('enemy', (m.mode === 1 ? other.name : teams[1 - o.side]) + (m.mode === 3 ? ' · BOTS' : ' · BOT'))
+  label(
+    'enemy',
+    m.horde
+      ? 'INFECTED'
+      : m.online
+        ? other.name
+        : (m.mode === 1 ? other.name : teams[1 - o.side]) + (m.mode === 3 ? ' · BOTS' : ' · BOT'),
+  )
   const s = m.mode === 2 ? Math.floor(m.elapsed) : Math.ceil(Math.max(0, m.clock))
   label(
     'clock',
-    m.mode === 3 && !m.objective
-      ? 'TO ' + m.killTarget
-      : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'),
+    m.horde
+      ? 'W' + m.horde.wave + '/5'
+      : m.mode === 3 && !m.objective
+        ? 'TO ' + m.killTarget
+        : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'),
   )
   label('velocity', o.stats ? a.speed.toFixed(2) + ' m/s' : '')
   label('life', String(a.hp))
   document.querySelector<HTMLElement>('#hp i')!.style.width = a.hp + '%'
-  label('gun', m.slot === 2 ? bladeName() : (m.slot === 0 ? m.primaryLabel : m.pistolLabel) + '  /  ' + gunName())
+  label(
+    'gun',
+    m.slot === 2 ? bladeName() : (m.slot === 0 ? m.primaryLabel : m.pistolLabel) + '  /  ' + gunName(),
+  )
   if (o.dynamic) {
     const extra = m.slot === 2 ? 0 : Math.round(6 * m.movementError + 3 * m.land + Math.min(6, m.burst * 0.6))
     $('cross').style.setProperty('--gap', o.gap + extra + 'px')
     $('cross').style.width = o.size + extra * 2 + 'px'
   }
   $('scope').hidden = !m.scoped
-  $('cross').hidden = m.scoped || !a.hp
+  $('cross').hidden = (m.slot===0&&m.sniper) || !a.hp
   label('kitName', handName())
   const ammo = m.slot === 2 ? names[2 + o.knife] : m.ammo[m.slot] + ' <i>/ ' + m.reserve[m.slot] + '</i>'
   if ($('ammo').dataset.key !== ammo) {
@@ -1595,8 +1923,25 @@ function hud() {
     $('ammo').dataset.key = ammo
   }
   telemetry(m, o.knife, o.wallet.credits, ownScore, rivalScore)
-  label('banner', m.banner || (!a.hp ? (m.objective ? 'Eliminated' : 'Respawning') : ''))
-  label('reward', m.xp && o.xp ? '+1' : '')
+  if (m.horde) {
+    label('cash', '$' + m.horde.cash.toLocaleString('en-US'))
+    if (m.horde.upgraded && m.slot === 0) label('gun', m.primaryLabel + ' / OVERDRIVE ×2')
+    const boss = m.actors[m.horde.boss]
+    if (m.horde.boss && boss.hp) label('mode', boss.name.toUpperCase() + ' · ' + boss.hp + ' HP')
+  }
+  if(lastIntroMatch!==m || lastIntroRound!==m.round){
+    lastIntroMatch=m;lastIntroRound=m.round;introEnd=m.elapsed+1.45
+  }
+  const intro=$('roundIntro')
+  intro.hidden=!!(m.wait||m.horde||m.hop||m.mode===2||!m.netReady||m.elapsed>introEnd||m.over||!a.hp)
+  if(!intro.hidden)label('roundIntro',m.mode===0||m.objective?'Round '+m.round:m.mode===3?'First to '+m.killTarget:'Free for all')
+  label(
+    'banner',
+    !m.netReady
+      ? 'Synchronizing…'
+      : m.banner || (!a.hp ? (m.horde ? 'Down' : m.objective ? 'Eliminated' : 'Respawning') : ''),
+  )
+  label('reward', !m.horde && m.xp && o.xp ? '+1' : '')
   $('reward').style.opacity = String(Math.min(1, m.xp * 3))
   $('reward').style.transform = 'translate(-50%,' + (40 * m.xp - 40) + 'px)'
   $('hit').style.opacity = String(o.markers ? Math.min(1, m.marker * 13) : 0)
@@ -1609,43 +1954,75 @@ function hud() {
   }
   label(
     'hint',
-    m.reload
-      ? 'Reloading'
-      : m.slot < 2 && !m.ammo[m.slot]
-        ? m.reserve[m.slot]
-          ? 'R   /   Reload'
-          : 'Out of ammo   ·   Switch weapon'
-        : '',
+    m.horde?.prompt || ladderHint(m) ||
+      (m.reload
+        ? 'Reloading'
+        : m.slot < 2 && !m.ammo[m.slot]
+          ? m.reserve[m.slot]
+            ? 'R   /   Reload'
+            : 'Out of ammo   ·   Switch weapon'
+          : ''),
   )
   label(
     'tip',
-    unlocked && !captureRetry
+    performance.now()<shortcutUntil?'Use C to crouch · Ctrl + W closes the tab':unlocked && !captureRetry
       ? 'Click to capture mouse   ·   P to pause'
-      : m.elapsed < 5
-        ? 'Tab   Score    /    Q   Pistol    /    B   Buy    /    F   Inspect'
-        : m.slot === 2 && m.elapsed < 16
-          ? 'K   Knife    /    V   Finish    /    G   Gloves'
-          : '',
+      : m.horde
+        ? 'E  /  Buy or repair    ·    Tab  /  Team    ·    C  /  Crouch'
+        : m.elapsed < 5
+          ? 'Tab   Score    /    C   Crouch    /    B   Buy    /    F   Inspect'
+          : m.slot === 2 && m.elapsed < 16
+            ? 'K   Knife    /    V   Finish    /    G   Gloves'
+            : '',
   )
 }
+let lastIntroMatch:Match|undefined,lastIntroRound=0,introEnd=0
+const frameHistory = new Float32Array(180)
+let sampleCount = 0
 let frames = 0,
   last = 0
-function loop(now: number) {
-  const dt = clamp((now - frameTime) / 1000, 0, 0.1)
+const survivalXP=new WeakMap<Match,number>()
+let checkpointSeconds=0
+function frame(now: number) {
+  if (playing()) flushLook()
+  const frameMs = Math.max(0, now - frameTime)
+  const dt = clamp(frameMs / 1000, 0, 0.1)
   frameTime = now
   if (page === 'armory' && !modal) drawStudio(now * 0.001)
-  if (playing()) {
+  if (page === 'game' && paused && m.online && !m.over) {
+    lag += dt
+    while (lag >= step && !m.over) {
+      m.tick()
+      lag -= step
+    }
+    if (m.over) {
+      paused = false
+      dismiss()
+    }
+  }
+  if (playing() || (page === 'game' && m.online && m.over && modal !== 'results')) {
     lag += dt
     while (lag >= step) {
       m.tick()
-      if (!m.hop && m.mode !== 2) tape.sample(m)
+      if(!document.hidden && !m.over && !paused){
+        o.wallet.playSeconds+=step
+        if((checkpointSeconds+=step)>=30){checkpointSeconds=0;save()}
+      }
+      if (!m.horde && !m.hop && m.mode !== 2) tape.sample(m)
       if (m.over) {
         lag = step
         break
       }
       lag -= step
     }
-    if (m.over && !m.hop) {
+    if(!m.reload||!m.player.hp||m.wait||m.over)stopReload()
+    if (m.wait || m.over) announce(m,o.commentator===1)
+    if (m.over && !m.hop && !m.horde) {
+      if (m.online) {
+        const done = unlink
+        unlink = undefined
+        setTimeout(() => done?.(), 4000)
+      }
       const before = o.points
       const award = payout(m, o)
       o.latest = report(m, tape, before, o.points, award, tier(o.passXP))
@@ -1665,10 +2042,12 @@ function loop(now: number) {
       o.glove,
       gunItem(),
       handItem(),
-      o.wallet.gun === -2,
+      gunIndex() === -2,
       o.wallet.items[o.wallet.blade],
     )
     hud()
+    diagnostics.frame(now, frameMs, m.horde?.wave ?? m.round)
+    if (m.over) diagnostics.finish('Completed')
     if (o.adaptive && now - adjustAt > 1200 && m.elapsed > 1) {
       adjustAt = now
       const next = clamp(autoFactor + (rate < 49 ? -0.1 : rate > 58 ? 0.05 : 0), 0.6, 1)
@@ -1678,6 +2057,7 @@ function loop(now: number) {
       }
     }
     {
+      frameHistory[sampleCount++ % frameHistory.length] = frameMs
       frames++
       if (now - last > 700) {
         rate = (1000 * frames) / (now - last)
@@ -1686,6 +2066,8 @@ function loop(now: number) {
             'fps',
             (rate < 10 ? rate.toFixed(1) : Math.round(rate)) +
               ' FPS · ' +
+              frameHistory.slice(0, sampleCount).sort()[Math.floor(Math.min(frameHistory.length, sampleCount) * 0.95)].toFixed(1) +
+              ' ms p95 · ' +
               (gpu ? 'WebGPU' : 'WebGL2') +
               ' · ' +
               canvas.width +
@@ -1699,7 +2081,47 @@ function loop(now: number) {
     if (m.over) {
       label('fps', '')
       scoreboard()
-      if (m.hop) {
+      if (m.horde) {
+        if(!survivalXP.has(m)){
+          const amount=m.player.kills*2+5*Math.max(0,m.horde.wave-1)+(m.victory?25:0)
+          survivalXP.set(m,amount)
+          const start=profileProgress(o.points).lv
+          o.points+=amount
+          o.wallet.credits+=50*(profileProgress(o.points).lv-start)
+          save();score()
+        }
+        if (unlink) {
+          const stop = unlink
+          unlink = undefined
+          setTimeout(stop, 4000)
+        }
+        document.exitPointerLock?.()
+        panel(
+          'results',
+          m.victory ? 'Outbreak contained' : !m.horde.power ? 'Generator lost' : 'Overrun',
+          '<p>' +
+            (m.horde ? 'Depot 17' : maps[m.map]) +
+            ' · Wave ' +
+            m.horde.wave +
+            ' / 5</p><p>' +
+            m.player.kills +
+            ' kills · ' +
+            m.headKills +
+            ' headshots · ' +
+            m.horde.power +
+            '% power</p><p>+'+survivalXP.get(m)+' profile XP</p>' +
+            (m.horde.partner ? '<p>Team · ' + m.total(m.side) + ' kills</p>' : '') +
+            button('replayWave', 'Play again', true) +
+            button('exitWave', 'Main menu'),
+        )
+        click('replayWave', () => {
+          if (m.online) {
+            go('home')
+            rematch()
+          } else deploy(undefined, undefined, m.map)
+        })
+        click('exitWave', () => go('home'))
+      } else if (m.hop) {
         const best = !o.bestRun || m.hop.time < o.bestRun
         if (best) {
           o.bestRun = m.hop.time
@@ -1726,25 +2148,108 @@ function loop(now: number) {
       }
     }
   }
+}
+let recovering = false
+let lostContext = false
+function recover(error: unknown, deviceLost = false) {
+  if (error instanceof Error) console.error(error)
+  if (deviceLost) diagnostics.incident('Graphics device lost')
+  else if (error !== 'WebGL context restored.') diagnostics.incident('Frame interrupted', error)
+  const game = page === 'game' && m
+  const canResume = game && !m.online && !m.over && !deviceLost
+  const details = [
+    version,
+    gpu ? 'WebGPU' : 'WebGL2',
+    game
+      ? [
+          m.online ? 'online' : 'local',
+          m.horde ? 'Zombies' : m.objective ? 'C4' : modes[m.mode],
+          tour ? titles[tour.id] : m.hop ? 'Highline' : m.horde ? 'Depot 17' : maps[m.map],
+          m.horde ? 'wave ' + m.horde.wave : 'round ' + m.round,
+          Math.floor(m.elapsed) + 's',
+        ].join(' · ')
+      : page,
+    String(error).slice(0, 300),
+  ].join(' / ')
+  recovering = paused = true
+  if (game) {
+    m.clear()
+    unlink?.()
+    unlink = undefined
+  }
+  document.exitPointerLock?.()
+  dismiss()
+  panel(
+    'recovery',
+    deviceLost ? 'Graphics interrupted' : 'Game interrupted',
+    '<p>Find the local report in Settings → Display → Performance &amp; crash reports.</p><p id="faultInfo" style="user-select:text;overflow-wrap:anywhere"></p>' +
+      (canResume ? button('retryFrame', 'Resume match', true) : '') +
+      (deviceLost ? '' : button('faultHome', 'Main menu')) +
+      button('restartGraphics', gpu ? 'Reload with WebGL 2' : 'Reload game'),
+  )
+  label('faultInfo', details)
+  const exit = () => {
+    if (deviceLost) return
+    recovering = false
+    go('home')
+  }
+  dialog.querySelector<HTMLButtonElement>('.close')!.hidden = deviceLost
+  if (canResume)
+    click('retryFrame', () => {
+      recovering = false
+      resume()
+    })
+  if (!deviceLost) click('faultHome', exit)
+  click('restartGraphics', () => {
+    if (!gpu) return location.reload()
+    const url = new URL(location.href)
+    url.searchParams.set('renderer', 'webgl')
+    location.replace(url)
+  })
+}
+function loop(now: number) {
+  if (!recovering) {
+    try {
+      frame(now)
+    } catch (error) {
+      recover(error)
+    }
+  }
   requestAnimationFrame(loop)
 }
 function fail(e: unknown) {
+  diagnostics.incident('Startup failed', e)
   document.getElementById('azBoot')?.remove()
   console.error(e)
   $('error').hidden = false
   label(
     'error',
-    'Rendering failed. Open in a desktop browser with graphics acceleration and WebGL 2 enabled. ' + String(e),
+    'Rendering failed. Open in a desktop browser with graphics acceleration and WebGL 2 enabled. ' +
+      String(e),
   )
 }
-canvas.addEventListener('webglcontextlost', () => fail('Graphics context lost. Reload the tab.'))
+canvas.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault()
+  if (!ready) return fail('Graphics context lost during startup.')
+  lostContext = true
+  recover('WebGL context lost. Waiting for the browser to restore graphics.', true)
+})
+canvas.addEventListener('webglcontextrestored', () => {
+  if (!lostContext) return
+  lostContext = false
+  recover('WebGL context restored.')
+})
+canvas.addEventListener('azdevicelost', () => {
+  if (ready) recover('WebGPU device lost.', true)
+  else fail('WebGPU device lost during startup.')
+})
 go('home')
-initialize()
+initialize(o.lean)
   .then(() => {
     ready = true
     ;($('config') as HTMLButtonElement).disabled = false
     configure()
-    for (const id of ['combat', 'bhop']) ($(id) as HTMLButtonElement).disabled = false
+    for (const id of ['combat', 'bhop', 'zombies']) ($(id) as HTMLButtonElement).disabled = false
     ;($('start') as HTMLButtonElement).disabled = false
     document.getElementById('azBoot')?.remove()
     requestAnimationFrame(loop)

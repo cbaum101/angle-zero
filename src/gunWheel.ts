@@ -1,4 +1,6 @@
+import { pistols } from './firearms'
 import { classes, guns } from './firearms'
+import { kitSelect, pickKit } from './fieldKit'
 import { silhouette } from './issuedMesh'
 import type { Match } from './sim'
 import { primaryId, primaryNames, teams } from './field'
@@ -48,7 +50,7 @@ export function gunWheel(dialog: HTMLElement, m: Match, resume: () => void, equi
     .join('')
   body.innerHTML = `<div class="azRing"><svg viewBox="0 0 100 100" aria-hidden="true">${wedges}</svg>${categories}<strong>${teams[m.side]}<small>PAUSED</small></strong></div>
  <div class="azBrowse"><div class="azCaption"></div><div class="azList"></div></div>
- <div class="azQuick"><button id="buy0"><small>1 · Rifle</small>${primaryNames[primaryId(m.side, false)]}</button><button id="buy1"><small>2 · Sniper</small>${primaryNames[primaryId(m.side, true)]}</button><button id="buy2"><small>Sidearm</small>${m.side ? 'S-9 Compact' : 'S-9 Silent'}</button><button id="exitWheel">B &nbsp; / &nbsp; Resume</button></div>`
+ <div class="azQuick"><button id="buy0"><small>1 · Rifle</small>${!m.side&&m.silenced?"M4A1-S":primaryNames[primaryId(m.side, false)]}</button><button id="buy1"><small>2 · Sniper</small>${primaryNames[primaryId(m.side, true)]}</button><button id="buy2"><small>Sidearm</small>${pistols[m.side].name}</button><button id="exitWheel">B &nbsp; / &nbsp; Resume</button></div>`
   const local = (id: string) => body.querySelector<HTMLButtonElement>('#' + id)!
   local('buy0').onclick = () => equip(false)
   local('buy1').onclick = () => equip(true)
@@ -66,10 +68,17 @@ export function gunWheel(dialog: HTMLElement, m: Match, resume: () => void, equi
     list.innerHTML = selected
       .map(
         (g) =>
-          `<button data-gun="${g.id}" aria-pressed="${m.loadout[g.slot] === g}"><img alt="" src="${silhouette(g.id)}"><span>${g.name}<small>${g.mag} RDS &nbsp;·&nbsp; ${g.automatic ? 'Auto' : 'Single'} &nbsp;·&nbsp; ${g.damage} DMG</small></span><b>${m.loadout[g.slot] === g ? '✓' : '›'}</b></button>`,
+          `<button data-gun="${g.id}" aria-pressed="${m.loadout[g.slot] === g}"><img alt="" src="${silhouette(g.id)}"><span>${g.name}<small>${g.mag} RDS &nbsp;·&nbsp; ${g.automatic ? 'Auto' : 'Single'} &nbsp;·&nbsp; ${g.damage} DMG</small></span><b>${m.loadout[g.slot] === g ? '✓' : '›'}</b></button>${kitSelect(g.id, g.name)}`,
       )
       .join('')
     list.scrollTop = 0
+    for (const s of list.querySelectorAll<HTMLSelectElement>('[data-shell]')) {
+      s.onchange = () => {
+        const id = s.dataset.shell!
+        pickKit(id, Number(s.value))
+        list.querySelector<HTMLImageElement>('[data-gun="' + id + '"] img')!.src = silhouette(id)
+      }
+    }
     for (const b of list.querySelectorAll<HTMLButtonElement>('[data-gun]'))
       b.onclick = () => {
         if (m.weapon(b.dataset.gun!)) resume()
@@ -82,7 +91,11 @@ export function gunWheel(dialog: HTMLElement, m: Match, resume: () => void, equi
   ring.forEach((b, i) => {
     b.onclick = sectors[i].onclick = () => select(i)
     b.onkeydown = (e) => {
-      const d = ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : 0
+      const d = ['ArrowLeft', 'ArrowUp'].includes(e.key)
+        ? -1
+        : ['ArrowRight', 'ArrowDown'].includes(e.key)
+          ? 1
+          : 0
       if (d) {
         e.preventDefault()
         const j = (i + d + 6) % 6

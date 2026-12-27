@@ -45,10 +45,10 @@ test('E trades the nearby primary and current ammo. Cannot reach through a wall 
   } finally {
     m.field.boxes.pop()
   }
-  assert.equal(nearby(m).label, 'AR-7')
+  assert.equal(nearby(m).label, 'AK-47')
   m.keys.add('KeyW')
   m.action('KeyE')
-  assert.equal(m.primaryLabel, 'AR-7')
+  assert.equal(m.primaryLabel, 'AK-47')
   assert.equal(m.ammo[0], 20)
   assert.equal(m.drops.length, 1)
   assert.equal(m.drops[0].label, 'AWP')
@@ -86,7 +86,7 @@ test('Headshot chime, rapid eliminations, streak and body-zone recap reflect act
 test('Pool limits on impacts and dropped firearms', () => {
   const m = setup()
   for (let i = 0; i < 180; i++) {
-    leaveGun(m, m.player, 'C4 Sentinel', 1)
+    leaveGun(m, m.player, 'M4A4', 1)
     markCover(m, m.player, 1.61, 0, -1, 0)
   }
   assert.equal(m.drops.length, 16)

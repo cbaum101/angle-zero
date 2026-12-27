@@ -1,5 +1,5 @@
 import { surface, sky } from './finishes.ts'
-import levels from '../assets/levels.json'
+import levels from '../assets/levels.json' with { type: 'json' }
 import * as T from 'three'
 import type { Actor, Match } from './sim.ts'
 
@@ -255,9 +255,8 @@ export class Expedition {
     a.vy -= 19 * dt
     a.y += a.vy * dt
     const land = a.y <= floor || (a.ground && floor >= a.y - 0.455)
-    m.stairOffset *= Math.exp(-22 * dt)
+    m.smoothStep(land && a.ground ? floor-a.lastY : 0,dt)
     if (land) {
-      if (a.ground) m.stairOffset += a.lastY - floor
       if (a.vy < -3) {
         m.land = 1
         m.emit('land', a)

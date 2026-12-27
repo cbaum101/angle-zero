@@ -1,3 +1,17 @@
+import {detail,resetDetail} from './detail19'
+import {clearArt,craftRevision,decorate,editor,readCraft} from './craft'
+const artCamera=new T.PerspectiveCamera()
+export function customize(key:string){
+ if(model)editor(key,model.children[0],artCamera,studioArea)
+}
+import {buildPvp} from './pvp14'
+import {Swat} from './swat'
+import {style} from './operator'
+import {peers} from './transport'
+const remotes=new Map<number,Swat>()
+import { buildWarehouse } from './warehouse'
+import { Infected } from './infected'
+const infected: Infected[] = []
 import { drawObjective } from './objectiveFx'
 import { drawDrops } from './combatFx'
 import { buildCourse, previewCamera, previewTarget } from './course'
@@ -8,6 +22,7 @@ import { FirstPersonBody } from './body'
 import { buildCrossline } from './crossline'
 import { Guard } from './guard'
 import type { Item } from './vault'
+import {kitRevision} from './fieldKit'
 import { Arsenal, showcase, gloveShowcase } from './weapons'
 import { buildArena } from './arena'
 import { clamp, type Match } from './sim'
@@ -17,6 +32,27 @@ type Backend = T.WebGLRenderer | import('three/webgpu').WebGPURenderer
 let renderer: Backend
 const worlds: T.Scene[] = []
 const actors = new T.Group()
+const station = new T.Group()
+actors.add(station)
+function casing(x: number, y: number, z: number, w: number, h: number, d: number, color: number) {
+  const mesh = new T.Mesh(
+    new T.BoxGeometry(w, h, d),
+    new T.MeshStandardMaterial({ color, roughness: 0.47, metalness: 0.28 }),
+  )
+  mesh.position.set(x, y, z)
+  station.add(mesh)
+  return mesh
+}
+casing(0, 0.57, 0, 0.89, 1.14, 0.76, 0x1b292d)
+for (const s of [-1, 1]) {
+  casing(s * 0.42, 0.57, 0, 0.095, 1.22, 0.85, 0xf49d32)
+  for (let i = 0; i < 6; i++) casing(0, 0.23 + i * 0.085, s * 0.4, 0.59, 0.047, 0.045, 0x566568)
+}
+const lamp = casing(0, 1.27, 0, 0.28, 0.22, 0.28, 0xffffff)
+const beacon = casing(0, 2, 0, 0.21, 0.21, 0.21, 0xffffff)
+beacon.rotation.z = 0.79
+beacon.material = lamp.material
+
 // One draw for soft occlusion under grounded operators. This also anchors
 // their feet when dynamic sun shadows are disabled.
 function contactShadows() {
@@ -73,6 +109,21 @@ export let gpu = false
 let lean = false
 const materials: { mesh: T.Mesh; detail: T.MeshStandardMaterial; fast: T.MeshLambertMaterial }[] = []
 export function performanceMode(enabled: boolean) {
+  if(lean!==enabled && !gpu){
+    // Keep the color atlas shared. Retire only inactive material programs
+    // and data textures. Three can re-upload them from CPU data on demand.
+    const retired = new Set<T.Material>()
+    const masks = new Set<T.Texture>()
+    for(const {detail,fast} of materials){
+      retired.add(enabled?detail:fast)
+      if(enabled)for(const map of [detail.bumpMap,detail.roughnessMap])
+        if(map instanceof T.DataTexture && map!==detail.map)masks.add(map)
+    }
+    for(const mat of retired)mat.dispose()
+    for(const map of masks)map.dispose()
+    if(enabled)releaseShadows(hand)
+  }
+  if(enabled&&!lean)resetDetail()
   lean = enabled
   if (handKey) handKey.castShadow = !lean
   for (const entry of materials) entry.mesh.material = enabled ? entry.fast : entry.detail
@@ -84,10 +135,22 @@ export function impact(x: number, y: number, z: number) {
   dot.mesh.visible = true
   dot.life = 0.38
 }
+// WebGL allocates a framebuffer and a depth attachment for each shadow
+// caster. Release inactive maps, leaving shared map textures intact. Three
+// checks for a null target to re-create it when the user switches back.
+function releaseShadows(scene: T.Scene) {
+  if (gpu) return
+  scene.traverse((light) => {
+    if (!(light instanceof T.DirectionalLight) || !light.shadow.map) return
+    light.shadow.dispose()
+    light.shadow.map = null
+    light.shadow.mapPass = null
+  })
+}
 export function resize(scale: number, ratio: string, shadows: boolean, playing: boolean) {
   if (!renderer) return
-  const w = window.innerWidth,
-    h = window.innerHeight
+  const w = Math.max(1, window.innerWidth),
+    h = Math.max(1, window.innerHeight)
   aspect =
     !playing || ratio === 'Native' ? w / h : ratio.includes('4:3') ? 4 / 3 : ratio === '16:10' ? 1.6 : 16 / 9
   const fit = ratio.includes('stretch') && playing ? w / h : aspect
@@ -95,10 +158,17 @@ export function resize(scale: number, ratio: string, shadows: boolean, playing: 
     height = width / fit
   canvas.style.width = width + 'px'
   canvas.style.height = height + 'px'
-  const px = Math.min(devicePixelRatio, 1.5) * scale
-  const rw = Math.round(height * aspect * px),
-    rh = Math.round(height * px)
+  // Bound multisampled colour/depth allocations on high-DPI or oversized
+  // windows, while retaining native 4K on the full graphics preset.
+  const budget = lean ? 2560 * 1440 : 3840 * 2160
+  const px = Math.min(Math.min(devicePixelRatio, 1.5) * scale, Math.sqrt(budget / (height * height * aspect)))
+  const rw = Math.max(1, Math.round(height * aspect * px)),
+    rh = Math.max(1, Math.round(height * px))
   if (canvas.width !== rw || canvas.height !== rh) renderer.setSize(rw, rh, false)
+  if (!shadows && renderer.shadowMap.enabled) {
+    worlds.forEach(releaseShadows)
+    releaseShadows(hand)
+  }
   renderer.shadowMap.enabled = shadows
   for (const c of [camera, eyes, lens]) {
     c.aspect = aspect
@@ -131,13 +201,14 @@ function studioLight(s: T.Scene) {
   }
   s.add(new T.HemisphereLight(0xffffff, 0x9c92ad, 1.35), key, edge)
 }
-export async function initialize() {
+// MSAA is immutable for the lifetime of a WebGL context. On lightweight
+// launches skip multisampling entirely, including for the hand pass.
+export async function initialize(lightweight = false) {
   let env: T.Texture | undefined
   const room = new RoomEnvironment()
   if (
-    (location.protocol !== 'file:' || location.search === '?renderer=webgpu') &&
+    new URLSearchParams(location.search).get('renderer') === 'webgpu' &&
     navigator.gpu &&
-    location.search !== '?renderer=webgl' &&
     (await navigator.gpu
       .requestAdapter()
       .then((a) => !!a && (!a.info?.isFallbackAdapter || location.search === '?renderer=webgpu'))
@@ -145,11 +216,16 @@ export async function initialize() {
   ) {
     try {
       const api = await import('three/webgpu')
-      const device = new api.WebGPURenderer({ canvas, antialias: true, alpha: false })
+      const device = new api.WebGPURenderer({ canvas, antialias: !lightweight, alpha: false })
       await device.init()
       const pm = new api.PMREMGenerator(device)
       env = pm.fromScene(room, 0.035).texture
       pm.dispose()
+      const reportLoss = device.onDeviceLost.bind(device)
+      device.onDeviceLost = (info) => {
+        reportLoss(info)
+        canvas.dispatchEvent(new Event('azdevicelost'))
+      }
       renderer = device
       gpu = !!(device.backend as any).isWebGPUBackend
     } catch (e) {
@@ -157,7 +233,7 @@ export async function initialize() {
     }
   }
   if (!renderer) {
-    renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    renderer = new T.WebGLRenderer({ canvas, antialias: !lightweight, powerPreference: 'high-performance' })
     const pm = new T.PMREMGenerator(renderer)
     env = pm.fromScene(room, 0.035).texture
     pm.dispose()
@@ -167,6 +243,7 @@ export async function initialize() {
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.1
 
+  lean = lightweight
   weapon = new Arsenal()
   weapon.set(0, 0, 0)
   hand.add(weapon.root)
@@ -208,17 +285,16 @@ export function prepareMap(map: number) {
   const world = (worlds[map] = new T.Scene())
   if (map === 0) buildCrossline(world)
   else if (map === 2) buildCourse(world)
+  else if (map === 4) buildWarehouse(world)
+  else if(map>=5)buildPvp(world,map-5)
   else buildArena(world)
   world.traverse((mesh) => {
     if (!(mesh instanceof T.Mesh) || !(mesh.material instanceof T.MeshStandardMaterial)) return
     const detail = mesh.material
-    const map = detail.map?.clone() ?? null
-    if (map) {
-      map.anisotropy = 1
-      map.needsUpdate = true
-    }
+    // Share the colour texture. A clone with a different sampler uploaded
+    // a second full copy of every atlas when switching graphics presets.
     const fast = new T.MeshLambertMaterial({
-      map,
+      map: detail.map,
       vertexColors: detail.vertexColors,
       color: detail.color,
       side: detail.side,
@@ -233,13 +309,24 @@ export function prepareMap(map: number) {
   else camera.position.set(-5.1, 3.45, 12.2)
   if (map === 0) camera.lookAt(-1.7, 1.55, -1.2)
   else camera.lookAt(1.3, 2.25, -2)
+  if (map === 4) {
+    camera.position.set(3.4, 2.6, 4)
+    camera.lookAt(-2, 1.8, -10)
+  }
   if (map === 2) {
     camera.position.copy(previewCamera)
     camera.lookAt(previewTarget)
   }
-  renderer.shadowMap.enabled = true
-  renderer.render(world, camera)
-  thumbnails[map] = 'url(' + canvas.toDataURL('image/jpeg', 0.9) + ')'
+  if(map>=5){camera.position.set(11,14,19);camera.lookAt(0,0,0)}
+  // A 480px thumbnail does not need its own full-size shadow atlas.
+  const previousShadows = renderer.shadowMap.enabled
+  try {
+    renderer.shadowMap.enabled = false
+    renderer.render(world, camera)
+    thumbnails[map] = 'url(' + canvas.toDataURL('image/jpeg', 0.9) + ')'
+  } finally {
+    renderer.shadowMap.enabled = previousShadows
+  }
 }
 const buyPics = new Map<string, string>()
 export function cosmeticPic(item: Item) {
@@ -293,8 +380,9 @@ export function preview(
   legacy = false,
   glove = 0,
   knifeItem?: Item,
+  firearm?:string,artKey?:string,
 ) {
-  const key = [
+  const key = [firearm,artKey,craftRevision,kitRevision,
     id,
     finish,
     primary,
@@ -312,6 +400,7 @@ export function preview(
   if (key === studioKey) return
   studioKey = key
   if (model) {
+    clearArt(model)
     studio.remove(model)
     model.traverse((m) => {
       if (m instanceof T.Mesh) m.geometry.dispose()
@@ -328,9 +417,10 @@ export function preview(
           id < 2 && item ? item.id + 1 : legacy ? -1 : 0,
           item?.wear,
           item?.seed,
-          knifeItem,
+          knifeItem,"studio",firearm,
         )
   studioBox.setFromObject(model, true)
+  if(artKey)decorate(model.children[0],readCraft(artKey))
   studio.add(model)
 }
 export function drawStudio(_t: number) {
@@ -341,7 +431,14 @@ export function drawStudio(_t: number) {
   if (!box.width || !box.height) return
   const cx = box.left + box.width / 2,
     cy = box.top + box.height / 2
-  lens.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - cx, innerHeight / 2 - cy, innerWidth, innerHeight)
+  lens.setViewOffset(
+    innerWidth,
+    innerHeight,
+    innerWidth / 2 - cx,
+    innerHeight / 2 - cy,
+    innerWidth,
+    innerHeight,
+  )
   lens.position.set(0, 0, 5)
   model.scale.setScalar(1)
   model.rotation.set(spin.x, spin.y, 0.105, 'YXZ')
@@ -354,7 +451,9 @@ export function drawStudio(_t: number) {
   studioBox.getSize(previewSize)
   const normal = fit(previewSize.x, previewSize.y + previewSize.x * 0.105, previewSize.z)
   model.scale.setScalar(Math.min(max * 0.965, normal * 0.77 * spin.zoom))
+  detail(model.children[0],lean)
   renderer.render(studio, lens)
+  artCamera.copy(lens)
   lens.clearViewOffset()
 }
 export function draw(
@@ -375,6 +474,7 @@ export function draw(
   const world = worlds[m.sceneId]
   drawObjective(m, world)
   if (current !== m.sceneId) {
+    if (current >= 0 && worlds[current]) releaseShadows(worlds[current])
     world.add(actors)
     current = m.sceneId
     for (const fx of impacts) {
@@ -387,7 +487,7 @@ export function draw(
   const lerp = T.MathUtils.lerp
   camera.position.set(
     lerp(p.lastX, p.x, alpha),
-    lerp(p.lastY, p.y, alpha) + m.stairOffset + p.eye - Math.min(1, p.dead * 3) * 1.18,
+    lerp(p.lastY + m.lastStairOffset, p.y + m.stairOffset, alpha) + p.eye - Math.min(1, p.dead * 3) * 1.18,
     lerp(p.lastZ, p.z, alpha),
   )
   camera.rotation.set(p.pitch + m.recoil, p.yaw + m.kickX, p.dead ? Math.min(p.dead, 0.45) : 0, 'YXZ')
@@ -409,34 +509,76 @@ export function draw(
   let placed = 0
   const em = clamp(window.innerHeight * 0.0172, 12, 24)
   contacts.count = 0
+  station.visible = !!m.horde
+  if (m.horde) {
+    const h = m.horde
+    station.position.set(h.station.x, 0, h.station.z)
+    lamp.material.emissive.setHex(h.underAttack ? 0xff2211 : 0x9fff32)
+    lamp.material.emissiveIntensity = 2 + Math.sin(m.elapsed * 7)
+    beacon.position.y = 2 + 0.1 * Math.sin(m.elapsed * 3)
+  }
+  remotes.forEach(op=>op.root.visible=false)
   guards.forEach((g, i) => {
+    g.infected = false
     const a = m.actors[i + 1]
-    g.root.visible = !!a && !(m.training.mode >= 2 && !a.hp)
+    g.root.visible = !!a && !(m.horde && !a.hp && a.dead > 1.2) && !(m.training.mode >= 2 && !a.hp)
     const tag = squad[i]
-    tag.hidden = true
-    if (a && a.hp && m.friendly(p, a) && m.visible(p, a)) {
+    let visibleTag = false
+    if (infected[i]) infected[i].root.visible = false
+    if (m.horde && a && a.id >= m.horde.first) {
+      if (!tag.hidden) tag.hidden = true
+      lamps[i].visible = false
+      g.root.visible = false
+      if (!a.hp && a.dead > 1.2) return
+      if (!infected[i]) {
+        infected[i] = new Infected()
+        actors.add(infected[i].root)
+      }
+      const z = infected[i]
+      z.root.visible = true
+      z.update(a, m.elapsed, a.id === m.horde.boss, Math.max(0, a.cool - 0.72) * 2, alpha, m.horde.windup)
+      if (a.hp) contacts.setMatrixAt(contacts.count++, contact.makeTranslation(a.x, a.y + 0.005, a.z))
+      return
+    }
+    if (a && a.hp && m.friendly(p, a)) {
       anchor.set(a.x, a.y + 1.97, a.z).project(camera)
-      if (anchor.z < 1 && anchor.z > 0 && Math.abs(anchor.x) < 0.97 && Math.abs(anchor.y) < 1) {
+      if (anchor.z < 1 && anchor.z > 0 && Math.abs(anchor.x) < 0.97 && Math.abs(anchor.y) < 1 && m.visible(p, a)) {
         const x = anchor.x * parseFloat(canvas.style.width) * 0.5
         let y = anchor.y * parseFloat(canvas.style.height) * 0.5
         // Stack overlapping tags, including at the far end of a lane.
         for (let pass = 0; pass < placed; pass++)
           for (let j = 0; j < placed; j++)
-            if (Math.abs(labelX[j] - x) < em * 6 && Math.abs(labelY[j] - y) < em * 1.35) y = labelY[j] + em * 1.5
+            if (Math.abs(labelX[j] - x) < em * 6 && Math.abs(labelY[j] - y) < em * 1.35)
+              y = labelY[j] + em * 1.5
         labelX[placed] = x
         labelY[placed++] = y
-        tag.hidden = false
+        visibleTag = true
         if (!tag.textContent) tag.textContent = 'BOT  ' + a.name
         tag.style.left = 'calc(50% + ' + x + 'px)'
         tag.style.top = 'calc(50% - ' + y + 'px)'
       }
     }
+    if (tag.hidden === visibleTag) tag.hidden = !visibleTag
     if (a) g.setSide(a.side)
     if (!a) return
     g.root.position.set(lerp(a.lastX, a.x, alpha), lerp(a.lastY, a.y, alpha), lerp(a.lastZ, a.z, alpha))
     if (a.ground && a.hp) {
       const pos = g.root.position
       contacts.setMatrixAt(contacts.count++, contact.makeTranslation(pos.x, pos.y + 0.005, pos.z))
+    }
+    const look=peers.get(m)?.style || Number(!!peers.get(m)?.swat)
+    if(i===0 && g.root.visible && m.online && look){
+      let remoteOperator=remotes.get(look)
+      if(!remoteOperator){remoteOperator=new Swat(look);remotes.set(look,remoteOperator);actors.add(remoteOperator.root)}
+      g.root.visible=false
+      const op=remoteOperator
+      op.root.visible=true
+      op.root.position.copy(g.root.position)
+      const fall=a.hp?0:Math.min(1,a.dead*2.7)
+      op.root.position.y+=fall*.19
+      op.root.rotation.set(-fall*1.56,a.yaw+Math.PI,0,"YXZ")
+      op.update(m.elapsed,a.speed,a.pitch,a.flash,clamp((1.61-a.eye)/.59,0,1))
+      return
     }
     g.setDistance(camera.position.distanceTo(g.root.position) * Math.min(1, degrees / 63) * (lean ? 1.95 : 1))
     g.root.rotation.y = a.yaw + Math.PI // Mesh faces +Z, simulation faces -Z.
@@ -467,6 +609,7 @@ export function draw(
     knife,
     finish,
     m.primaryModel,
+    kitRevision,craftRevision,
     m.loadout[m.slot]?.id,
     glove,
     m.side,
@@ -511,15 +654,20 @@ export function draw(
     draw: m.draw,
     land: m.land * bob,
     kick: p.flash,
+    actionTime: m.draw || p.cool<=0 ? -1 : m.spec(m.slot).interval-p.cool,
     speed: Math.min(1, p.speed / 6) * bob,
     aim: m.aim,
     swing: m.swing,
     heavy: m.heavy,
   })
   renderer.autoClear = false
-  renderer.clearDepth()
-  renderer.render(hand, eyes)
-  renderer.autoClear = true
+  try {
+    renderer.clearDepth()
+    detail(weapon.activeModel,lean)
+    renderer.render(hand, eyes)
+  } finally {
+    renderer.autoClear = true
+  }
 }
 
 export function drawBriefing(map: number, stage: T.Scene, lens: T.PerspectiveCamera, picking: boolean) {
@@ -527,16 +675,23 @@ export function drawBriefing(map: number, stage: T.Scene, lens: T.PerspectiveCam
   const bg = new T.PerspectiveCamera(82, lens.aspect, 0.05, 120)
   bg.position.set(0, picking ? 4.15 : 4.75, map ? 20 : 16)
   bg.lookAt(0, picking ? 2 : 2.9, 0)
+  if(map>=5){bg.position.set(7,7,15);bg.lookAt(0,2,0)}
   const show = current === map
   if (show) actors.visible = false
-  renderer.render(scene, bg)
-  if (show) actors.visible = true
+  try {
+    renderer.render(scene, bg)
+  } finally {
+    if (show) actors.visible = true
+  }
   stage.environment = studio.environment
   stage.environmentIntensity = 0.65
   renderer.autoClear = false
-  renderer.clearDepth()
-  renderer.render(stage, lens)
-  renderer.autoClear = true
+  try {
+    renderer.clearDepth()
+    renderer.render(stage, lens)
+  } finally {
+    renderer.autoClear = true
+  }
 }
 
 import { createLineup } from './lineup'
@@ -544,7 +699,7 @@ let lastLineup = '',
   lastPhoto = ''
 export function lineupPhoto(sides: number[], map: number) {
   if (!renderer) return ''
-  const key = map + '-' + sides.join('')
+  const key = Number(style)+'-'+map + '-' + sides.join('')
   if (key === lastLineup) return lastPhoto
   const stage = createLineup(sides, map)
   const size = renderer.getSize(new T.Vector2())

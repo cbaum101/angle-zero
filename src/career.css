@@ -1,0 +1,220 @@
+#crPanel {
+  --crBlue: #8de5ff;
+  --crGold: #ffd280;
+}
+#crPanel nav,
+.crLine,
+.crJump,
+.crLead {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+#crPanel nav {
+  border-bottom: 1px solid #ffffff26;
+  margin-bottom: 1rem;
+  gap: 1.4rem;
+}
+#crPanel nav button {
+  padding: 0 0 0.55rem;
+  color: #bacbd9;
+  border-bottom: 3px solid transparent;
+}
+#crPanel nav button[aria-pressed='true'],
+#crPanel nav button:hover {
+  border-color: var(--accent);
+  color: white;
+}
+.crLine,
+.crJump {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.crLine {
+  color: #cddae5;
+}
+.crLine b {
+  font-size: 1.2rem;
+  color: white;
+}
+.crMeter {
+  height: 0.35rem;
+  background: #ffffff19;
+  margin: 0.65rem 0;
+}
+.crMeter i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #fc6b35, var(--crGold));
+}
+.crJump button {
+  font-size: 1rem;
+  color: var(--crBlue);
+  padding: 0.44rem 0.12rem;
+}
+.crJump button:hover {
+  color: white;
+}
+.crLead {
+  padding: 1.4rem;
+  background:
+    repeating-linear-gradient(125deg, transparent 0 16px, #ffffff05 16px 18px),
+    linear-gradient(115deg, #175370, #122632);
+  border-left: 4px solid var(--crBlue);
+  margin-bottom: 0.6rem;
+}
+.crLead div:first-child {
+  flex: 2;
+}
+.crLead div {
+  flex: 1;
+}
+.crLead strong,
+.crGrid strong {
+  display: block;
+  font-style: italic;
+  font-size: 2.6rem;
+  line-height: 1.1;
+}
+#crPanel small {
+  font: 700 1rem var(--type);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #b7cddd;
+}
+.crGrid,
+.crAwards,
+.crTrack {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.crGrid article,
+.crAwards article,
+.crTier {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #ffffff1c;
+  background: #07121c99;
+}
+.crGrid strong {
+  font-size: 1.9rem;
+  overflow-wrap: anywhere;
+}
+.crTrack {
+  position: relative;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  overflow: auto;
+  max-height: min(33vh, 19rem);
+  padding-right: 0.4rem;
+  scrollbar-color: #ee854a #09131d;
+  overscroll-behavior: contain;
+}
+.crTier {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.55rem;
+  border-top: 2px solid currentColor;
+  color: #8ea9bb;
+}
+.crTier div {
+  height: 3.45rem;
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+.crTier svg {
+  height: 100%;
+  width: 100%;
+  max-height: 3.45rem;
+}
+.crTier b,
+.crAwards b {
+  font-size: 1.22rem;
+  color: white;
+}
+.crTier span,
+.crAwards span {
+  display: block;
+  color: #cbd8e4;
+  font-size: 0.86rem;
+}
+#crPanel .crWon {
+  background: linear-gradient(130deg, #15394e, #102532);
+  color: var(--crBlue);
+  border-color: #56c2ed77;
+}
+#crPanel .crNext,
+#crPanel .crFinal {
+  background: linear-gradient(135deg, #7a4025, #322337);
+  color: var(--crGold);
+  border-color: var(--crGold);
+}
+#crPanel .crNext small,
+#crPanel .crFinal b,
+#crPanel .crWon small {
+  color: inherit;
+}
+.crAwards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.crAwards article {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: #64798b;
+  padding: 0.8rem;
+}
+.crAwards svg {
+  flex: 0 0 2.6rem;
+  width: 2.6rem;
+}
+.crAwards article > div {
+  flex: 1;
+}
+.crAwards .crMeter {
+  margin: 0.32rem 0 0;
+  height: 0.2rem;
+}
+.crAwards .crWon i {
+  background: var(--crBlue);
+}
+@media (max-width: 800px) {
+  .crGrid,
+  .crAwards,
+  #crPanel .jobs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .crTrack {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .crLead strong {
+    font-size: 1.7rem;
+  }
+  .crLead {
+    padding: 0.9rem;
+  }
+  #crPanel nav {
+    gap: 0.75rem;
+  }
+  #crPanel nav button {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 500px) {
+  .crAwards,
+  #crPanel .jobs {
+    grid-template-columns: 1fr;
+  }
+  .crLead {
+    flex-wrap: wrap;
+  }
+  .crLead div:first-child {
+    flex-basis: 100%;
+  }
+  .crTrack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

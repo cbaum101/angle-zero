@@ -104,7 +104,7 @@ function weather(rand: () => number, metal = false, ground = false) {
 }
 
 // Project noise onto the upper hemisphere for a horizon without a visible seam.
-export function atmosphere(scene: THREE.Scene, rand: () => number, yardShadow = true) {
+function cloudTexture(rand: () => number) {
   const c = surface(1536, 768)
   const g = c.createLinearGradient(0, 0, 0, 440)
   g.addColorStop(0, '#1764ac')
@@ -139,10 +139,17 @@ export function atmosphere(scene: THREE.Scene, rand: () => number, yardShadow = 
   }
   b.putImageData(cloud, 0, 0)
   c.drawImage(b.canvas, 0, 0)
+  return texture(c)
+}
+// All five imported arenas share one immutable cloud atlas and sky geometry.
+// Keep independent scene nodes so switching maps cannot move another sky.
+let sharedSky: THREE.Texture | undefined
+const sphere = new THREE.SphereGeometry(80, 48, 26)
+export function atmosphere(scene: THREE.Scene, rand: () => number, yardShadow = true, shared=false) {
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(80, 48, 26),
+    sphere,
     new THREE.MeshBasicMaterial({
-      map: texture(c),
+      map: shared ? (sharedSky ??= cloudTexture(rand)) : cloudTexture(rand),
       side: THREE.BackSide,
       fog: false,
       toneMapped: false,

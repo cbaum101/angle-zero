@@ -6,6 +6,9 @@ import { modes, Match } from './sim'
 const panel = document.getElementById('briefing')!
 const camera = new T.PerspectiveCamera(40, 1, 0.04, 80)
 const stage = new T.Scene()
+import {Swat} from './swat'
+import {style,names} from './operator'
+const operators=new Map<number,Swat>()
 const squad: Guard[] = []
 const light = new T.DirectionalLight(0xffedd8, 2.4)
 light.position.set(2, 6, 3)
@@ -20,6 +23,7 @@ export function briefing(
   back: () => void,
   play: () => void,
   render: Render,
+  scopeFor:(side:number)=>boolean=()=>m.sniper,
 ) {
   panel.hidden = false
   const side = m.side
@@ -33,6 +37,7 @@ export function briefing(
   camera.rotation.set(0.015, 0, 0)
   camera.updateProjectionMatrix()
   squad.forEach((g) => (g.root.visible = false))
+  operators.forEach(op=>op.root.visible=false)
   let cards = ''
   show.forEach((n, i) => {
     if (!squad[i]) {
@@ -50,9 +55,18 @@ export function briefing(
     g.root.rotation.y = -Math.sign(k) * 0.31 + (g.hero ? 0.26 : -0.17)
     g.update(i * 0.1, 0, 0, 0)
     const id = show.length === 5 ? agents[i] : 0
+    if(!id && style){
+      const key=style*2+(picking?i:0);let operator=operators.get(key)
+      if(!operator){operator=new Swat(style);operators.set(key,operator);stage.add(operator.root)}
+      operator.rest()
+      operator.root.visible=true
+      operator.root.position.copy(g.root.position)
+      operator.root.rotation.y=-0.18
+      g.root.visible=false
+    }
     cards += picking
-      ? `<button class="faction side${n}" id="join${n}"><b>${teams[n]}</b><small>${n ? 'Raiders' : 'Response'} &nbsp; / &nbsp; ${primaryNames[primaryId(n, m.sniper)]}</small><span>Join ${teams[n]} &nbsp; ›</span></button>`
-      : `<div class="callsign side${n} ${!id ? 'local' : ''}" style="left:${50 + (100 * x) / ((camera.position.z - g.root.position.z) * aspect * 0.728)}%">${id ? 'BOT · ' + m.actors[id].name : 'YOU'}</div>`
+      ? `<button class="faction side${n}" id="join${n}"><b>${teams[n]}</b><small>${n ? 'Raiders' : 'Response'} &nbsp; / &nbsp; ${!n&&m.silenced&&!scopeFor(n)?"M4A1-S":primaryNames[primaryId(n, scopeFor(n))]}</small><span>Join ${teams[n]} &nbsp; ›</span></button>`
+      : `<div class="callsign side${n} ${!id ? 'local' : ''}" style="left:${50 + (100 * x) / ((camera.position.z - g.root.position.z) * aspect * 0.728)}%">${id ? 'BOT · ' + m.actors[id].name : style?'YOU · '+names[style]:'YOU'}</div>`
   })
   const rules = m.objective
     ? 'Competitive C4 · First to 3'

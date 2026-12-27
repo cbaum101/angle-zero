@@ -1,13 +1,11 @@
+import { sitesFor } from './combatLayout.ts'
 import { distance, teams, type Point } from './field.ts'
 import type { Match, Actor } from './sim.ts'
 const roundTime = 95
 const fuse = 40
 const plantTime = 3.2
 export class Objective {
-  readonly sites = [
-    { x: -8, z: 4 },
-    { x: 8, z: 4 },
-  ]
+  readonly sites: Point[]
   readonly score = [0, 0]
   carrier!: Actor
   bomb?: Point
@@ -20,6 +18,7 @@ export class Objective {
     private m: Match,
     public kit: boolean,
   ) {
+    this.sites = sitesFor(m.field, m.map)
     this.reset()
   }
   reset() {
@@ -38,13 +37,13 @@ export class Objective {
     return this.sites.findIndex((p) => distance(a, p) <= 1.95)
   }
   private near(a: Actor, p: Point) {
-    return distance(a, p) <= 1.85 && this.m.field.clear(a, p)
+    return Math.abs(a.y-(p.y??0)) < 0.5 && distance(a, p) <= 1.85 && this.m.field.clear(a, p)
   }
   canUse(a: Actor) {
-    if (!a.hp || !a.ground || a.y > 0.05) return false
+    if (!a.hp || !a.ground) return false
     if (this.bomb) return !a.side && this.near(a, this.bomb)
     if (this.drop) return !!a.side && this.near(a, this.drop)
-    return a === this.carrier && this.zone(a) >= 0
+    return Math.abs(a.y) <= 0.15 && a === this.carrier && this.zone(a) >= 0
   }
   private win(side: number, reason: string) {
     this.score[side]++
@@ -72,7 +71,7 @@ export class Objective {
     return this.bomb ? (this.hasKit(a) ? 5 : 10) : plantTime
   }
   private point(p: Point) {
-    return { x: p.x, z: p.z }
+    return { x: p.x, z: p.z, y: p.y ?? 0 }
   }
   tick(t: number) {
     const m = this.m
@@ -84,9 +83,13 @@ export class Objective {
     if (!this.bomb && !this.carrier.hp && !this.drop) {
       // If the carrier fell on the gallery, drop to the closest accessible pad.
       const c = this.carrier
-      this.drop = m.field.free(c.x, c.z)
-        ? this.point(c)
-        : m.field.nodes.reduce((a, b) => (distance(a, c) < distance(b, c) ? a : b))
+      const floor = m.field.floor(c.x,c.z,c.y+0.02)
+      const spot = {x:c.x,z:c.z,y:floor}
+      const cost = (p: Point) => distance(p,c)+Math.abs((p.y??0)-c.y)
+      this.drop = Number.isFinite(floor) && m.field.free(c.x,c.z,floor) &&
+        (Math.abs(floor)<0.05 || m.field.nodes.some(p=>distance(p,spot)<1 && m.field.clear(p,spot)))
+        ? spot
+        : m.field.nodes.reduce((a,b)=>cost(a)<cost(b)?a:b)
     }
     const wants = (a: Actor) =>
       this.canUse(a) &&

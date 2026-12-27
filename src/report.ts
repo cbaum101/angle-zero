@@ -1,3 +1,4 @@
+import { maps } from './field.ts'
 import { killTargets, type Match } from './sim.ts'
 import type { payout } from './vault.ts'
 
@@ -39,6 +40,7 @@ export function report(m: Match, tape: Tape, before: number, after: number, awar
   const rivals = m.actors.slice(1).sort((a, b) => b.kills - a.kills)
   const enemy = team ? m.total(1 - m.side) : (rivals[0]?.kills ?? 0)
   return {
+    online: m.online,
     mode: m.mode,
     side: m.side,
     map: m.map,
@@ -55,7 +57,13 @@ export function report(m: Match, tape: Tape, before: number, after: number, awar
     hits: m.hits,
     headKills: m.headKills,
     streak: m.bestStreak,
-    players: m.actors.map((a) => ({ id: a.id, name: a.name, side: a.side, kills: a.kills, deaths: a.deaths })),
+    players: m.actors.map((a) => ({
+      id: a.id,
+      name: a.name,
+      side: a.side,
+      kills: a.kills,
+      deaths: a.deaths,
+    })),
     before,
     after,
     award,
@@ -71,7 +79,8 @@ export function readReport(r?: Report): Report | null {
   if (
     !r ||
     ![0, 1, 3].includes(r.mode) ||
-    ![0, 1].includes(r.map) ||
+    !valid(r.map) ||
+    r.map >= maps.length ||
     ![0, 1].includes(r.side) ||
     typeof r.instant !== 'boolean' ||
     !valid(r.difficulty) ||
@@ -121,7 +130,8 @@ export function readReport(r?: Report): Report | null {
     !r.players.length ||
     r.players.length > 10 ||
     !r.players.every(
-      (p, i) => p && p.id === i && safe(p.name) && [0, 1].includes(p.side) && valid(p.kills) && valid(p.deaths),
+      (p, i) =>
+        p && p.id === i && safe(p.name) && [0, 1].includes(p.side) && valid(p.kills) && valid(p.deaths),
     )
   )
     return null

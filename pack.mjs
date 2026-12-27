@@ -24,7 +24,7 @@ const shell = fs.readFileSync('index.html', 'utf8').replace(
     match +
     `
 <div id="azBoot" style="position:fixed;inset:0;z-index:99999;background:radial-gradient(ellipse at 65% 20%,#21384a,#08111b 80%);color:#f6f7fa;padding:12vh 10vw;overflow:auto;font:17px/1.5 Arial,sans-serif">
-<div style="color:#fe8039;font-weight:bold;letter-spacing:4px">FIELDWORK &nbsp; / &nbsp; 0.9.0</div>
+<div style="color:#fe8039;font-weight:bold;letter-spacing:4px">FIELDWORK &nbsp; / &nbsp; ${pkg.version}</div>
 <h1 style="font:bold italic 8vw/1 Arial;margin:.35em 0;letter-spacing:-.06em">ANGLE ZERO</h1>
 <p id="azMessage">Open this file in Chrome or Edge with JavaScript enabled. If downloaded as a ZIP, extract all files first.</p>
 </div>
@@ -71,7 +71,7 @@ fs.writeFileSync(
 )
 fs.writeFileSync(
   folder + 'START HERE.txt',
-  'ANGLE ZERO 0.9.0  /  Guest build\r\n\r\n1. Right-click the ZIP and choose Extract All.\r\n2. Open the extracted folder and open PLAY.html in Chrome or Edge.\r\n3. Keep the game folder beside PLAY.html. No server or installer is needed.\r\n\r\nThe game uses WebGL 2. If startup fails, check hardware acceleration. Local saves can be separate for different file paths. Keep the old file and browser data.\r\n',
+  'ANGLE ZERO ' + pkg.version + '  /  Guest build\r\n\r\n1. Right-click the ZIP and choose Extract All.\r\n2. Open the extracted folder and open PLAY.html in Chrome or Edge.\r\n3. Keep the game folder beside PLAY.html. No server or installer is needed.\r\n\r\nThe game uses WebGL 2. If startup fails, check hardware acceleration. Local saves can be separate for different file paths. Keep the old file and browser data.\r\n',
 )
 
 // Keep the public download and static client in sync with the tested build.

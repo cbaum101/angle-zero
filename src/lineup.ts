@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {style} from './operator'
+import {Swat} from './swat'
+const models=new Map<number,Swat>()
 import { Guard } from './guard'
 
 // The results camera is fixed. Paint the distant loading docks and shadows once
@@ -193,6 +196,16 @@ export function createLineup(sides: number[], map: number) {
     const offset = i - Math.floor(row.length / 2)
     const x = ((i + 0.5) / row.length - 0.5) * span * aspect
     const angle = Math.atan2(-x, distance)
+    if(style && offset===0){
+      let operator=models.get(style);if(!operator){operator=new Swat(style);models.set(style,operator)}
+      operator.rest()
+      operator.root.position.set(x,0,0)
+      operator.root.rotation.y=-.16
+      scene.add(operator.root)
+      const center=new T.Vector3(x,0,0).project(camera)
+      plate.shadow(((center.x+1)*width)/2,((1-center.y)*height)/2)
+      return
+    }
     const actor = guard.root
     actor.position.x = x
     actor.rotation.y = angle + [0.13, -0.17, 0, 0.14, -0.12][offset + 2]

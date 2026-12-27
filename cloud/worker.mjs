@@ -1,34 +1,16 @@
-import {
-  generateRegistrationOptions,
-  generateAuthenticationOptions,
-  verifyRegistrationResponse,
-  verifyAuthenticationResponse,
-} from '@simplewebauthn/server'
-import { isoBase64URL } from '@simplewebauthn/server/helpers'
-const cookie = (k, v, s) =>
-  '__Host-' +
-  k +
-  '=' +
-  v +
-  '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' +
-  s
-const json = (v, status = 200, c = '') =>
-  Response.json(v, {
-    status,
-    headers: { 'Cache-Control': 'no-store', ...(c ? { 'Set-Cookie': c } : {}) },
-  })
-const fail = (status = 400) => json({ error: true }, status)
+import schema from './schema.sql'
+const bootstrap = 'BOOTSTRAP_DIGEST'
 const token = () => crypto.randomUUID() + crypto.randomUUID()
-function profile(data) {
-  if (
-    !data ||
-    typeof data.points !== 'number' ||
-    !data.wallet ||
-    typeof data.wallet !== 'object'
-  )
-    throw Error()
-  return JSON.stringify(data)
+const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('')
+const bytes = (s) => new TextEncoder().encode(s)
+async function hash(s) {
+  return hex(await crypto.subtle.digest('SHA-256', bytes(s)))
 }
+const cookie = (v, age) => '__Host-az=' + v + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + age
+const json = (v, status = 200, c = '') =>
+  Response.json(v, { status, headers: { 'Cache-Control': 'no-store', ...(c ? { 'Set-Cookie': c } : {}) } })
+const fail = (status = 400) => json({ error: true }, status)
+let ready
 export default {
   async fetch(req, env) {
     const url = new URL(req.url),
@@ -41,143 +23,278 @@ export default {
     )
       return fail(403)
     const len = Number(req.headers.get('Content-Length'))
-    if (!len || len > 512000) return fail(413)
+    if (len > 512000) return fail(413)
     const now = Date.now(),
-      query = (q, ...args) => env.DB.prepare(q).bind(...args)
-    const get = (k) =>
-      req.headers
-        .get('Cookie')
-        ?.split(/; */)
-        .find((x) => x.startsWith('__Host-' + k + '='))
-        ?.split('=')[1] || ''
-    const sid = get('az'),
-      rpID = url.hostname
+      q = (s, ...args) => env.DB.prepare(s).bind(...args)
     try {
-      const data = await req.json()
-      if (path === 'begin') {
-        if (
-          env.AUTH_LIMIT &&
-          !(
-            await env.AUTH_LIMIT.limit({
-              key: req.headers.get('CF-Connecting-IP') || 'local',
-            })
-          ).success
-        )
-          return fail(429)
-        const register = data.action === 'register'
-        const options = register
-          ? await generateRegistrationOptions({
-              rpName: 'ANGLE ZERO',
-              rpID,
-              userName: 'Operator-' + crypto.randomUUID().slice(0, 8),
-              authenticatorSelection: {
-                residentKey: 'required',
-                userVerification: 'required',
-              },
-            })
-          : await generateAuthenticationOptions({
-              rpID,
-              userVerification: 'required',
-            })
-        const nonce = token()
-        await env.DB.batch([
-          query('DELETE FROM challenges WHERE expires<=?', now),
-          query('DELETE FROM sessions WHERE expires<=?', now),
-          query(
-            'INSERT INTO challenges VALUES(?,?,?,?)',
-            nonce,
-            options.challenge,
-            register ? 'register' : 'login',
-            now + 180000,
-          ),
-        ])
-        return json(options, 200, cookie('flow', nonce, 180))
-      }
-      if (path === 'login' || path === 'register') {
-        const flow = await query(
-          'DELETE FROM challenges WHERE nonce=? AND expires>? AND action=? RETURNING challenge',
-          get('flow'),
-          now,
-          path,
-        ).first()
-        if (!flow) return fail(401)
-        const params = {
-          expectedChallenge: flow.challenge,
-          expectedOrigin: url.origin,
-          expectedRPID: rpID,
-          response: data.response,
-          requireUserVerification: true,
-        }
-        let id
-        if (path === 'register') {
-          const result = await verifyRegistrationResponse(params)
-          if (!result.verified) return fail(401)
-          const c = result.registrationInfo.credential
-          id = c.id
-          await query(
-            'INSERT INTO players(id,name,pub,counter,profile) VALUES(?,?,?,?,?)',
-            id,
-            'AZ-' + crypto.randomUUID().slice(0, 8),
-            isoBase64URL.fromBuffer(c.publicKey),
-            c.counter,
-            profile(data.profile),
-          ).run()
-        } else {
-          id = data.response.id
-          const p = await query(
-            'SELECT pub,counter FROM players WHERE id=?',
-            id,
-          ).first()
-          if (!p) return fail(401)
-          const result = await verifyAuthenticationResponse({
-            ...params,
-            credential: {
-              id,
-              publicKey: isoBase64URL.toBuffer(p.pub),
-              counter: p.counter,
-            },
-          })
-          if (!result.verified) return fail(401)
-          await query(
-            'UPDATE players SET counter=max(counter,?) WHERE id=?',
-            result.authenticationInfo.newCounter,
-            id,
-          ).run()
-        }
-        const key = token(),
-          p = await query(
-            'SELECT name,rev,profile FROM players WHERE id=?',
-            id,
-          ).first()
-        await env.DB.batch([
-          query('DELETE FROM sessions WHERE token=?', sid),
-          query('INSERT INTO sessions VALUES(?,?,?)', key, id, now + 86400000),
-        ])
-        return json(p, 200, cookie('az', key, 86400))
+      if (!ready)
+        ready = env.DB.batch(
+          schema
+            .trim()
+            .split(';')
+            .filter((s) => s.trim())
+            .map((s) => env.DB.prepare(s)),
+        ).catch((e) => {
+          ready = null
+          throw e
+        })
+      await ready
+      const input = await req.text()
+      if (input.length > 512000) return fail(413)
+      const data = JSON.parse(input),
+        name = String(data.name || '').toLowerCase(),
+        sid = await hash(req.headers.get('Cookie')?.match(/(?:^|; *)__Host-az=([^;]+)/)?.[1] || '')
+      const save = () => {
+        if (typeof data.profile?.points !== 'number' || !data.profile.wallet) throw Error()
+        return JSON.stringify(data.profile)
       }
       if (path === 'logout') {
-        await query('DELETE FROM sessions WHERE token=?', sid).run()
-        return json({}, 200, cookie('az', '', 0))
+        await q('DELETE FROM az_sessions WHERE token=?', sid).run()
+        return json({}, 200, cookie('', 0))
       }
-      if (path === 'save') {
-        const p = await query(
-          'SELECT players.id FROM sessions JOIN players ON player=players.id WHERE token=? AND expires>? AND name=?',
+      if (['register', 'login', 'reset'].includes(path)) {
+        const ip = await hash(req.headers.get('CF-Connecting-IP') || 'local')
+        const rate = await q(
+          'INSERT INTO az_limits VALUES(?,1,?) ON CONFLICT(ip) DO UPDATE SET n=CASE WHEN expires<? THEN 1 ELSE n+1 END, expires=CASE WHEN expires<? THEN excluded.expires ELSE expires END RETURNING n',
+          ip,
+          now + 60000,
+          now,
+          now,
+        ).first()
+        if (rate.n > 12) return fail(429)
+        if (!/^[a-z0-9_]{3,18}$/.test(name)) return fail()
+        if (Math.random() < 0.1)
+          await env.DB.batch(
+            ['az_limits', 'az_sessions', 'az_invites'].map((t) =>
+              q('DELETE FROM ' + t + ' WHERE expires<?', now),
+            ),
+          )
+        if (path === 'reset') {
+          const admin = await q(
+            "SELECT name FROM az_sessions WHERE token=? AND expires>? AND name='dev'",
+            sid,
+            now,
+          ).first()
+          if (!admin || name === 'dev' || !/^[a-f0-9]{64}$/.test(data.digest)) return fail(403)
+          const [r] = await env.DB.batch([
+            q('UPDATE az_users SET temporary=1,salt=?,verifier=? WHERE name=?', '', data.digest, name),
+            q('DELETE FROM az_sessions WHERE name=?', name),
+          ])
+          return r.meta.changes ? json({}) : fail(404)
+        }
+        if (!/^[a-f0-9]{64}$/.test(data.proof)) return fail()
+        const salt = token(),
+          v = await hash(salt + data.proof)
+        if (path === 'register') {
+          if (name === 'dev') return fail(409)
+          const r = await q(
+            'INSERT OR IGNORE INTO az_users(name,salt,verifier,profile) VALUES(?,?,?,?)',
+            name,
+            salt,
+            v,
+            save(),
+          ).run()
+          if (!r.meta.changes) return fail(409)
+        } else {
+          const old = await q('SELECT salt,verifier,temporary FROM az_users WHERE name=?', name).first()
+          const temp = old?.temporary || (!old && name === 'dev')
+          if (temp) {
+            if (!data.temp) return json({ challenge: true })
+            if (!/^[a-f0-9]{64}$/.test(data.temp) || (await hash(data.temp)) !== (old?.verifier || bootstrap))
+              return fail(401)
+            if (!data.replace) return json({ replace: true })
+            if (old) {
+              const r = await q(
+                'UPDATE az_users SET temporary=0,salt=?,verifier=? WHERE name=? AND temporary=1 AND verifier=?',
+                salt,
+                v,
+                name,
+                old.verifier,
+              ).run()
+              if (!r.meta.changes) return fail(401)
+            } else
+              await q(
+                'INSERT INTO az_users(name,salt,verifier,profile) VALUES(?,?,?,?)',
+                name,
+                salt,
+                v,
+                save(),
+              ).run()
+          } else if (!old || (await hash(old.salt + data.proof)) !== old.verifier) return fail(401)
+        }
+        const key = token()
+        const [, , p] = await env.DB.batch([
+          q('DELETE FROM az_sessions WHERE token=?', sid),
+          q(
+            'INSERT INTO az_sessions SELECT ?,name,? FROM az_users WHERE name=? AND temporary=0',
+            await hash(key),
+            now + 86400000,
+            name,
+          ),
+          q('SELECT name,profile,rev FROM az_users WHERE name=? AND temporary=0', name),
+        ])
+        if (!p.results.length) return fail(401)
+        return json(p.results[0], 200, cookie(key, 86400))
+      }
+      // One atomic D1 call per relay exchange. The session must own the
+      // requested seat in this live room, regardless of which side is claimed.
+      if (path === 'pipe') {
+        if (
+          !/^[A-F0-9]{8}$/.test(data.code) ||
+          typeof data.host !== 'boolean' ||
+          typeof data.payload !== 'string' ||
+          data.payload.length > 65536
+        )
+          return fail()
+        const seat = data.host ? 'host' : 'guest'
+        const [own, peer] = data.host ? ['a', 'b'] : ['b', 'a']
+        const result = await q(
+          `UPDATE az_pipe SET ${own}=? WHERE code=? AND EXISTS (
+            SELECT 1 FROM az_rooms r JOIN az_sessions s ON s.name=r.${seat}
+            WHERE r.code=az_pipe.code AND r.guest IS NOT NULL AND s.token=? AND s.expires>? AND r.expires>?
+          ) RETURNING ${peer} AS msg`,
+          data.payload,
+          data.code,
           sid,
           now,
-          data.name,
+          now,
         ).first()
-        if (!p) return fail(401)
-        const row = await query(
-          'UPDATE players SET profile=?,rev=rev+1 WHERE id=? AND rev=? RETURNING rev',
-          profile(data.profile),
-          p.id,
+        return result ? json(result) : fail(404)
+      }
+      const user = await q('SELECT name FROM az_sessions WHERE token=? AND expires>?', sid, now).first()
+      if (!user) return fail(401)
+      if (path === 'me') return json(user)
+      if (path === 'ops') {
+        if(user.name!=='dev')return fail(403)
+        return json(await q('SELECT (SELECT COUNT(*) FROM az_users) accounts,(SELECT COUNT(DISTINCT name) FROM az_sessions WHERE expires>?) sessions,(SELECT COUNT(*) FROM az_rooms WHERE expires>?) rooms',now,now).first())
+      }
+      if (path === 'boards') {
+        // Use a closed list of expressions. Neither the sort nor the JSON
+        // paths may come directly from a request. Only public fields leave D1.
+        const metric = data.metric ?? (data.hop ? 'hop' : 'credits')
+        const stat = key => `json_extract(profile,'$.wallet.stats.${key}')`
+        const columns = {
+          credits: "json_extract(profile,'$.wallet.credits')",
+          hop: "json_extract(profile,'$.bestRun')",
+          opened: "json_extract(profile,'$.wallet.opened')",
+          kd: `1.0 * ${stat('kills')} / max(1,${stat('deaths')})`,
+          winRate: `100.0 * ${stat('wins')} / nullif(${stat('matches')},0)`,
+          ...Object.fromEntries(['bestStreak','assists','headshots','bestKills','bestRifle','rifleKills','highestLevel','kills','wins','matches','deaths'].map(k=>[k,stat(k)])),
+        }
+        if (typeof metric !== 'string' || !Object.hasOwn(columns,metric)) return fail()
+        const hop = metric==='hop'
+        const requiresPlay = !['credits','hop','opened','highestLevel'].includes(metric)
+        const max = metric==='highestLevel'||metric==='winRate' ? 100 : Number.MAX_SAFE_INTEGER
+        const { results } = await q(`WITH scores AS (
+          SELECT name,${columns[metric]} score,CAST(${columns.opened} AS INTEGER) opened
+          FROM az_users WHERE name!='dev' AND temporary=0 AND json_valid(profile)
+          ${requiresPlay ? 'AND '+stat('matches')+' > 0' : ''}
+        ), ranked AS (
+          SELECT *, ROW_NUMBER() OVER(ORDER BY score ${hop?'ASC':'DESC'},name) rank FROM scores
+          WHERE typeof(score) IN ('integer','real') AND score ${hop||metric==='highestLevel'?'>':'>='} 0 AND score<=?
+        ) SELECT * FROM ranked WHERE rank<=20 OR name=? ORDER BY rank`,max,user.name).all()
+        return json({ rows: results })
+      }
+      if (path === 'save') {
+        if (name !== user.name) return fail(401)
+        const r = await q(
+          'UPDATE az_users SET profile=?,rev=rev+1 WHERE name=? AND rev=? RETURNING rev',
+          save(),
+          name,
           data.rev,
         ).first()
-        return row ? json(row) : fail(409)
+        return r ? json(r) : fail(409)
+      }
+      const code = data.code,
+        who = user.name
+      if (path === 'inbox') {
+        const rows = await q(
+          'SELECT r.host,r.map,r.code FROM az_invites i JOIN az_rooms r ON r.code=i.code WHERE i.recipient=? AND i.expires>? AND r.guest IS NULL ORDER BY i.expires DESC LIMIT 12',
+          who,
+          now,
+        ).all()
+        return json({
+          invites: rows.results.map(({ host, map, code }) => ({ host, map: map>=4?map-2:map%2, coop: map===2||map===3, code })),
+        })
+      }
+      if (path === 'host') {
+        const invite = data.invite || ''
+        if (invite && (!/^[a-z0-9_]{3,18}$/.test(invite) || invite === who)) return fail()
+        if (invite && !(await q('SELECT name FROM az_users WHERE name=?', invite).first())) return fail(404)
+        if (![0,1,2,3,4,5,6].includes(data.map) || (data.coop===true && data.map>1) || typeof data.sdp !== 'string' || data.sdp.length > 18000)
+          return fail()
+        const id = crypto.randomUUID().slice(0, 8).toUpperCase()
+        await env.DB.batch([
+          q(
+            'DELETE FROM az_pipe WHERE code IN (SELECT code FROM az_rooms WHERE host=? OR expires<?)',
+            who,
+            now,
+          ),
+          q('DELETE FROM az_invites WHERE expires<? OR code IN (SELECT code FROM az_rooms WHERE host=?)',now,who),
+          q('DELETE FROM az_rooms WHERE host=? OR expires<?', who, now),
+          q('INSERT INTO az_pipe(code) VALUES(?)', id),
+          q(
+            'INSERT INTO az_rooms(code,host,map,offer,expires) VALUES(?,?,?,?,?)',
+            id,
+            who,
+            data.map + (data.coop === true || data.map>=2 ? 2 : 0),
+            data.sdp,
+            now + 180000,
+          ),
+          ...(invite ? [q('INSERT INTO az_invites VALUES(?,?,?)', id, invite, now + 180000)] : []),
+        ])
+        return json({ code: id })
+      }
+      if (!/^[A-F0-9]{8}$/.test(code)) return fail()
+      if (path === 'offer') {
+        const r = await q(
+          'SELECT host,map,offer FROM az_rooms WHERE code=? AND host<>? AND guest IS NULL AND expires>? AND NOT EXISTS (SELECT 1 FROM az_invites i WHERE i.code=az_rooms.code AND i.recipient<>?)',
+          code,
+          who,
+          now,
+          who,
+        ).first()
+        return r ? json({ ...r, map: r.map>=4?r.map-2:r.map%2, coop: r.map===2||r.map===3 }) : fail(404)
+      }
+      if (path === 'join' && typeof data.sdp === 'string' && data.sdp.length < 18000) {
+        const r = await q(
+          'UPDATE az_rooms SET answer=?,guest=?,expires=expires+3600000 WHERE code=? AND host<>? AND guest IS NULL AND expires>? AND NOT EXISTS (SELECT 1 FROM az_invites i WHERE i.code=az_rooms.code AND i.recipient<>?)',
+          data.sdp,
+          who,
+          code,
+          who,
+          now,
+          who,
+        ).run()
+        if (!r.meta.changes) return fail(409)
+        const player = await q(
+          "SELECT json_extract(u.profile,'$.avatar') AS portrait FROM az_users u JOIN az_rooms r ON u.name=r.host WHERE r.code=?",
+          code,
+        ).first()
+        return json(player || {})
+      }
+      if (path === 'wait') {
+        const r = await q(
+          "SELECT guest,answer,json_extract(u.profile,'$.avatar') AS portrait FROM az_rooms LEFT JOIN az_users u ON guest=u.name WHERE code=? AND host=? AND expires>?",
+          code,
+          who,
+          now,
+        ).first()
+        return r ? json(r) : fail(404)
+      }
+      if (path === 'close') {
+        await q(
+          'DELETE FROM az_pipe WHERE code IN (SELECT code FROM az_rooms WHERE code=? AND (host=? OR guest=?))',
+          code,
+          who,
+          who,
+        ).run()
+        await q('DELETE FROM az_rooms WHERE code=? AND (host=? OR guest=?)', code, who, who).run()
+        return json({})
       }
       return fail(404)
     } catch {
-      return fail()
+      return fail(503)
     }
   },
 }

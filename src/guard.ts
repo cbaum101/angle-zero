@@ -116,7 +116,10 @@ class Batch {
   }
   beam(col: number, a: Point, b: Point, r: number, end = r, k = 8) {
     if (this.far) {
-      if (Math.max(r, end) < 10 || (vec(b).distanceToSquared(vec(a)) < 121 && col !== 0x812a12 && col !== ink))
+      if (
+        Math.max(r, end) < 10 ||
+        (vec(b).distanceToSquared(vec(a)) < 121 && col !== 0x812a12 && col !== ink)
+      )
         return
       k = Math.min(k, 7)
     }
@@ -362,7 +365,8 @@ function makeOperator(far: boolean) {
     ],
     0.02,
   )
-  for (let j = 0; j < 4; j++) head.box(ink, [0, 1561 + 14 * j, 225 + 6 * j], [57 + 7 * j, 7, 8], 2, [0.41, 0, 0])
+  for (let j = 0; j < 4; j++)
+    head.box(ink, [0, 1561 + 14 * j, 225 + 6 * j], [57 + 7 * j, 7, 8], 2, [0.41, 0, 0])
   head.loft(ink, [
     [1673, 109, 135, 0, 92, 39],
     [1700, 128, 153, 0, 96, 42],
@@ -392,7 +396,8 @@ function makeOperator(far: boolean) {
     head.box(orange, [s * 161, 1651, 84], [5, 48, 60], 2)
     head.box(ink, [s * 164, 1651, 88], [4, 29, 31])
     head.box(ink, [s * 121, 1745, 90], [22, 45, 147], 6, [-0.22, 0, 0])
-    for (let j = 0; j < 5; j++) head.box(trim, [s * 133, 1733 + j * 6, 35 + 27 * j], [5, 26, 13], 0, [-0.22, 0, 0])
+    for (let j = 0; j < 5; j++)
+      head.box(trim, [s * 133, 1733 + j * 6, 35 + 27 * j], [5, 26, 13], 0, [-0.22, 0, 0])
     head.beam(orange, [s * 48, 1800, 213], [s * 47, 1833, 177], 9)
     head.beam(orange, [s * 47, 1833, 177], [s * 44, 1847, 108], 9)
     head.beam(orange, [s * 44, 1847, 108], [s * 41, 1836, 40], 9)
@@ -812,6 +817,7 @@ export class Guard {
   root = new T.Group()
   hero = false
   private phase = 0
+  infected = false
   private step = 0
   private body: T.Group
   private joints: Record<string, T.Mesh> = {}
@@ -851,8 +857,11 @@ export class Guard {
       hero = this.hero,
       breath = Math.sin(this.phase),
       swing = Math.sin(this.step) * speed
+    j.rifle.visible = !this.infected
+    j.visor.scale.setScalar(this.infected ? 1.08 : 1)
     const fall = dead * dead * (3 - 2 * dead)
     this.body.rotation.set(-fall * 1.48, hero ? -0.32 : 0, fall * 0.28)
+    if (this.infected) this.body.rotation.z += 0.15 * Math.sin(this.step * 0.5)
     const bob = (36 + 41 * Math.abs(swing)) * speed
     this.body.position.y = fall * 0.13 - bob * 0.001
     j.torso.position.y = breath * 3
@@ -868,6 +877,10 @@ export class Guard {
       m.position.z = 110 + breath * 2 - fire * 38
       m.position.y = 1424 + breath * 4 - Math.abs(swing) * 22
     }
+    if (this.infected) {
+      j.arms.rotation.x = -0.46 + 0.16 * breath
+      j.head.rotation.z = 0.36
+    } else j.head.rotation.z = 0
     for (const side of [-1, 1]) {
       // Two-link leg solver keeps boots planted during the contact half-cycle.
       const thigh = j['thigh' + side],

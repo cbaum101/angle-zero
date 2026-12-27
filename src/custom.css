@@ -1,0 +1,136 @@
+#front > .azLookLayer,
+.azPortraitScene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: size;
+  isolation: isolate;
+}
+.azLookLayer:after,
+.azPortraitStage:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, #040914a1, transparent 19%), linear-gradient(0deg, #040b13ed, transparent 24%),
+    linear-gradient(90deg, #050c14a6, transparent 66%);
+}
+.azPortraitScene svg.azPortrait,
+.azLookLayer svg.azPortrait {
+  position: absolute;
+  width: max(100cqw, 177.68cqh);
+  height: auto;
+  left: 65%;
+  top: 20%;
+  transform: translate(-65%, -20%);
+  stroke: none;
+  fill: none;
+}
+@media (max-aspect-ratio: 6/5) {
+  .azLookLayer svg.azPortrait {
+    left: 60%;
+    top: 50%;
+    transform: translate(-60%, -50%);
+  }
+}
+.azCustom {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 1.65rem;
+}
+.azPortraitStage {
+  position: relative;
+  min-height: 24rem;
+  background: #0a1421;
+  border: 1px solid #64748977;
+  border-bottom: 3px solid var(--look);
+}
+.azPortraitScene svg.azPortrait {
+  left: 96%;
+  transform: translate(-96%, -20%);
+}
+.azPortraitStage:after {
+  background: linear-gradient(0deg, #050c17fa, transparent 38%);
+}
+.azLookName {
+  position: absolute;
+  bottom: 1.4rem;
+  left: 1.5rem;
+  z-index: 1;
+  letter-spacing: 0.1em;
+}
+.azLookName b {
+  display: block;
+  font: italic 900 2.7rem/0.98 var(--type);
+  color: var(--look);
+}
+.azLookTools {
+  display: grid;
+  gap: 1.2rem;
+  align-content: center;
+}
+.azLookTitle {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.48rem;
+  color: #a5b6c7;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.84rem;
+}
+.azLookTitle span {
+  color: white;
+}
+.azLookChoices,
+.azLookActions {
+  display: flex;
+  gap: 0.55rem;
+}
+.azLookChoices button,
+.azLookActions button {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  height: 3.3rem;
+  border: 1px solid #7e8fa457;
+  background: #060e1a88;
+}
+.azLookChoices button[aria-pressed='true'],
+.azLookChoices button:hover {
+  border-color: var(--look);
+  color: var(--look);
+  background: #ffffff10;
+}
+.azLookChoices i {
+  width: 60%;
+  height: 1.25rem;
+  transform: skewX(-14deg);
+  background: linear-gradient(116deg, var(--swatch) 63%, #060d17 64% 71%, var(--swatch) 72%);
+}
+.azLookTools small {
+  color: #b5c8db;
+}
+#azApplyLook {
+  background: var(--look);
+  color: #0b1724;
+  flex: 1.8;
+}
+#azApplyLook:hover {
+  filter: brightness(1.15);
+}
+@media (max-width: 600px) {
+  .azCustom {
+    grid-template-columns: 1fr;
+  }
+  .azPortraitStage {
+    min-height: 16rem;
+  }
+}
+#front.swatActive,.azCustom.showSwat .azPortraitStage{background:radial-gradient(ellipse at 65% 32%,#527990,#203447 40%,#0b141e 76%)}
+#front .swatHero{position:absolute;height:145%;top:-1%;left:60%;transform:translateX(-50%);filter:drop-shadow(0 10px 22px #0006)}
+.showSwat .azPortraitScene img{width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.azCustom.showSwat [role=group],.azCustom:not(.showSwat) #swatInfo{display:none}
+#swatInfo b{font:italic 900 2rem var(--type);color:var(--look)}
+.azCustom .azLookTools{gap:.85rem}

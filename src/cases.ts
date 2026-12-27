@@ -1,3 +1,7 @@
+import {quote,resolveForge,targets} from './forge'
+import {gifts,giftsClick} from './gifts'
+import './gifts.css'
+import './unseal.css'
 import { unlimited } from './cash'
 import {
   caseCatalog,
@@ -39,7 +43,7 @@ const glyph = (path: string) => `<svg aria-hidden="true" viewBox="0 0 24 24"><pa
 const gift = glyph('M3 9H21V13H3ZM5 13V21H19V13M12 9V21M12 9C2 9 5 1 9 4Q11 5 12 9C22 9 19 1 15 4Q13 5 12 9')
 const box = glyph('M2 7L12 2L22 7V17L12 22L2 17ZM2 7L12 12L22 7M12 12V22M7 5L17 10')
 const tally = (items: Item[]) => items.reduce((a, it) => a + sellValue(it), 0)
-type Hooks = {
+type Hooks = {level:()=>number;
   save: () => void
   instant: () => boolean
   blade: (id: number) => void
@@ -48,7 +52,7 @@ type Hooks = {
   card: (it: Item) => string | null
   pass: () => void
 }
-type Page = 'collections' | 'contents' | 'rewards' | 'locker' | 'spin' | 'results' | 'confirm'
+type Page = 'forge'|'gifts'|'collections' | 'contents' | 'rewards' | 'locker' | 'spin' | 'results' | 'confirm'
 
 export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
   let view: Page = 'collections',
@@ -64,12 +68,12 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
     previous: Page = 'locker',
     tokens = false
   const selected = new Set<number>()
-  const active = (i: number) => w[slot(w.items[i].id)] === i
+  const active = (i: number) => w[slot(w.items[i].id)] === i || Object.values(w.finishes).includes(i)
   const available = () => w.items.map((_, i) => i).filter((i) => !active(i))
   const current = () => caseCatalog[index]
   const reduced = () => h.instant() || window.matchMedia('(prefers-reduced-motion: reduce)').matches
   function stop() {
-    clearTimeout(timer)
+    rolling=false;clearTimeout(timer)
     timer = 0
   }
   function show(locker = false, message = '', returnToArsenal = false) {
@@ -106,10 +110,10 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
          : btn(
              'case' + i,
              `<span class="caseCover" style="--tone:${c.color}">
-   <small>${c.group}${i === 3 ? ' · 50/50' : i > 7 ? ' · Souvenir' : ''}</small>
+   <small>${c.group}${i === 3 ? ' · 50/50' : !c.price ? ' · Unlimited' : i > 7 ? ' · Souvenir' : ''}</small>
    <span class="chest">${crate(i, c.color)}</span>
    <strong>${c.name}</strong>
-   <span class="costLine">${coin(c.price)} ${i < 3 ? '<span>or 1 token</span>' : ''}<i>›</i></span></span>`,
+   <span class="costLine">${c.price ? coin(c.price) : 'FREE · +$1'} ${i < 3 ? '<span>or 1 token</span>' : ''}<i>›</i></span></span>`,
              'chooseCase',
            ),
      )
@@ -137,11 +141,11 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
   function detail() {
     const c = current()
     return `<div class="detailHero" style="--tone:${c.color}"><div class="heroCrate">${crate(index, c.color)}</div>
-    <div><small>${c.group} &nbsp; / &nbsp; ${coin(c.price)} each</small><h2>${c.name}</h2>
+    <div><small>${c.group} &nbsp; / &nbsp; ${c.price ? coin(c.price) + ' each' : 'Free · Repeat anytime'}</small><h2>${c.name}</h2>${c.bonus ? '<p>Earn $1 and a skin every time. Photon Wing jackpot · 0.6% per opening.</p>' : ''}
     <div class="probBar">${c.drops.map((d) => `<i style="background:${grades[rarity({ ...d, wear: 0, seed: 0 })]};flex:${d.odds}"></i>`).join('')}</div>
     <div class="amounts">${[1, 2, 3, 4, 5, 10].map((n) => btn('qty' + n, '×' + n, n === count ? 'current' : '')).join('')}</div>
     <div class="caseRow">${index < 3 ? btn('open', 'Spin · ' + count + ' token' + (count === 1 ? '' : 's'), 'blueBtn', w.cases < count) : ''}
-    ${btn('spend', 'Spin · $' + c.price * count, 'mainBtn', !unlimited() && w.credits < count * c.price)}</div>
+    ${btn('spend', c.price ? 'Spin · $' + c.price * count : 'Open free · ×' + count, 'mainBtn', !unlimited() && w.credits < count * c.price)}</div>
     </div></div><div class="caseRow"><b>Contents &amp; odds</b><span class="spacer"></span>${btn('collectionsBack', '‹ All cases')}</div>
     <div class="dropGrid">${c.drops
       .map((d) => {
@@ -164,8 +168,8 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
     <article>${glyph('M2 8L12 2L22 8M2 14L12 8L22 14M2 20L12 14L22 20')}<strong>Level rewards</strong><p>Earn $2 per match XP and ${coin(levelAZ)} per profile level. Complete contracts for more.</p>${btn('passLink', 'Free pass & contracts', 'blueBtn')}</article></div>
     <p>Collector level starts at 1 and rises with each case opened. It tracks your collection separately from match XP and never changes your odds.</p>`
   }
-  const rowCount = () => (count === 1 ? 3 : count)
-  const spinDuration = (i: number) => 2050 + i * (count >= 5 ? 130 : 420)
+  const rowCount = () => count
+  const spinDuration = (i: number) => 2800 + i * (count >= 5 ? 130 : 310)
   function reel() {
     const picks = current().drops
     // Only openBatch issues items. The center of each stopped strip reads the saved result.
@@ -180,36 +184,25 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
       }
     }
     function row(i: number) {
-      const single = count === 1
-      const label = single ? ['Finish', 'Wear', 'Pattern'][i] : 'Drop ' + (i + 1)
+      const label = count === 1 ? '' : 'Drop ' + (i + 1)
       const cells = Array.from({ length: 22 }, (_, j) => {
         const stop = j === 17
-        const d = stop ? results[single ? 0 : i] : filler()
-        let tone = grades[rarity(d)],
-          icon = '',
-          value = ''
-        if (single && i === 1) {
-          tone = ['#61f6c8', '#8adfff', '#dba7f9', '#ff9c62'][d.wear]
-          icon = '<span class="wearBars">' + '<i></i>'.repeat(4 - d.wear) + '</span>'
-          value = wear[d.wear]
-        } else if (single && i === 2) {
-          tone = '#9bc7ff'
-          icon = `<span class="seedSwatch" style="--angle:${d.seed % 180}deg"></span>`
-          value = '#' + String(d.seed).padStart(3, '0')
-        } else {
-          icon = art(d.id)
-          value = kits[d.id]
-        }
+        const d = stop ? results[i] : filler()
+        const tone = grades[rarity(d)], icon = art(d.id), value = kits[d.id]
         return `<div ${stop ? 'data-stop' : ''} style="--tone:${tone}">${icon}<strong>${value}</strong></div>`
       })
-      return `<div class="reel" style="--duration:${spinDuration(i)}ms"><b>${label}</b><div class="strip">${cells.join('')}</div></div>`
+      return `<div class="reel" style="--duration:${spinDuration(i)}ms">${label ? '<b>' + label + '</b>' : ''}<div class="strip">${cells.join('')}</div></div>`
     }
     const rows = Array.from({ length: rowCount() }, (_, i) => row(i))
     const bank = (group: string[]) => `<div class="drums">${group.join('')}</div>`
-    return `<div class="spinWrap">
+    return `<div class="spinWrap unseal">
       <div class="slotHeader"><span>${current().name} &nbsp; ×${count}</span><b>Center line</b>${btn('skip', 'Skip animation', 'blueBtn')}</div>
-      <div class="reels ${count === 10 ? 'double' : ''}" aria-hidden="true">${bank(rows.slice(0, 5))}${count === 10 ? bank(rows.slice(5)) : ''}</div>
-      <p role="status">${count === 1 ? 'One drop · Finish, wear and pattern' : count + ' drops · One per row'} &nbsp; / &nbsp; Saved to locker</p></div>`
+      <div class="reels ${count === 10 ? 'double' : count === 1 ? 'soloReel' : ''}" aria-hidden="true">
+        <div class="keySplash" style="--tone:${current().color}">
+          <div class="keyCrate">${crate(index,current().color)}</div>
+          <svg viewBox="0 0 100 44"><path fill="#f8c458" fill-rule="evenodd" d="M99 19V25L92 32H86V27H80V34H73V27H40a21 21 0 1 1 0-11H93ZM26 22a8 8 0 1 0-16 0a8 8 0 1 0 16 0Z"/></svg>
+        </div>${bank(rows.slice(0, 5))}${count === 10 ? bank(rows.slice(5)) : ''}</div>
+      <p role="status">${count === 1 ? 'One drop · Wear and pattern revealed at the stop' : count + ' drops · One per row'} &nbsp; / &nbsp; Saved to locker</p></div>`
   }
   function outcome() {
     const value = tally(results)
@@ -217,9 +210,9 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
    <small>${current().name} &nbsp; / &nbsp; Collector level +${results.length}</small>
    <h2>${results.some((it) => it.exclusive) ? 'Exclusive drop' : results.length === 1 ? kits[results[0].id] : results.length + ' new drops'}</h2>
    <div class="dropGrid">${results.map((it, i) => itemCard(it, '', `<span>${wear[it.wear]} · #${it.seed}</span>${coin(sellValue(it))}`, btn(i === 0 ? 'equipNow' : 'take' + i, 'Equip', 'equipBtn'))).join('')}</div>
-   <p>Saved to locker &nbsp; / &nbsp; ${coin(value)} total ${tokens ? '' : ' · ' + (value / (results.length * current().price)).toFixed(2) + '× opening cost'}</p>
+   <p>Saved to locker &nbsp; / &nbsp; ${coin(value)} total ${current().bonus ? ' · +$' + count + ' credited' : tokens ? '' : ' · ' + (value / (results.length * current().price)).toFixed(2) + '× opening cost'}</p>
    <div class="caseRow">${btn('sellDrop', 'Sell for $' + value, 'sellBtn')}${btn('keep', 'Keep', 'blueBtn')}
-   ${btn('repeat', 'Spin again · ' + (tokens ? count + ' token' + (count === 1 ? '' : 's') : '$' + count * current().price), 'mainBtn', tokens ? count > w.cases : !unlimited() && count * current().price > w.credits)}
+   ${btn('repeat', current().bonus ? 'Open again · Free' : 'Spin again · ' + (tokens ? count + ' token' + (count === 1 ? '' : 's') : '$' + count * current().price), 'mainBtn', tokens ? count > w.cases : !unlimited() && count * current().price > w.credits)}
    ${btn('oddsBack', 'View odds')}</div></div>`
   }
   const priceToRestore = (it: Item) =>
@@ -246,7 +239,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
            on,
          ),
          `<span>${wear[it.wear]} · #${it.seed}</span>${coin(sellValue(it))}`,
-         `<div>${btn('equip' + i, on ? 'Remove' : 'Equip', 'equipBtn')} ${on ? btn('view' + i, 'Inspect', 'equipBtn') : ''}</div>` +
+         `<div>${btn('equip' + i, on ? 'Remove' : it.id<6?'Equip all guns':'Equip', 'equipBtn')} ${on ? btn('view' + i, 'Inspect', 'equipBtn') : ''}</div>` +
            (it.wear > 0
              ? btn(
                  'repair' + i,
@@ -272,6 +265,52 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
    <p>Your new balance will be ${coin(w.credits + amount)}. This removes the selected copies permanently.</p>
    <div class="caseRow">${btn('cancelSale', 'Cancel', 'blueBtn')}${btn('confirmSale', 'Confirm · $' + amount, 'mainBtn')}</div></div>`
   }
+  const stakes=new Set<number>()
+  let target=-1,zone=.05,contract=false,rolling=false
+  const refreshGift=(message:string)=>{h.save();render('gifts',message)}
+  function forge(){
+    const items=[...stakes],amount=tally(items.map(i=>w.items[i])),odds=quote(w,items,target,contract)
+    const chosen=targets[target]
+    const option=(it:Item,id:string,yes:boolean,disabled=false)=>btn(id,art(it.id)+'<small>'+tag(it)+'</small><strong>'+kits[it.id]+'</strong>'+coin(sellValue(it)),'pick13 '+(yes?'picked':''),disabled)
+    return `<div class="caseRow">${btn('upgradeMode','Upgrader',!contract?'current':'')}${btn('tradeMode','Trade-up contract',contract?'current':'')}<span class="spacer"></span>Inventory ${coin(tally(w.items))}</div>
+    <section class="forge"><div><small>YOUR ITEMS · ${items.length}</small>${items.length?art(w.items[items[0]].id):'<strong>Choose spare items</strong>'}${coin(amount)} ${btn('clearForge','Clear')}</div>
+    <div><div id="dial" style="--start:${zone*360}deg;--odds:${odds*360}deg"><i></i><b>${(odds*100).toFixed(2)}%</b></div>
+    ${contract?'':'<label>Win zone <input id="zone" type="range" min="0" max="99" value="'+Math.round(zone*100)+'"></label>'}
+    ${btn('roll13',contract?'Exchange':'Upgrade','mainBtn',!odds)}</div>
+    <div><small>TARGET · MINTLINE</small>${chosen?art(chosen.id)+'<strong>'+kits[chosen.id]+'</strong>'+coin(sellValue(chosen)):'<strong>Choose a target</strong>'}
+    <div class="caseRow">${(contract?[1]:[1.5,2,5,10]).map((m,i)=>btn('auto13_'+i,contract?'Auto':m+'×','',!amount)).join('')}</div></div></section>
+    <p>${contract?'Exchange two or more spare items for one target up to their combined value. No change returned.':'Selected copies are consumed even on a loss. Odds equal 90% of the input-to-target value ratio, rounded down. Multipliers find the nearest eligible target. Moving the zone does not change your odds.'} Virtual items only.</p>
+    <div class="forgeLists"><section><b>Spare items</b><div>${available().map(i=>option(w.items[i],'in13_'+i,stakes.has(i))).join('')||btn('classic','Open a case ›')}</div></section>
+    <section><b>All targets</b><div>${targets.map((it,i)=>option(it,'out13_'+i,target===i,!!amount&&!quote(w,items,i,contract))).join('')}</div></section></div>`
+  }
+  function forgeClick(id:string){
+    const i=Number(id.split('_')[1])
+    if(id==='upgradeMode'||id==='tradeMode'){contract=id==='tradeMode';target=-1}
+    if(id==='clearForge'){stakes.clear();target=-1}
+    if(id.startsWith('in13_'))stakes.has(i)?stakes.delete(i):stakes.add(i)
+    if(id.startsWith('out13_'))target=i
+    if(id.startsWith('auto13_')){
+      const amount=tally([...stakes].map(k=>w.items[k]))*(contract?1:[1.5,2,5,10][i])
+      let best=Infinity;target=-1
+      targets.forEach((it,k)=>{const cost=Math.abs(sellValue(it)-amount);if(cost<best&&quote(w,[...stakes],k,contract)){best=cost;target=k}})
+      if(target<0)return render('forge','No eligible target. Adjust your selection.',true)
+    }
+    if(id==='roll13'){
+      const result=resolveForge(w,[...stakes],target,zone,contract)
+      if(!result)return
+      h.save();stakes.clear();target=-1
+      const text=result.won?(contract?'Exchanged for ':'Won ')+result.title+' · Saved in locker':'Miss · Selected copies consumed'
+      if(reduced()||contract)return render('forge',text)
+      rolling=true
+      root.querySelector<HTMLElement>('#dial i')!.style.transform='rotate('+(1080+result.roll*360)+'deg)'
+      timer=window.setTimeout(()=>{rolling=false;render('forge',text)},1750)
+      return
+    }
+    const scrolls=Array.from(root.querySelectorAll('.forgeLists section>div'),a=>a.scrollTop)
+    render('forge','',true)
+    root.querySelectorAll('.forgeLists section>div').forEach((a,k)=>a.scrollTop=scrolls[k])
+  }
+  root.oninput=e=>{const el=e.target as HTMLInputElement;if(el.id==='zone'&&!rolling){zone=+el.value/100;root.querySelector<HTMLElement>('#dial')!.style.setProperty('--start',zone*360+'deg')}}
   function render(next: Page, message = '', persistScroll = false) {
     stop()
     const scroll = persistScroll ? root.querySelector('.casePage')?.scrollTop : 0
@@ -279,9 +318,9 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
     view = next
     note = message
     const section =
-      view === 'rewards' ? 1 : view === 'locker' || (view === 'confirm' && previous === 'locker') ? 2 : 0
+      view==='forge'?3:view==='gifts'?4:view === 'rewards' ? 1 : view === 'locker' || (view === 'confirm' && previous === 'locker') ? 2 : 0
     const content = {
-      collections: catalog,
+      forge,gifts:()=>gifts(w,h.level(),refreshGift),collections: catalog,
       locker,
       contents: detail,
       rewards,
@@ -289,7 +328,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
       results: outcome,
       confirm: confirmSale,
     }[view]()
-    root.innerHTML = `<div class="caseBar">${btn('collections', box + 'Cases', section === 0 ? 'current' : '')}${btn('rewards', gift + 'Rewards' + (w.giftDay < day ? '<i></i>' : ''), section === 1 ? 'current' : '')}${btn('lockerTab', 'Locker · ' + w.items.length, section === 2 ? 'current' : '')}<span class="spacer"></span>
+    root.innerHTML = `<div class="caseBar">${btn('collections', box + 'Cases', section === 0 ? 'current' : '')}${btn('rewards', gift + 'Rewards' + (w.giftDay < day ? '<i></i>' : ''), section === 1 ? 'current' : '')}${btn('gifts13','Gifts',section===4?'current':'')}${btn('forge13','Upgrader',section===3?'current':'')}${btn('lockerTab', 'Locker · ' + w.items.length, section === 2 ? 'current' : '')}<span class="spacer"></span>
    <span>Collector Lv. ${1 + w.opened}</span><span class="tokenCount">${w.cases} token${w.cases === 1 ? '' : 's'}</span>${unlimited() ? '<span class="azCoin">$∞</span>' : coin(w.credits)}</div>
    <div class="caseBody">${view === 'spin' ? '' : rail()}<div class="casePage">${note ? `<div class="caseNotice" role="status">${note}</div>` : ''}${content}</div></div>`
     if (scroll) root.querySelector('.casePage')!.scrollTop = scroll
@@ -302,7 +341,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
     h.save()
     if (reduced()) return render('results')
     render('spin')
-    const duration = spinDuration(rowCount() - 1) + 850
+    const duration = spinDuration(rowCount() - 1) + 1430
     if (results.some((it) => it.exclusive)) {
       timer = window.setTimeout(() => {
         const reels = root.querySelector('.reels')
@@ -319,7 +358,12 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
     const it = w.items[i],
       key = slot(it.id),
       on = active(i)
-    w[key] = on ? -1 : i
+    if(key==='gun'){
+      if(on){
+        for(const k in w.finishes)if(w.finishes[k]===i)delete w.finishes[k]
+        if(w.gun===i)w.gun=-1
+      }else{w.finishes={};w.gun=i}
+    }else w[key] = on ? -1 : i
     if (key === 'blade' && !on) h.blade(it.id)
     selected.delete(i)
     h.save()
@@ -342,7 +386,12 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
     if (!button || button.disabled) return
     const id = button.id,
       n = Number(id.match(/\d+$/)?.[0])
+    if(rolling)return
+    if(view==='gifts'&&id.startsWith('gift13'))return giftsClick(id,w,h.level(),refreshGift)
+    if(view==='forge'&&/^(auto13_|in13_|out13_|roll13|upgradeMode|tradeMode|clearForge)/.test(id))return forgeClick(id)
     switch (id) {
+      case 'gifts13':return render('gifts')
+      case 'forge13':stakes.clear();target=-1;contract=false;return render('forge')
       case 'returnStudio':
         return h.exit()
       case 'collections':

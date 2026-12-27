@@ -1,0 +1,35 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+import { pathToFileURL } from 'node:url'
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']})
+try {
+ const p=await browser.newPage({viewport:{width:1265,height:850}})
+ const errors=[]
+ p.on('pageerror', e=>errors.push(e.message))
+ p.setDefaultTimeout(90000)
+ await p.goto(pathToFileURL(process.env.PLAY||'dist/AngleZero.html').href)
+ await p.waitForSelector('#start:enabled')
+ await p.click('#pins')
+ assert.equal(await p.locator('.pinGrid button').count(),6)
+ await p.fill('#code','neegy')
+ await p.click('#codeForm button')
+ assert.match(await p.innerText('#codeStatus'),/unlocked/i)
+ await p.click('#pin6')
+ assert.match(await p.innerText('#pin6'),/equipped/i)
+ await p.screenshot({path:'/tmp/pinpanel.jpg'})
+ await p.fill('#code','NEEGY')
+ await p.press('#code','Enter')
+ assert.match(await p.innerText('#codeStatus'),/already redeemed/i)
+ await p.reload()
+ await p.waitForSelector('#start:enabled')
+ await p.waitForSelector('#medal .goldPin image')
+ await p.locator('#medal').screenshot({path:'/tmp/goldicon.png'})
+ await p.click('#medal')
+ assert.match(await p.innerText('#pin6'),/equipped/i)
+ await p.click('#pin0')
+ assert.equal(await p.locator('#medal .goldPin').count(),0)
+ await p.click('#pin6')
+ assert.equal(await p.locator('#medal .goldPin').count(),1)
+ assert.deepEqual(errors,[])
+ console.log('Hidden, redeemed, equipped, duplicate blocked, reload and swap passed.')
+}finally{await browser.close()}

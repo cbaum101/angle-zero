@@ -1,3 +1,4 @@
+import { primaries } from './firearms.ts'
 import type { Match, Actor } from './sim.ts'
 import { box, distance, type Field } from './field.ts'
 export type GroundGun = {
@@ -26,11 +27,20 @@ export type GunMark = {
 
 // Resolve only rays already intersecting cover. Trace backwards from the nearest
 // body to measure thickness along the actual ray, including slanted grazing hits.
-export function retention(field: Field, a: Actor, dx: number, dy: number, dz: number, end: number, power: number) {
+export function retention(
+  field: Field,
+  a: Actor,
+  dx: number,
+  dy: number,
+  dz: number,
+  end: number,
+  power: number,
+) {
   const ex = a.x + dx * end,
     ey = a.view + dy * end,
     ez = a.z + dz * end
-  if (ey < 0 || Math.abs(ex) >= field.w || Math.abs(ez) >= field.d) return 0
+  if (field.terrain ? field.terrain.cover(a.x, a.view, a.z, dx, dy, dz) <= end : ey < 0) return 0
+  if (Math.abs(ex) >= field.w || Math.abs(ez) >= field.d) return 0
   let loss = 0
   for (const b of field.boxes) {
     const w = b.w / 2,
@@ -53,19 +63,12 @@ export function retention(field: Field, a: Actor, dx: number, dy: number, dz: nu
   return loss ? 1 - loss / power : 0
 }
 
-function floor(m: Match, a: Actor) {
-  let y = 0
-  for (const b of m.field.boxes)
-    if (b.h <= a.y + 0.01 && Math.abs(b.x - a.x) < b.w / 2 && Math.abs(b.z - a.z) < b.d / 2) y = Math.max(y, b.h)
-  return y
-}
-
 export function leaveGun(m: Match, a: Actor, label: string, model: number) {
   const custom = !a.id ? m.loadout[0]?.id : undefined
   const weapon = {
     x: a.x,
     z: a.z,
-    y: floor(m, a),
+    y: m.field.floor(a.x, a.z, a.y + 0.01, 0),
     yaw: a.yaw,
     expires: m.elapsed + 18,
     label,
@@ -108,7 +111,7 @@ export function salvage(m: Match) {
   const held = Array.from(m.keys)
   if (gun.custom) m.weapon(gun.custom)
   else {
-    m.buy(gun.sniper)
+    m.weapon(primaries[gun.model].id)
     m.scavenged = gun.model
   }
   for (const k of held) m.keys.add(k)
@@ -167,5 +170,14 @@ export function markCover(m: Match, a: Actor, dist: number, dx: number, dy: numb
     }
   if (!nx && !ny && !nz) return
   if (m.marks.length >= 80) m.marks.shift()
-  m.marks.push({ x: x + 0.007 * nx, y: y + 0.007 * ny, z: z + 0.007 * nz, nx, ny, nz, time: m.elapsed, surface })
+  m.marks.push({
+    x: x + 0.007 * nx,
+    y: y + 0.007 * ny,
+    z: z + 0.007 * nz,
+    nx,
+    ny,
+    nz,
+    time: m.elapsed,
+    surface,
+  })
 }

@@ -1,10 +1,7 @@
-// Wrist, palm and finger paths are in mm in weapon coordinates. Each digit
-// has a continuous skin swept over the MCP, PIP, DIP and tip landmarks.
-// Surface roll is derived from the knuckle line, avoiding Frenet-frame flips.
+// Elf hand and forearm surfaces follow digit paths in millimetres in weapon space.
 import * as T from 'three'
 import { PaintCache, swatches, grade, print, abrade } from './coating'
-import { nova } from '../assets/nova'
-import { rogue } from '../assets/rogue-arm'
+import { elfHand,elfArm } from './elf'
 type Pt = [number, number, number]
 type Row = [number, number, number, number, number?]
 type Style = 'palm' | 'digit' | 'cuff'
@@ -156,7 +153,7 @@ function sewTexture(id: number, wear: number, seed: number) {
   map.anisotropy = 4
   return new T.MeshStandardMaterial({
     map,
-    vertexColors: true,
+    side:T.DoubleSide, vertexColors: true,
     roughness: 0.73 + 0.067 * wear,
     metalness: 0.045,
   })
@@ -224,25 +221,10 @@ class Sew {
   }
 }
 function skin(shape: Shape, relax: boolean) {
-  const s = new Sew()
-  const palm = (axis: Pt, rows: Row[]) => s.tube('palm', axis, rows, 26, 36)
-  const digit = (axis: Pt, p: Pt[], r = 11) => {
-    const q = p[p.length - 1],
-      v0 = v(...q)
-        .sub(v(...p[p.length - 2]))
-        .normalize()
-    const rows: Row[] = p.map(([x, y, z], i) => [
-      x,
-      y,
-      z,
-      r * (1.06 - (0.21 * i) / (p.length - 1)) * (r >= 13 && i < 2 ? 1.26 : 1),
-    ])
-    for (const f of [0.55, 0.87, 1]) {
-      const t = v(...q).addScaledVector(v0, r * 0.85 * f)
-      rows.push([t.x, t.y, t.z, Math.max(0.05, r * 0.85 * Math.sqrt(1 - f * f))])
-    }
-    s.tube('digit', axis, rows, 26, 14)
-  }
+  let centers:Pt[]=[]
+  const paths:Pt[][]=[]
+  const palm=(_:Pt,rows:Row[])=>{centers=rows.map(([x,y,z])=>[x,y,z])}
+  const digit=(_:Pt,p:Pt[],r=11)=>{paths.push(p)}
   let wrist: Pt
   const width: Pt = [1, 0, 0],
     up: Pt = [0, 1, 0]
@@ -540,7 +522,7 @@ function skin(shape: Shape, relax: boolean) {
       break
     }
   }
-  return { geo: s.geo(), wrist: v(...wrist).multiplyScalar(0.001) }
+  return { geo: elfHand(shape==="trigger"||shape==="blade",paths,centers), wrist: v(...wrist).multiplyScalar(0.001) }
 }
 
 export class Glove extends T.Group {
@@ -576,34 +558,6 @@ export class Glove extends T.Group {
   }
 }
 
-// Both sleeves use the same normalized elbow-to-wrist frame. Use a single
-// mesh and texture for each side across the mirrored pair. The hand and
-// wrist closure keep their true size as the viewmodel changes depth.
-const shafts: T.Mesh[] = []
-function sleeve(side: number) {
-  if (shafts[side]) return shafts[side]
-  const mesh = (side === 1 ? rogue : nova)()
-  // Perspective compresses the proximal sleeve. Keep elbow and wrist
-  // anchors fixed, giving the rolled sleeve more space than the cuff.
-  // Apply this once to both mirrored instances, including the normal
-  // correction for the nonlinear length scale.
-  const k = side === 0 ? 1.85 : 0.45
-  const geo = mesh.geometry.clone(),
-    pos = geo.getAttribute('position'),
-    normal = geo.getAttribute('normal')
-  const n = v()
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i),
-      d = 1 + k * y,
-      slope = (1 + k) / (d * d)
-    pos.setY(i, (y * (1 + k)) / d)
-    n.set(normal.getX(i), normal.getY(i) / slope, normal.getZ(i)).normalize()
-    normal.setXYZ(i, n.x, n.y, n.z)
-  }
-  geo.computeBoundingSphere()
-  mesh.geometry = geo
-  return (shafts[side] = mesh)
-}
 function cuff(material = textile(0)) {
   const s = new Sew()
   s.tube(
@@ -686,8 +640,7 @@ export class Forearm extends T.Group {
   private band?: T.Mesh
   constructor(left: boolean) {
     super()
-    this.sleeve = sleeve(0).clone()
-    if (left) this.sleeve.scale.x *= -1
+    this.sleeve = new T.Mesh(elfArm(left),textile(0))
     this.add(this.sleeve, this.cuff)
     if (!left) {
       this.band = idBand()
@@ -698,13 +651,11 @@ export class Forearm extends T.Group {
   design(id: number, side: number, wear = 0, seed = 0) {
     this.cuff.material = textile(id, wear, seed)
     if (this.band) this.band.visible = side === 1
-    const source = sleeve(side)
-    this.sleeve.geometry = source.geometry
-    this.sleeve.material = source.material
+    this.sleeve.material = this.cuff.material
   }
   reach(length: number) {
     this.cuff.position.y = length
-    this.sleeve.scale.y = length - 0.051
+    this.sleeve.scale.y = length - 0.037
     if (this.band) this.band.position.y = this.sleeve.scale.y * 0.8
   }
 }

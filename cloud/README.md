@@ -1,15 +1,9 @@
-# Cloudflare deployment · ANGLE ZERO 0.9
+# Pages deployment • 0.12
 
-Use a dedicated Worker and D1 database on your Cloudflare account. The static HTML works separately for guest play.
+Use Node 24. Run npm ci, npm test, npm run build and node pages.mjs. Deploy the contents of pages/ to Cloudflare Pages with a D1 database bound as DB. The Worker initializes missing tables on first request. Keep _worker.js and _routes.json at the ZIP root. Public assets are separate from private Map Lab content.
 
-Install Node.js 24. From the project root run **node publish.mjs cloud** to test, build, sign in through your browser and deploy. This creates the angle-zero D1 database if missing, applies the schema and deploys the Worker. Check for a Worker with that name before deploying to avoid replacing another project. Open the HTTPS address printed by Wrangler.
+Passwords use browser PBKDF2 with 600,000 iterations plus a server-side random salt and verifier. Use HTTPS only. Session cookies are HttpOnly, expire after 24 hours and are revoked on reset. Guest profiles remain in local storage. Signed-in profiles use session storage and revision-checked server writes. Keep the tab open until Save pending clears. At another device, log in to retrieve the latest version. Contact a developer for a password reset. There is no email recovery. Establish ownership independently before resetting a player. Do not rely on knowing a username alone.
 
-## Development
+The dev username is reserved. An existing dev account survives redeploys on the same database. Before initial setup only, generate a high-entropy single-use temporary password, store it privately, and pass its double SHA-256 digest to pages.mjs via AZ_SETUP_HASH. Hash the UTF-8 string az-reset/dev/ followed by that password, then hash the lowercase hexadecimal result. Never commit the temporary password, the generated pages folder or your D1 files. Without the environment variable initial setup is disabled. Log in and replace the temporary password. F3 shows game telemetry. F4 opens the tools panel.
 
-Run npm ci, npm test and npm run build. Use npx wrangler d1 execute angle-zero --local --file cloud/schema.sql and npx wrangler dev for local development. Set CHROMIUM to your Chromium executable path and run node tests/accounts.mjs against the local server. To deploy manually, create D1 with npx wrangler d1 create angle-zero, put its UUID in wrangler.jsonc, then run npx wrangler d1 execute angle-zero --remote --file cloud/schema.sql and npx wrangler deploy. Keep the same hostname for returning passkeys. Keep .wrangler, .env and any credentials out of Git.
-
-## Profile data
-
-Register copies the guest save in this browser and origin to D1. Sign in restores it using the same passkey. Guest saves remain local. The server stores a random profile name, public passkey credential, session data and the game profile including progress, latest match, settings and cosmetics. Use a backed-up passkey. There is no email recovery. Sign out on shared devices. Wait until Save pending clears before closing. If two devices conflict, sign in again to reload the server version. Client-reported XP is suitable for personal progress only. No real-money purchases, trading or competitive leaderboards. Set a retention and deletion process before inviting a wider audience.
-
-Third-party notices are included in the HTML and dist/NOTICE.txt.
+The private duel uses a three-minute room code, WebRTC data channels and a polling fallback for restricted networks. The host adjudicates reported hits. Use trusted friends only. Players can see each other’s network addresses. Profile values and hits are client-reported and unsuitable for ranked play. The fallback has higher latency and consumes Workers and D1 quotas. Room transport expires in about an hour. Free limits may interrupt online play.

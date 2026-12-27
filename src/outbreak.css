@@ -1,0 +1,155 @@
+#front h1 {
+  font-size: min(11vh, 9.2vw);
+  margin: 1.5vh 0 4vh;
+}
+#front .hero {
+  top: 46%;
+  transform: translateY(-50%);
+}
+#front .launch {
+  width: min(47vh, 40vw);
+}
+#front #caption {
+  bottom: 34%;
+  right: var(--pad);
+}
+#front #zombies {
+  position: absolute;
+  right: var(--pad);
+  bottom: 14%;
+  display: grid;
+  text-align: left;
+  gap: 0.25rem;
+  padding: 1rem 1.45rem;
+  min-width: 17rem;
+  background:
+    repeating-linear-gradient(115deg, #ffffff04 0 4px, transparent 4px 10px),
+    linear-gradient(100deg, #101c23f7, #223432ed);
+  border-left: 4px solid #bbf66b;
+  box-shadow: 0 0.55rem 2rem #02060c70;
+}
+#zombies small {
+  color: #bbf66b;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+#zombies strong {
+  font: italic 900 2.5rem/0.98 'Barlow Condensed';
+}
+#zombies span {
+  font: 500 0.95rem Barlow;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#front #zombies:hover {
+  background: #2f4537;
+  transform: translateY(-3px);
+}
+#menu:has(#front:not([hidden])) nav {
+  position: fixed;
+  bottom: 7.6%;
+  height: 6.5%;
+  left: var(--pad);
+  right: var(--pad);
+  margin: 0;
+  gap: 0;
+  background: #08121deb;
+  border-top: 1px solid #ffffff25;
+}
+#menu:has(#front:not([hidden])) nav button {
+  flex: 1;
+}
+#menu:has(#front:not([hidden])) #playTab {
+  order: 0;
+  background: #aee966;
+  color: #101820;
+}
+#menu:has(#front:not([hidden])) :is(#arsenalTab, #passTab, #casesTab) {
+  order: -1;
+}
+#menu:has(#front:not([hidden])) header {
+  height: 8.5vh;
+}
+#front #duel {
+  padding: 0.7rem 1rem;
+  height: auto;
+}
+#front #zombies {
+  bottom: 17%;
+}
+#myPicture {
+  width: 2.65rem;
+  height: 2.65rem;
+  outline: 1px solid #ff8036;
+}
+.picEdit {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.picEdit canvas {
+  background: #112;
+  touch-action: none;
+  width: 96px;
+  height: 96px;
+  cursor: move;
+}
+.picEdit small {
+  display: block;
+  font: 500 14px Barlow;
+  color: #cad5de;
+  letter-spacing: 0;
+}
+.picEdit button,
+#accountPanel .picEdit button {
+  padding: 0.55rem 0.7rem;
+  background: #33475b;
+  color: white;
+  margin: 0.3rem 0.35rem 0.3rem 0;
+  font-size: 1rem;
+  width: auto;
+}
+.picEdit button:hover {
+  filter: brightness(1.4);
+}
+.picEdit input[hidden] {
+  display: none !important;
+}
+#hud #roster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+#hud.survival :is(#matchProgress, #roster div + div) {
+  display: none;
+}
+#hud.survival #mission {
+  color: #c1ff80;
+  background: #081415df;
+}
+@media (max-height: 530px) {
+  #front #duel {
+    padding: 0.28rem 0.5rem;
+  }
+  #front h1 {
+    margin: 1vh 0 1vh;
+    font-size: 9vh;
+  }
+  #front .kicker,
+  #front #caption {
+    display: none;
+  }
+  #front #zombies {
+    min-width: 0;
+    padding: 0.6rem;
+  }
+  #front .hero {
+    top: 46%;
+  }
+  #front #start {
+    height: 11vh;
+  }
+}

@@ -1,4 +1,3 @@
-Original procedural arms.
 MIT License
 
 Copyright (c) 2020 Matthew Miller
@@ -17,3 +16,68 @@ NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPO
 NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
 OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Field kit · CC BY 4.0 adaptations. Separated, rescaled, reposed, retextured and retargeted for first-person play.
+"Anime style elf (rigged)" (https://skfb.ly/pvNJR) by TopNotch Assets is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+"knife animated" (https://skfb.ly/6UsAo) by DJMaesen is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+"FPS butterfly knife" (https://skfb.ly/ouzJx) by BURNER is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+"Weapons Pack Lowpoly Pro" (https://skfb.ly/pR7MV) by 00amza is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+"sniper animated" (https://skfb.ly/o6SME) by DJMaesen is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+
+Operator and arenas · 0.14
+S.W.A.T. Operator - Remastered by SpatialNeglect
+Sketchfab lists Free Standard. The creator credits components below as CC-BY; follow the source links for attribution details.
+Download: converted GLB, 1K textures. Rigged; 0 animations. Game compatibility untested.
+Source: https://sketchfab.com/3d-models/swat-operator-remastered-732d2eec5a0c456bafedd08af35134c3
+
+!!!4k Followers Special!!!
+Around December of last year i was celebrating 2.5k followers milestone.
+Today there are already over 4000 people following this profile and we’re getting close to 200 models posted.
+At the moment the most popular model i shared is the SWAT Operator character.
+I still like this model, though admitabely it has a lot of issues and I thought that this might be a good occasion to post an updated version.
+Same as original, this model was created with the great help of asset shared by amazing creators:
+Gloves by bobeer
+NVGs by VassKacsoHunor
+Helmet by Simon Coenen
+Soldier Uniform by Bzovius
+Boots by Albin
+Balaclava by Shedmon
+KRSV VECTOR by h1ggs
+All shared under CC-BY licence.
+Thank you very much!
+GLB author metadata: Mateusz Woliński (https://sketchfab.com/jeandiz). Sketchfab Standard https://sketchfab.com/licenses. Adapted geometry, textures and motion for the game.
+
+PvP Battle Maps by Shuriken Studio · https://shuriken.studio/kits/pvp-battle-maps
+Converted geometry and added gameplay collision for City, Jungle, Winter, Paradise and Construction.
+Shuriken Studio free model license
+Full text: https://shuriken.studio/legal/models (the version in force on the day you downloaded applies)
+
+You may:
+  - use these models in any project: games on Roblox or any other platform, apps, videos, pictures,
+    renders, 3D prints, commercial or not;
+  - change them however you like, and sell or share your projects with the models inside;
+  - do all of this without credit, fee or account.
+
+You may not:
+  - sell, give away or upload the models on their own, or in a pack, library, kit or template of
+    assets, where the models are what people get (on a marketplace, the Roblox Creator Store or any
+    other site);
+  - claim you made them, or register them as yours;
+  - say or suggest that Shuriken Studio endorses your project.
+
+The models are free to everyone and made with AI tools, so no promise is made that they're protected
+by copyright or exclusive to you. They are provided as is, without any warranty, express or implied,
+including of merchantability, fitness for a particular purpose or non-infringement. To the extent the
+law allows, Shuriken Studio isn't liable for any loss from using them.
+
+Command · 0.17
+"RIFLE | M4A4 Weapon Model (CS2)" (https://skfb.ly/oSJtM) by gettan.
+Listing credits Valve and states Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Game-use rights unverified.
+Changes include mesh separation, axis conversion, packed geometry, resampled textures and magazine motion.
+"Anime style elf (rigged)" (https://skfb.ly/pvNJR) by TopNotch Assets, Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Body and outfit adapted to a new skeleton, recolored and animated for Eleonor and Dusk.
+Round calls generated with ElevenLabs, Jacob L. - Military & Tactical Commander, trimmed and mastered.
+0.18 announcers via ElevenLabs: Jacob L. (Commander), VALF (Anime). M4A4 shots and reload edited from user-supplied cs_go-m4a4-made-with-Voicemod.mp3.
+0.19 factory material pass · Original credits above apply. Additional UV layouts, procedurally generated roughness and metallic maps, M4A4 packed material remap and lightweight variants.

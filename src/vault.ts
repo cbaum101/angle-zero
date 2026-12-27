@@ -1,3 +1,4 @@
+import { addMatch, emptyStats, readStats } from './stats.ts'
 import { unlimited } from './cash.ts'
 import { tier, settle } from './progress.ts'
 import type { Match } from './sim.ts'
@@ -41,7 +42,7 @@ export const pools = [
   [4, 5, 10, 11],
 ]
 export type Drop = { id: number; odds: number; exclusive?: boolean; souvenir?: boolean }
-export type Collection = { name: string; group: string; color: string; price: number; drops: Drop[] }
+export type Collection = { name: string; group: string; color: string; price: number; bonus?: number; drops: Drop[] }
 export const caseCatalog: Collection[] = [
   ...packs.map((name, i) => ({
     name,
@@ -136,6 +137,15 @@ export const caseCatalog: Collection[] = [
       { id: 23, odds: 1, souvenir: true, exclusive: true },
     ],
   },
+  {
+    name: 'Endless', group: 'Featured', color: '#45e5b4', price: 0, bonus: 1,
+    drops: [
+      { id: 0, odds: 50 },
+      { id: 1, odds: 34 },
+      { id: 2, odds: 15.4 },
+      { id: 20, odds: 0.6 },
+    ],
+  },
 ]
 const historyLimit = 50
 const batches = [1, 2, 3, 4, 5, 10]
@@ -174,7 +184,7 @@ export function sellValue(item: Item) {
 export function profileProgress(points: number) {
   let xp = points,
     lv = 1
-  while (lv < 50 && xp >= 25 + 5 * lv) {
+  while (lv < 100 && xp >= 25 + 5 * lv) {
     xp -= 25 + 5 * lv
     lv++
   }
@@ -198,16 +208,18 @@ export function offers(day = shopDay()) {
 }
 export const price = (id: number) => (id >= 6 ? 140 : 85)
 export const makeWallet = () => ({
+  stats: emptyStats(),
   credits: 0,
   pin: 0,
-  pins: [true, false, false, false, false, false],
+  pins: [true, false, false, false, false, false, false],
   cases: 1,
-  opened: 0,
+  opened: 0,playSeconds:0,gifts:0,wheelDay:0,spins:0,levelGift:0,
   history: [] as Item[],
   giftDay: -1,
   blade: -1,
   items: [] as Item[],
   gun: -1,
+  finishes: {} as Record<string,number>,
   hands: -1,
   day: shopDay(),
   counts: [0, 0, 0, 0],
@@ -239,20 +251,28 @@ function savedItem(item: Item) {
 export function restore(raw: Partial<Wallet> | null): Wallet {
   const w = makeWallet()
   if (!raw) return w
+  w.stats = readStats(raw.stats)
+  w.playSeconds=Number.isFinite(raw.playSeconds)?Math.max(0,raw.playSeconds!):0
   w.pins = w.pins.map((on, i) => on || raw.pins?.[i] === true)
   if (raw.pin !== undefined && Number.isInteger(raw.pin) && w.pins[raw.pin]) w.pin = raw.pin
-  for (const k of ['credits', 'cases', 'day', 'giftDay', 'opened'] as const)
+  for (const k of ['credits', 'cases', 'day', 'giftDay','gifts','wheelDay','spins','levelGift', 'opened'] as const)
     if (Number.isSafeInteger(raw[k]) && raw[k]! >= 0) w[k] = raw[k]!
   // A damaged save can contain invalid entries before the equipped copy.
   // Remap the original indexes as we compact. Never substitute a different drop.
+  const indexes=new Map<number,number>()
   if (Array.isArray(raw.items)) {
     raw.items.forEach((item, original) => {
       const copy = savedItem(item)
       if (!copy) return
       const slot = slotFor(copy.id)
       if (raw[slot] === original) w[slot] = w.items.length
+      if(slot==="gun")indexes.set(original,w.items.length)
       w.items.push(copy)
     })
+  }
+  for(const [k,i] of Object.entries(raw.finishes??{})){
+    if(!/^[01]:(rif_m4a1(_s)?|rif_ak47|snip_awp|pist_(223|glock18))$/.test(k))continue
+    if(i===-1||i===-2||indexes.has(i))w.finishes[k]=indexes.get(i)??i
   }
   if (Array.isArray(raw.history)) {
     for (const entry of raw.history) {
@@ -287,8 +307,8 @@ export function redeem(w: Wallet, id: number, now = Date.now()) {
 function roll(odds: readonly number[], value: number) {
   let boundary = 0
   return odds.findIndex((weight) => {
-    boundary += weight
-    return value < boundary / 100
+    boundary += Math.round(weight * 10)
+    return value < boundary / 1000
   })
 }
 
@@ -320,7 +340,10 @@ export function openBatch(
     if (pick.exclusive) item.exclusive = true
     drops.push(item)
   }
+  const bonus = count * (entry.bonus ?? 0)
+  if (!Number.isSafeInteger(w.credits + bonus)) return []
   w[currency] -= total
+  w.credits += bonus
   w.opened += count
   w.items.push(...drops)
   w.history = [...drops].reverse().concat(w.history).slice(0, historyLimit)
@@ -335,7 +358,7 @@ export function openCase(w: Wallet, index: number, rng = Math.random): Item | un
 export function sellItems(w: Wallet, indices: number[]): number {
   const selected = new Set(indices)
   if (!selected.size || selected.size !== indices.length) return 0
-  const equipped = [w.gun, w.hands, w.blade]
+  const equipped = [w.gun, w.hands, w.blade,...Object.values(w.finishes)]
   let amount = 0
   for (const i of selected) {
     if (!Number.isInteger(i) || i < 0 || i >= w.items.length || equipped.includes(i)) return 0
@@ -349,6 +372,7 @@ export function sellItems(w: Wallet, indices: number[]): number {
     if (w[slot] === i) w[slot] = kept.length
     kept.push(item)
   })
+  for(const [k,i] of Object.entries(w.finishes))if(i>=0)w.finishes[k]=i-indices.filter(n=>n<i).length
   w.items = kept
   w.credits += amount
   return amount
@@ -376,7 +400,10 @@ export function payout(
   const grant = settle(m, p, now)
   const receipt = { ...grant, credits: 0, cases: 0, bonus: 0, levelBonus: 0 }
   if (!grant.xp) return receipt
-  w.pins[1 + m.map] = true
+  addMatch(w.stats, m, profileProgress(p.points).lv)
+  // Only the two launch arenas award map pins. Other indices are reserved
+  // for the 5v5 victory reward and code-only pins.
+  if (m.map === 0 || m.map === 1) w.pins[1 + m.map] = true
   if (m.mode === 3 && m.victory) w.pins[3] = true
   refresh(w, shopDay(now))
   const stats = [m.player.kills, m.bestStreak, m.headKills, m.crouchKills]
@@ -399,7 +426,7 @@ export function payout(
 }
 
 export function claimPin(w: Wallet, code: string) {
-  const id = ['FIRSTLIGHT', 'RELAY03'].indexOf(code.trim().toUpperCase()) + 4
+  const id = ['FIRSTLIGHT', 'RELAY03', 'NEEGY'].indexOf(code.trim().toUpperCase()) + 4
   if (id < 4) return 'Unknown code'
   if (w.pins[id]) return 'Already redeemed'
   w.pins[id] = true

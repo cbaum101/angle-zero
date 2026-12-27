@@ -191,3 +191,16 @@ button.loot:hover {
 #codeStatus {
   color: #85ddff;
 }
+/* Secret rewards only join the board once discovered. */
+.pinGrid #pin6 {
+  --glow: #ffce5f;
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 1rem;
+  padding: .45rem 1.35rem;
+  background: linear-gradient(110deg, #493719, #221f1b 38%, #121b25);
+}
+#pin6 small { margin-left: auto }
+#pin6 .goldPin { width: 3.8rem; height: 3.8rem }
+#pin6:focus-visible { outline: 2px solid #ffe79d; outline-offset: 2px }
+#medal .goldPin { filter: drop-shadow(0 0 .32rem #ffc64966) }

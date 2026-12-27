@@ -64,11 +64,11 @@ export function drawObjective(m: Match, world: T.Scene) {
   fx ??= create()
   const { root, labels, pack, indicator } = fx
   if (root.parent !== world) world.add(root)
-  labels.forEach((p, i) => p.position.set(o.sites[i].x, 0.013, o.sites[i].z))
+  labels.forEach((p, i) => p.position.set(o.sites[i].x, (o.sites[i].y??0)+0.013, o.sites[i].z))
   const at = o.bomb ?? o.drop
   pack.visible = !!at
   if (!at) return
-  pack.position.set(at.x, 0.015, at.z)
+  pack.position.set(at.x, (at.y??0)+0.015, at.z)
   indicator.material.emissive.setHex(o.planted ? 0xff1900 : 0xffbb1c)
   indicator.material.emissiveIntensity = o.planted && m.clock % (0.25 + (m.clock > 10 ? 0.45 : 0)) < 0.13 ? 5 : 0.5
 }

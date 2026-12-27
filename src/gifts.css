@@ -1,0 +1,117 @@
+.giftDesk,
+.giftCards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.giftDesk {
+  grid-template-columns: minmax(19rem, 2fr) 3fr;
+  text-align: center;
+}
+.giftDesk section,
+.giftCards article {
+  background: linear-gradient(135deg, #1b2c3f, #0b141e);
+  border: 1px solid #304559;
+  padding: 1.1rem;
+  border-radius: 8px;
+}
+.giftDesk section {
+  display: grid;
+  gap: 0.8rem;
+  align-content: center;
+}
+.giftDesk strong {
+  display: block;
+  font: italic 900 1.65rem 'Barlow Condensed';
+  text-transform: uppercase;
+}
+.giftCards article {
+  --tint: #f90;
+  padding: 0.9rem;
+  background: radial-gradient(
+    ellipse at 50% 36%,
+    color-mix(in srgb, var(--tint) 20%, transparent),
+    #101b29 70%
+  );
+  border-top: 2px solid var(--tint);
+}
+.giftCards strong {
+  color: var(--tint);
+}
+.giftCards progress {
+  width: 90%;
+  height: 0.58rem;
+  accent-color: var(--tint);
+}
+.giftCards button {
+  margin-top: 0.95rem;
+}
+.giftCrate {
+  height: clamp(6rem, 17vh, 12rem);
+}
+.giftDial {
+  width: clamp(13rem, 30vh, 20rem);
+  aspect-ratio: 1;
+  position: relative;
+  margin: 0.5rem auto;
+  display: grid;
+  place-items: center;
+  font: italic 900 1.2rem 'Barlow Condensed';
+}
+.giftSpin {
+  position: absolute;
+  inset: 0;
+  border: 5px solid #577c99;
+  box-shadow:
+    0 0 0 3px #0c141d,
+    0 0.6rem 1.5rem #0006,
+    inset 0 0 1rem #0009;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -22.5deg, #204976 0 45deg, #152f48 45deg 90deg);
+  transform: rotate(var(--landing));
+}
+.giftDial:after {
+  content: '';
+  position: absolute;
+  top: -0.68rem;
+  border: solid transparent 0.75rem;
+  border-top: 1.75rem solid #ff983d;
+}
+.giftSpin span {
+  position: absolute;
+  inset: 9% 0 50%;
+  transform-origin: center bottom;
+}
+.giftDial b {
+  position: relative;
+  font-size: 2rem;
+  color: #ffac56;
+  background: #111e2c;
+  border: 2px solid #ff983d;
+  border-radius: 50%;
+  width: 3.6rem;
+  line-height: 3.6rem;
+}
+@keyframes giftSpin {
+  from {
+    transform: rotate(0);
+  }
+}
+@keyframes giftReveal {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .giftSpin.turn {
+    animation: giftSpin 2.7s cubic-bezier(0.16, 0.63, 0.2, 1);
+  }
+  .revealGift {
+    animation: giftReveal 0.2s 2.5s backwards;
+  }
+}
+@media (max-width: 920px) {
+  .giftDesk {
+    grid-template-columns: 1fr;
+  }
+}

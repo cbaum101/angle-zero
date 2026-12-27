@@ -47,7 +47,7 @@ for (const team of [0, 1]) {
     m.action('KeyQ')
     assert.equal(m.slot, 1)
     assert.equal(m.ammo[1], 7)
-    assert.equal(m.pistolLabel, team ? 'S-9 Compact' : 'S-9 Silent')
+    assert.equal(m.pistolLabel, team ? 'Glock-18' : 'USP-S')
   })
 }
 test('kill feed retains latest five independent events', () => {

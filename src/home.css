@@ -1,0 +1,38 @@
+#hub{position:absolute;right:var(--pad);width:clamp(195px,18vw,340px);top:13%;display:grid;gap:.38rem;z-index:1}
+#hub button{display:flex;align-items:center;justify-content:space-between;padding:.54rem 1.1rem;font:italic 900 1.22rem var(--type);background:linear-gradient(104deg,#122131f5,#09121adc);border:1px solid #bccfe640;border-left:3px solid #7397ae;transform:skew(-5deg);box-shadow:0 4px 12px #0003}
+#hub button:hover,#hub button:focus-visible{border-color:#aef47a;background:#27394a;translate:-.4rem}
+#hub button span{color:#bbf66b}
+#hub #news,.feature{align-items:start;display:flex;flex-direction:column;background:linear-gradient(60deg,#111b29 10%,#13243599 66%,#ee60332b),url(../assets/rogue.webp) 68% 35%/cover;border-color:#ff975e;padding:1.1rem}
+#news strong,.feature strong{font:italic 900 3rem/.98 var(--type);text-shadow:0 3px 3px #081421}
+#news small,.feature small{letter-spacing:.12em;color:#ffab6f;font:bold .85rem var(--type)}
+#hub #news span{font-size:1rem;margin-top:.5rem}
+#front #zombies{min-width:0;width:clamp(195px,18vw,340px);padding:.85rem 1rem;transform:skew(-5deg)}
+#front #zombies strong{font-size:2rem}
+.feature{padding:2rem;min-height:19vh;justify-content:end;gap:.65rem}
+.feature span{max-width:58%;line-height:1.4}
+.feature strong{font-size:4.7rem}
+.highlights,.newsActions,.newsGuns,.rankGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:.7rem 0}
+.highlights article,.newsGuns article{background:#ffffff0b;padding:1rem;line-height:1.4;color:#c4d6e4}
+.highlights b,.newsGuns b{display:block;color:#c7fc8e;font-size:1.34rem}
+.newsActions,.newsGuns{grid-template-columns:1fr 1fr}
+.newsGuns img{width:100%;height:10vh;object-fit:contain;filter:drop-shadow(0 4px 6px #000)}
+.rankGrid{grid-template-columns:35% 1fr;gap:1.5rem}
+.rankGrid section{max-height:55vh;overflow:auto}
+#dialog .rankGrid button{font-size:1rem;padding:.7rem;height:auto}
+#rankData p{padding:.6rem;background:#ffffff09;margin:.35rem 0}
+#rankData p:first-child{color:#ffcb70}
+.emblems svg,.level svg{fill:var(--rank);stroke:none}
+#sideName{display:block;max-width:12ch;overflow:hidden;text-overflow:ellipsis}
+#hud #roundIntro,#hud #chain{position:absolute;top:15%;left:50%;transform:translateX(-50%) skew(-8deg);font:900 clamp(18px,4vh,48px)/1 var(--type);color:white;text-shadow:0 3px 1px #0c1523,0 0 9px #000;letter-spacing:.015em;padding:.3em 1.4em;white-space:nowrap;background:linear-gradient(90deg,transparent,#111e3099,transparent);pointer-events:none}
+#hud #chain{top:22%;font-size:clamp(14px,2.8vh,36px);color:#ffdb80}
+@media(prefers-reduced-motion:no-preference){#roundIntro:not([hidden]),#chain:not(:empty){animation:azEnter .2s ease-out}@keyframes azEnter{from{opacity:0;scale:1.1}}}
+@media(max-height:600px){#hub{top:11%;gap:3px}#hub button,#hub #news,#front #zombies{padding:.3rem .8rem}#news strong{font-size:2rem}#hub #news span{margin:0}}
+@media(max-aspect-ratio:1/1){#hub{grid-template-columns:1fr 1fr;top:11%;width:90vw}#hub #news{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;padding:.6rem}#news strong{font-size:1.65rem}#front .hero{top:52%;width:90vw}#front .launch,#front #zombies{width:90vw}#front #zombies{display:flex;align-items:center;justify-content:space-between}#front #zombies small{display:none}#menu:has(#front:not([hidden])) nav,#menu footer{overflow-x:auto}#menu nav button{font-size:1rem!important;min-width:max-content}.highlights{grid-template-columns:1fr}}
+@media(min-width:650px){#menu:has(#front:not([hidden])) header .profile{display:flex}#menu:has(#front:not([hidden])) .profile>div{display:block}}
+#dialog .azMaps{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;margin:0 0 .8rem}
+#dialog .azMaps .location{margin:0;height:clamp(62px,9vh,8rem);background-position:center}
+#dialog .azMaps .location span{padding:1.6rem .65rem .42rem;background:linear-gradient(transparent,#06111bde 55%,#050d17)}
+#dialog .azMaps b{display:block;font-size:1.45rem;line-height:1.04}
+#dialog .azMaps small{font-size:.82rem;letter-spacing:.04em}
+#dialog .azMaps .location.selected:after{font-size:.68rem;padding:.16rem .42rem}
+#dialog .azMaps .location:last-child{grid-column:1/-1}

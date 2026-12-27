@@ -4,3 +4,14 @@ dist
 test-results
 *.log
 .wrangler
+pages/
+
+# Local private data and credentials
+*.sqlite
+*.sqlite3
+*.db
+*.pem
+*.key
+.dev.vars*
+player-data/
+saves/

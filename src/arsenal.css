@@ -146,3 +146,33 @@
     font-size: 0.72rem;
   }
 }
+#team18{display:flex;gap:.45rem;margin-bottom:.55rem}
+#team18 button{flex:1;background:#172b3c;border:1px solid #416581;padding:.5rem;letter-spacing:.13em;color:#a9c5dd}
+#team18 button[aria-pressed=true]{background:#91d9ff;color:#071827}
+#team18 #team18_1[aria-pressed=true]{background:#ff884c}
+#owned18{position:absolute;left:calc(var(--rail) + 2rem);right:0;bottom:0;color:#b7c9d8;font-size:.85rem;letter-spacing:.09em;text-transform:uppercase}
+#owned18>div{display:flex;align-items:center;gap:.42rem;height:4.4rem;overflow:auto;scrollbar-width:thin}
+#owned18 button{flex:none;text-align:left;background:#152331;border-left:3px solid var(--tone);padding:.35rem .78rem;font-size:1rem}
+#owned18 button small{display:block;color:#adc3d6;font-size:.74rem}
+#owned18 button:is(:hover,[aria-pressed=true]){outline:1px solid var(--accent);outline-offset:-1px;background:#30353b}
+#armory .previewinfo{bottom:5.5rem}
+#armory #viewarea{bottom:calc(25% + 5rem)}
+@media(max-height:650px){#armory .previewinfo>small:last-child{display:none}#armory #swatches{margin:.35rem}#armory .pick{padding:.32rem .65rem}}
+#armory #customize18,#craft18 #save18{background:var(--accent);color:#101821;font-weight:800}
+#armory.crafting :is(#loadout,#owned18,.previewinfo){display:none}
+#armory.crafting #viewarea{bottom:3%;cursor:crosshair}
+#craft18{position:absolute;inset:0 auto 0 0;width:var(--rail);padding:1.15rem;overflow:auto;background:linear-gradient(145deg,#203549,#0d161f);border-top:2px solid var(--accent);scrollbar-width:thin}
+#craft18 small,#craft18 strong,#craft18 label{display:block;text-transform:uppercase;letter-spacing:.1em;color:#b2ccdd;font-size:.84rem}
+#craft18 h2{font-size:2.1rem}
+#craft18 :is(label,small){margin:.75rem 0 .32rem}
+#craft18 input:not([hidden]){width:100%;display:block;margin-top:.4rem;accent-color:var(--accent)}
+#craft18 input[type=text]{background:#0e1822;color:white;border:1px solid #455971;font:1.08rem Barlow;padding:.6rem}
+#craft18 input.active{border-color:var(--accent)}
+#craft18 button{background:#203445;padding:.55rem;border:1px solid #48617a;font-size:.97rem;letter-spacing:.05em;flex:1}
+#craft18 button:is(:hover,[aria-pressed=true]){border-color:var(--accent);color:var(--accent)}
+#slots18,.tools18{display:flex;gap:.42rem;margin:.58rem 0}
+#slots18 button{aspect-ratio:1;background:#101b26 center/contain no-repeat}
+#craft18 p{font-size:.96rem;color:#bed5e8;min-height:2.4em}
+#craft18 #save18{width:63%;margin-right:4%}
+#craft18 #cancel18{width:33%}
+[data-setting=commentator] output{min-width:7em}

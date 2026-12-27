@@ -1,3 +1,4 @@
+import { trainingLane, practiceTarget } from './combatLayout.ts'
 import type { Match } from './sim.ts'
 
 // Warm-up only. Times are simulation milliseconds, so pausing never penalizes a drill.
@@ -30,10 +31,11 @@ export class Training {
     m.reset()
     if (this.mode) {
       const sign = m.side ? -1 : 1
-      m.player.spawn({ x: 0, z: sign * 9 })
-      m.player.yaw = m.side ? Math.PI : 0
+      const lane = m.map >= 2 ? trainingLane(m.field, m.side) : undefined
       const bot = m.actors[1]
-      bot.spawn({ x: 0, z: sign * 3 })
+      m.player.spawn(lane?.start ?? { x: 0, z: sign * 9 })
+      bot.spawn(lane?.targets[0] ?? { x: 0, z: sign * 3 })
+      m.player.yaw = Math.atan2(m.player.x - bot.x, m.player.z - bot.z)
       bot.shield = 0
       if (this.mode === 2) this.delay(m, 'Wait for green')
       if (this.mode === 3) bot.hp = 0
@@ -57,8 +59,14 @@ export class Training {
     if (m.elapsed < this.next) return
     const bot = m.actors[1],
       sign = m.side ? -1 : 1
-    const pads = [-2.6, -1.3, 0, 1.3, 2.6].filter((x) => Math.hypot(x - m.player.x, sign * 3 - m.player.z) > 1.15)
-    bot.spawn({ x: pads[Math.floor(Math.random() * pads.length)], z: sign * 3 })
+    const pads = [-2.6, -1.3, 0, 1.3, 2.6].filter(
+      (x) => Math.hypot(x - m.player.x, sign * 3 - m.player.z) > 1.15,
+    )
+    bot.spawn(
+      m.map >= 2
+        ? practiceTarget(m.field, m.side, m.player, 1.15)
+        : { x: pads[Math.floor(Math.random() * pads.length)], z: sign * 3 },
+    )
     bot.shield = 0
     this.active = true
     this.start = m.elapsed
