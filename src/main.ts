@@ -1661,7 +1661,7 @@ setInterval(() => {
     ].join('\n')
 }, 150)
 // A Chromium cursor warp may arrive on capture or the next click.
-// Exclude only a jump exactly to the origin from the last unlocked click.
+// Remember the click position to recognize both halves of an origin warp.
 let anchorX = 0,
   anchorY = 0
 window.addEventListener(
@@ -1807,17 +1807,22 @@ window.onmousemove = (e) => {
   if (!playing() || !m.player.hp || m.wait) return
   const captured = document.pointerLockElement === canvas
   if (!unlocked && !captured) return
+  const dx = e.movementX, dy = e.movementY
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return
   if (
-    captured &&
-    e.isTrusted &&
-    Math.abs(e.movementX + anchorX) < 2 &&
-    Math.abs(e.movementY + anchorY) < 2 &&
+    captured && e.isTrusted &&
+    ((Math.abs(dx + anchorX) < 2 && Math.abs(dy + anchorY) < 2) ||
+     (Math.abs(dx - anchorX) < 2 && Math.abs(dy - anchorY) < 2)) &&
     Math.hypot(anchorX, anchorY) > 120 &&
     ((e.clientX === 0 && e.clientY === 0) || (e.clientX === anchorX && e.clientY === anchorY))
-  )
-    return
+  ) return
+  const scale = lookPending ? lookScale :
+    0.002 * o.sensitivity * (1 - m.aim * (m.sniper && m.slot === 0 ? 0.74 : 0.26))
+  // Reject a single extreme vertical packet before batching. Never cap the
+  // frame total, so sustained movement and high polling rates keep full travel.
+  if (Math.abs(dy) >= Math.max(100, Math.min(360, 0.68 / scale))) return
   if (!lookPending) {
-    lookScale = 0.002 * o.sensitivity * (1 - m.aim * (m.sniper && m.slot === 0 ? 0.74 : 0.26))
+    lookScale = scale
     lookX = 0
     lookPitch = m.player.pitch
     lookPending = true

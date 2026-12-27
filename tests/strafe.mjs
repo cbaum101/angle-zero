@@ -26,7 +26,7 @@ for(const [button,name] of [['swatLook','S.W.A.T.'],['elfLook','Eleonor'],['dusk
  await snap(button)
  await click('deploy');await p.waitForSelector('#hud:visible')
  await p.waitForTimeout(550)
- await p.evaluate(()=>{document.dispatchEvent(new Event('pointerlockerror'));window.dispatchEvent(new MouseEvent('mousemove',{movementY:1200}))})
+ await p.evaluate(()=>{document.dispatchEvent(new Event('pointerlockerror'));for(let i=0;i<40;i++)window.dispatchEvent(new MouseEvent('mousemove',{movementY:30}))})
  for(const key of ['a','d']){
    await p.keyboard.down(key)
    await p.waitForTimeout(430)

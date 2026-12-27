@@ -105,7 +105,7 @@ try {
       window.samples = []
       // Reverse a vertical clamp within the same batch, then fire before
       // the next frame. The simulated attack must capture the exact angle.
-      window.onmousemove(new MouseEvent('mousemove', { movementX: 30, movementY: -900 }))
+      for (let i = 0; i < 30; i++) window.onmousemove(new MouseEvent('mousemove', { movementX: 1, movementY: -30 }))
       window.onmousemove(new MouseEvent('mousemove', { movementX: -10, movementY: 5 }))
       document.querySelector('#world').dispatchEvent(new MouseEvent('mousedown', { button: 0 }))
       if (Math.abs(m.pressView[0] + 0.04) > 1e-8 || Math.abs(m.pressView[1] - 1.48) > 1e-8)
