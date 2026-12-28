@@ -1,5 +1,5 @@
 import {buildDust} from './dust'
-import {detail,resetDetail} from './detail19'
+import {detail,resetDetail,warmDetail} from './detail19'
 import {clearArt,craftRevision,decorate,editor,readCraft} from './craft'
 const artCamera=new T.PerspectiveCamera()
 export function customize(key:string){
@@ -23,7 +23,7 @@ import { FirstPersonBody } from './body'
 import { buildCrossline } from './crossline'
 import { Guard } from './guard'
 import type { Item } from './vault'
-import {kitRevision} from './fieldKit'
+import {kitRevision,kitId} from './fieldKit'
 import { Arsenal, showcase, gloveShowcase } from './weapons'
 import { buildArena } from './arena'
 import { clamp, type Match } from './sim'
@@ -683,6 +683,15 @@ export function draw(
   }
 }
 
+// Use squad selection time for first-use texture uploads. WebGPU manages
+// its own upload lifecycle, but can still start decoding the same assets.
+export function warmLoadout(id:string) {
+  if (lean) return
+  warmDetail(id,kitId(id),texture=>{
+    if (renderer instanceof T.WebGLRenderer && !renderer.getContext().isContextLost())
+      renderer.initTexture(texture)
+  })
+}
 export function drawBriefing(map: number, stage: T.Scene, lens: T.PerspectiveCamera, picking: boolean) {
   const scene = worlds[map]
   const bg = new T.PerspectiveCamera(82, lens.aspect, 0.05, 120)

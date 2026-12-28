@@ -275,24 +275,31 @@ export class Field {
     }
     return best
   }
+  // Searches are synchronous. Reuse per-field buffers across bot updates.
+  private search?: { queue: Int32Array; prev: Int32Array }
   route(a: Point, b: Point) {
     if (this.clear(a, b)) return b
     const { nodes, edges } = this
     // On dense maps avoid casting thousands of rays per bot per search.
     // Find a nearby visible endpoint first, then smooth only the chosen route.
-    if (this.gridStep < 1) {
+    if (this.gridStep < 1 || this.boxes === crossCover) {
       const first = this.nearestNode(a),
         last = this.nearestNode(b)
       if (first < 0 || last < 0) return b
-      const queue = [first],
-        prev = new Int32Array(nodes.length).fill(-1)
+      const {queue, prev} = this.search ??= {
+        queue: new Int32Array(nodes.length), prev: new Int32Array(nodes.length),
+      }
+      prev.fill(-1)
       prev[first] = first
-      for (const u of queue) {
+      queue[0] = first
+      let count = 1
+      for (let k = 0; k < count; k++) {
+        const u = queue[k]
         if (u === last) break
         for (const v of edges[u])
           if (prev[v] === -1) {
             prev[v] = u
-            queue.push(v)
+            queue[count++] = v
           }
       }
       let i = last

@@ -72,7 +72,7 @@ import './debrief.css'
 import { runHUD, formatTime, runInfo, runSummary } from './runHud'
 import { telemetry, scoreboard } from './telemetry'
 import { briefing } from './briefing'
-import { drawBriefing } from './render'
+import { drawBriefing, warmLoadout } from './render'
 import { blood } from './splatter'
 import pkg from '../package.json'
 const $ = (id: string) => document.getElementById(id)!
@@ -1495,6 +1495,11 @@ function choose(picking: boolean) {
     scopeFor(o.side),
     o.killTarget,o.silenced,
   )
+  if (!picking && lobby.map === 0) {
+    for (const gun of lobby.loadout)
+      if (gun && (o.wallet.finishes[o.side+':'+gun.id] ?? o.wallet.gun) === -1)
+        warmLoadout(gun.id)
+  }
   if (o.competitive) lobby.objective = new Objective(lobby, o.kit)
   briefing(
     lobby,

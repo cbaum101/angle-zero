@@ -31,11 +31,10 @@ type Entry = {
   ready: boolean
 }
 const low = new Map<string, Entry>()
-let high: Entry | undefined,
-  highId = '',
-  pending = '',
-  revision = 0
-let generation = 0
+// Keep one factory atlas per equipped slot, including in-flight decodes.
+// A knife inspection must not evict either gun.
+const high = new Map<string, Entry>()
+let revision = 0
 let previous: T.Object3D | undefined,
   previousRevision = -1,
   previousLean = false
@@ -59,20 +58,37 @@ function load(url: string, done?: () => void) {
   const entry: Entry = { texture, materials: new Map(), ready: false }
   return entry
 }
-function release() {
-  if (!high) return
-  for (const m of high.materials.values()) m.dispose()
-  high.materials.clear()
-  high.texture.dispose()
-  high.texture.image = null
-  high = undefined
-  highId = ''
+function release(id: string, entry: Entry) {
+  high.delete(id)
+  for (const m of entry.materials.values()) m.dispose()
+  entry.materials.clear()
+  entry.texture.dispose()
+  entry.texture.image = null
 }
 export function resetDetail() {
   previous = undefined
-  generation++
-  pending = ''
-  release()
+  for (const [id,entry] of high) release(id,entry)
+}
+function requestDetail(id: string, upload?: (texture:T.Texture)=>void) {
+  const current = high.get(id)
+  if (current) {
+    if (current.ready) upload?.(current.texture)
+    return current
+  }
+  const pistol = id.startsWith('pist_')
+  for (const [key,entry] of high)
+    if (key.startsWith('pist_') === pistol) release(key,entry)
+  const next = load(layouts[id].high, () => {
+    if (high.get(id) !== next) {
+      next.texture.dispose()
+      next.texture.image = null
+    } else upload?.(next.texture)
+  })
+  high.set(id,next)
+  return next
+}
+export function warmDetail(id:string, kit:number|undefined, upload:(texture:T.Texture)=>void) {
+  if (layouts[id] && layouts[id].kit === kit) requestDetail(id,upload)
 }
 export function detail(model: T.Object3D, lean: boolean) {
   if (previous === model && previousLean === lean && previousRevision === revision) return
@@ -81,10 +97,7 @@ export function detail(model: T.Object3D, lean: boolean) {
   previousRevision = revision
   const id = model.userData.factory,
     layout = layouts[id]
-  if (pending && pending !== id) {
-    generation++
-    pending = ''
-  }
+  if (lean && high.size) resetDetail()
   if (!layout || layout.kit !== model.userData.kit) return
   const parts: T.Mesh[] = []
   model.traverse((p) => {
@@ -108,10 +121,6 @@ export function detail(model: T.Object3D, lean: boolean) {
     })
     prepared.add(model)
   }
-  if (lean) {
-    pending = ''
-    release()
-  }
   const factory = model.userData.factoryPaint as T.MeshStandardMaterial
   if (!factory) {
     for (const part of parts)
@@ -122,21 +131,8 @@ export function detail(model: T.Object3D, lean: boolean) {
     return
   }
   if (!low.has(id)) low.set(id, load(layout.low))
-  if (!lean && highId !== id && pending !== id) {
-    const token = ++generation
-    pending = id
-    const next = load(layout.high, () => {
-      if (token !== generation || pending !== id) {
-        next.texture.dispose()
-        return
-      }
-      release()
-      high = next
-      highId = id
-      pending = ''
-    })
-  }
-  const entry = (!lean && highId === id ? high : low.get(id))!
+  const full = lean ? undefined : requestDetail(id)
+  const entry = full?.ready ? full : low.get(id)!
   for (const part of parts) {
     if (!(part.material instanceof T.MeshStandardMaterial)) continue
     const original = fallback.get(part.material) ?? part.material

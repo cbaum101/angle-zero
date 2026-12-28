@@ -2,6 +2,9 @@
 
 ## Crossline and movement update
 
+- Preload factory weapon detail during Crossline squad selection and keep one 4K atlas per gun slot.
+- Reuse bot route search buffers and limit visibility checks to candidate paths.
+
 - Added a shared elevated lane on Crossline with sloped approaches, lighting, radar markings and bullet collision.
 - Filtered cursor resets and extreme pitch spikes without limiting total mouse movement per frame.
 - Reduced hidden geometry in the warehouse and delayed adaptive resolution increases until performance stabilizes.
