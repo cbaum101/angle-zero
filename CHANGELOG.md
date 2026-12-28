@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.1 Duel recovery
+
+- Rotate protected spawn pairs in private duels when both players have updated. Check both shoulders at standing and crouching height.
+- Pause simulation during private duel connection loss. Recover over the existing connection or relay. Offer an optional unranked local bot after disconnect, retaining the series score.
+- Refine factory finishes for moving parts, optics and magazines with cached materials.
+
 ## 0.20.0 Showdown
 
 - Warm shaders during local WebGL deployment and reuse prepared materials in the first round.

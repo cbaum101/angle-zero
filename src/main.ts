@@ -7,6 +7,7 @@ import {runBoards, showRanks, type RunBoard} from './rankedRuns'
 import {initRange} from './firingRange'
 import {reportOpponent, reviewReports} from './playerReports'
 import { attachBallot } from './rematchVote'
+import { continueWithBot } from './duelFallback'
 import { duelReplay } from './duelReplay'
 import {hopLevel,levelMap,advance,insignia,giftTime} from './rank'
 import './update.css'
@@ -383,7 +384,7 @@ function configure() {
   label('sideName', playerName() || teams[o.side])
   label(
     'arenaName',
-    page === 'game' && (m.online || m.horde)
+    page === 'game' && (m.online || m.horde || m.practiceFill)
       ? m.horde
         ? m.horde.title
         : maps[m.map]
@@ -391,9 +392,9 @@ function configure() {
         ? 'Highline'
         : maps[o.map],
   )
-  label('ally', page === 'game' && m.online ? m.player.name : teams[o.side])
-  $('hud').classList.toggle('rogue', (page === 'game' && m.online ? m.side : o.side) === 1)
-  $('menu').classList.toggle('rogue', (page === 'game' && m.online ? m.side : o.side) === 1)
+  label('ally', page === 'game' && (m.online || m.practiceFill) ? m.player.name : teams[o.side])
+  $('hud').classList.toggle('rogue', (page === 'game' && (m.online || m.practiceFill) ? m.side : o.side) === 1)
+  $('menu').classList.toggle('rogue', (page === 'game' && (m.online || m.practiceFill) ? m.side : o.side) === 1)
   if (ready) {
     performanceMode(o.lean)
     prepareMap(scene)
@@ -477,7 +478,7 @@ function closePanel() {
   loading++
   if (modal === 'recovery') return document.getElementById('faultHome')?.click()
   if (modal === 'pause' || modal === 'buy') return resume()
-  if (modal === 'results') return go('home')
+  if (modal === 'results' || modal === 'duelLost') return go('home')
   dismiss()
   if (page === 'game') pause()
 }
@@ -1638,9 +1639,33 @@ function deploy(level?: Expedition, room?: Room, survival?: number) {
         panel('left', 'Co-op ended', '<p>Your teammate disconnected.</p>')
       })
   } else if (room) {
-    unlink = linkMatch(m, room, () => {
-      go('home')
-      panel('left', 'Duel ended', '<p>Connection closed. No match rewards were issued.</p>')
+    const duel = m
+    unlink = linkMatch(duel, room, () => {
+      if (m !== duel || page !== 'game') return
+      unlink = undefined
+      if (!duel.netReady || duel.actors.some(a => a.kills >= 13)) {
+        go('home')
+        panel('left', 'Duel ended', '<p>Connection closed. No match rewards were issued.</p>')
+        return
+      }
+      paused = true
+      duel.clear()
+      duel.netReady = false
+      stopReload()
+      scoreboard()
+      document.exitPointerLock?.()
+      panel('duelLost','Opponent disconnected',
+        '<p>Keep the score and finish locally against a bot. Practice gives no XP or match rewards.</p>' +
+        button('fillBot','Continue with bot',true) + button('leaveDuel','Main menu'))
+      click('leaveDuel', () => go('home'))
+      click('fillBot', () => {
+        duel.netReady = true
+        if (!continueWithBot(duel)) return go('home')
+        tape = new Tape()
+        blood.reset()
+        configure()
+        resume()
+      })
     })
   } else if (tour) tour.bind(m)
   else if (o.competitive) m.objective = new Objective(m, o.kit)
@@ -1958,7 +1983,7 @@ function hud() {
         ? 'C4 · Round ' + m.round
         : m.online
           ? (m.relay ? 'Relay · R' : '1v1 · R') + m.round + ' / ' + m.ping + ' ms'
-          : (m.mode === 3 ? '5v5 · 9 BOTS' : modes[m.mode]) + (m.mode === 0 ? '  /  R' + m.round : ''),
+          : (m.practiceFill ? 'Practice · Bot' : m.mode === 3 ? '5v5 · 9 BOTS' : modes[m.mode]) + (m.mode === 0 ? '  /  R' + m.round : ''),
   )
   const ownScore = m.mode === 3 ? m.total(m.side) : a.kills
   const rivalScore = m.horde ? m.horde.left : m.mode === 3 ? m.total(1 - m.side) : (other?.kills ?? 0)
@@ -1970,7 +1995,7 @@ function hud() {
       ? 'INFECTED'
       : m.online
         ? other.name
-        : (m.mode === 1 ? other.name : teams[1 - o.side]) + (m.mode === 3 ? ' · BOTS' : ' · BOT'),
+        : (m.mode === 1 ? other.name : teams[1 - m.side]) + (m.mode === 3 ? ' · BOTS' : ' · BOT'),
   )
   const s = m.mode === 2 ? Math.floor(m.elapsed) : Math.ceil(Math.max(0, m.clock))
   label(
@@ -2021,7 +2046,7 @@ function hud() {
       ? 'Synchronizing…'
       : m.banner || (!a.hp ? (m.horde ? 'Down' : m.objective ? 'Eliminated' : 'Respawning') : ''),
   )
-  label('reward', !m.horde && m.xp && o.xp ? '+1' : '')
+  label('reward', !m.horde && !m.practiceFill && m.xp && o.xp ? '+1' : '')
   $('reward').style.opacity = String(Math.min(1, m.xp * 3))
   $('reward').style.transform = 'translate(-50%,' + (40 * m.xp - 40) + 'px)'
   $('hit').style.opacity = String(o.markers ? Math.min(1, m.marker * 13) : 0)
@@ -2085,7 +2110,7 @@ function frame(now: number) {
     lag += dt
     while (lag >= step) {
       m.tick()
-      if(!document.hidden && !m.over && !paused){
+      if(!document.hidden && !m.over && !paused && !m.practiceFill && m.netReady){
         o.wallet.playSeconds+=step
         if((checkpointSeconds+=step)>=30){checkpointSeconds=0;save()}
       }
@@ -2098,7 +2123,7 @@ function frame(now: number) {
     }
     if(!m.reload||!m.player.hp||m.wait||m.over)stopReload()
     if (m.wait || m.over) announce(m,o.commentator===1)
-    if (m.over && !m.hop && !m.horde) {
+    if (m.over && !m.hop && !m.horde && !m.practiceFill) {
       if (m.online) {
         const done = unlink
         unlink = undefined
@@ -2265,6 +2290,12 @@ function frame(now: number) {
             }
           })
         }
+      } else if (m.practiceFill) {
+        document.exitPointerLock?.()
+        panel('results', 'Practice complete',
+          '<p>You ' + m.player.kills + ' – ' + m.actors[1].kills + ' Bot</p>' +
+          '<p>Practice results do not affect your profile.</p>' + button('backPractice','Main menu',true))
+        click('backPractice', () => go('home'))
       } else {
         debrief(true)
       }

@@ -216,3 +216,68 @@ test('duel code and edge location are carried over to the report and scoreboard 
     assert.equal(peers.get(m).region, region === 'MIA' ? region : '')
   }
 })
+
+test('private duel freezes during an outage and resumes on the same round with no held attack', (t) => {
+  t.mock.timers.enable({apis:['setInterval']})
+  const now = t.mock.method(performance,'now',()=>0)
+  const m = new Match(0, 2, false, false)
+  const ch = channel()
+  t.after(connectMatch(m, {channel:ch, map:0, side:0, rival:'other'}, 'local', () => assert.fail()))
+  ch.deliver(['ready'])
+  m.press()
+  assert.equal(m.player.x, m.field.pairs[0].x) // older peer with no lane negotiation
+  const remaining = m.clock
+  now.mock.mockImplementation(()=>2000)
+  t.mock.timers.tick(20)
+  assert.equal(m.netReady, false)
+  assert.equal(m.primary,false)
+  assert.equal(peers.get(m).reconnecting,true)
+  m.tick()
+  assert.equal(m.clock, remaining)
+  ch.deliver(['ping', 3])
+  assert.equal(m.netReady, true)
+  assert.equal(peers.get(m).reconnecting,false)
+  m.tick()
+  assert.ok(m.clock < remaining)
+  assert.equal(m.round,1)
+  assert.equal(m.shots,0)
+})
+test('a departed opponent can be replaced by a clearly local bot without rewards or a live network', async (t) => {
+  const {continueWithBot}=await import('../src/duelFallback.ts')
+  const {settle}=await import('../src/progress.ts')
+  t.mock.timers.enable({apis:['setInterval']})
+  for (const side of [0,1]) {
+    const ch = channel()
+    const m = new Match(0,2,false,false,undefined,8,side)
+    m.restrictDuel(2)
+    let lost=0
+    const stop = connectMatch(m,{side,map:8,channel:ch,rival:'other'},'local',()=>lost++)
+    ch.deliver(['ready',false,1,0,[0,0],1])
+    m.player.kills=5
+    m.actors[1].kills=3
+    m.round=9
+    m.press()
+    ch.deliver(['leave'])
+    assert.equal(lost,1)
+    assert.equal(continueWithBot(m),true)
+    assert.equal(continueWithBot(m),false)
+    assert.equal(m.online,false)
+    assert.equal(m.netHit,undefined)
+    assert.equal(m.utility.send,undefined)
+    assert.equal(m.utility.blast,undefined)
+    assert.equal(peers.has(m),false)
+    assert.equal(m.actors[1].alias,undefined)
+    assert.deepEqual(m.actors.map(a=>a.kills),[5,3])
+    assert.equal(m.slot,1)
+    assert.equal(m.round,9)
+    const b=m.actors[1], start=[b.x,b.z]
+    for(let i=0;i<60;i++)m.tick()
+    assert.notDeepEqual([b.x,b.z],start)
+    m.player.kills=13
+    m.finish()
+    const profile={points:70,passXP:8,season:Date.now()}
+    assert.deepEqual(settle(m,profile),{xp:0,pass:0})
+    assert.equal(profile.points,70)
+    stop()
+  }
+})

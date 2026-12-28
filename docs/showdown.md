@@ -2,7 +2,11 @@
 
 ## Performance
 
-Run `CHROMIUM=/path/to/chromium node tests/crosslineTiming.mjs` from the repository root. The harness accelerates round endings and samples 24 frames per round at full detail. The initial round's largest measured JavaScript frame callback fell from 313.9 ms to 10.8 ms in the comparison runs. The next two rounds of the final sample peaked at 7.6 ms and 21.5 ms. No 4K texture uploads repeated during the three sampled rounds. Other instrumented starts still had spikes. This small sample measures CPU callback cost, including any wait on the renderer, and cannot predict a player's FPS. Chromium used SwiftShader software rendering. Full frame intervals remained slow on that backend.
+Run `CHROMIUM=/path/to/chromium node tests/crosslineTiming.mjs` from the repository root. The harness accelerates round endings and samples 24 frames per round at full detail. The initial round's largest measured JavaScript frame callback fell from 313.9 ms to 10.8 ms in the comparison runs. The next two rounds of that sample peaked at 7.6 ms and 21.5 ms. The repeat on 0.20.1 measured peaks of 6.6, 10.3 and 6.2 ms across the three rounds. Median full frame intervals in that repeat were 499.9, 433.5 and 366.7 ms in software rendering. No 4K texture uploads repeated during the three sampled rounds. Other instrumented starts still had spikes. This small sample measures CPU callback cost, including any wait on the renderer, and cannot predict a player's FPS. Chromium used SwiftShader software rendering. Full frame intervals remained slow on that backend.
+
+## Duel recovery
+
+The 0.20.1 update adds a brief in-session recovery window to private duels. After a full disconnect, choose **Continue with bot** to replay an interrupted round locally or **Main menu** to exit. The practice continuation cannot grant rewards or replace your last completed match. It does not reconnect a player who has closed the game. The spawn checks cover 25 starts on each of nine maps. Older clients retain compatible start positions.
 
 ## Scope and testing
 

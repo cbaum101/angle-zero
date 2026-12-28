@@ -137,6 +137,7 @@ export class Match {
     this.slot=rule-1
     this.fresh()
   }
+  practiceFill = false
   online = false
   relay = false
   ping = 0

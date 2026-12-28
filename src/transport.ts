@@ -1,3 +1,4 @@
+import { duelSpawn } from './duelSpawn.ts'
 import {uniforms,trims,dyeIndex} from './uniforms.ts'
 import { gravity } from './locomotion.ts'
 import type { Match } from './sim'
@@ -30,9 +31,9 @@ export function linkPeer(
   quit: () => void,
   receive: (packet: any[]) => void,
   snapshot: () => unknown[] | undefined,
-  ready?: (vertical: boolean) => void,
+  ready?: (vertical: boolean, lanes: boolean) => void,
 ) {
-  const hello = JSON.stringify(['ready', r.swat === true, 1,r.style??0,[r.uniform??0,r.trim??0],1])
+  const hello = JSON.stringify(['ready', r.swat === true, 1,r.style??0,[r.uniform??0,r.trim??0],1,1])
   const region = r.region && /^[A-Z0-9]{3,5}$/.test(r.region) ? r.region : ''
   const duelCode = r.coop ? undefined : (r.backup ?? (r.channel instanceof Relay ? r.channel : undefined))?.id
   const state = { region,duelCode,rival:r.rival,uniform:0,trim:0,style:0,swat: false, portrait: r.portrait || '', loss: 0, reconnecting: false }
@@ -68,6 +69,7 @@ export function linkPeer(
     }
     r.pc?.close()
     m.netTick = undefined
+    if (started && state.reconnecting) m.netReady = true
     peers.delete(m)
     if (typeof document !== 'undefined') document.getElementById('netWarning')?.remove()
   }
@@ -119,6 +121,12 @@ export function linkPeer(
     }
     if (!Array.isArray(d) || (movement && d[0] !== 'pos')) return
     last = performance.now()
+    if (state.reconnecting && started && !r.coop) {
+      // Process the first reliable event after reconnect with input released.
+      m.clear()
+      m.netReady = true
+      state.reconnecting = false
+    }
     if (d[0] === 'leave') return lost()
     if (d[0] === 'ping' && Number.isFinite(d[1])) return write(JSON.stringify(['pong', d[1]]))
     if (d[0] === 'pong' && probes.delete(d[1])) {
@@ -133,7 +141,7 @@ export function linkPeer(
         state.uniform=dyeIndex(d[4]?.[0],uniforms)
         state.trim=dyeIndex(d[4]?.[1],trims)
         started = m.netReady = true
-        ready?.(d[2] === 1)
+        ready?.(d[2] === 1, d[6] === 1)
         write(hello)
       }
       return
@@ -189,6 +197,12 @@ export function linkPeer(
       if (silence > 18000) return lost()
       if (!m.relay && r.backup && silence > 3200) recover()
       state.reconnecting = silence > 1750
+      if (state.reconnecting && started && !r.coop && m.netReady) {
+        // Keep the transport running while the simulation is stopped. This
+        // prevents hits on a frozen peer and racing the clock during recovery.
+        m.netReady = false
+        m.clear()
+      }
       const text = state.reconnecting
         ? 'Reconnecting…'
         : !m.relay && state.loss >= 6
@@ -290,12 +304,13 @@ export function connectMatch(m: Match, r: Room, name: string, quit: () => void) 
   a.alias = name
   b.alias = r.rival
   const update = smoothRemote(m)
-  let vertical = false
+  let vertical = false, lanes = false
   function reset() {
     update()
 
     m.reset()
-    const pair = m.field.pairs[(m.round - 1) % m.field.pairs.length]
+    // Older peers use the original round index. Both players must agree.
+    const pair = lanes ? duelSpawn(m.field, m.round) : m.field.pairs[(m.round - 1) % m.field.pairs.length]
     const sign = host ? 1 : -1
     const x = sign * pair.x,
       z = sign * pair.z
@@ -394,8 +409,9 @@ export function connectMatch(m: Match, r: Room, name: string, quit: () => void) 
       // Older clients accept only the base pose. Negotiate the extension.
       ...(vertical ? [millimetres(a.vy), a.ladder>=0?2:Number(a.ground)] : []),
     ],
-    (enabled) => {
+    (enabled, rotate) => {
       vertical = enabled
+      lanes = rotate
       reset()
     },
   )
@@ -459,7 +475,7 @@ export class Relay {
         const [ack, batch, pos] = JSON.parse(result.msg)
         this.pending = this.pending.filter(([i]) => i > ack)
         for (const [i, data] of batch)
-          if (i === this.ack + 1) {
+          if (this.readyState === 'open' && i === this.ack + 1) {
             this.ack = i
             this.onmessage?.({ data })
           }
@@ -469,7 +485,8 @@ export class Relay {
         }
       }
     } catch {
-      if (++this.failures >= 11) {
+      // Keep retrying for the same grace period as the peer watchdog.
+      if (++this.failures >= 20) {
         this.onclose?.()
         return
       }

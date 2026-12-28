@@ -2,13 +2,13 @@
 
 <img src="docs/home.jpg" alt="ANGLE ZERO • NOVA versus ROGUE • Tactical browser FPS" width="100%">
 
-**PUBLIC ALPHA  0.20.0** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
+**PUBLIC ALPHA  0.20.1** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
 
 [**Play online**](https://angle-zero.pages.dev)　 ·　 [Controls](#controls)　 ·　 [Run the server](cloud/README.md)　 ·　 [Report a bug](https://github.com/cbaum101/angle-zero/issues/new)
 
 </div>
 
-## 0.20.0 Showdown
+## 0.20.1 Showdown
 
 Try **Showdown** with AWP-only or Desert Eagle-only rules, or pick **Firing Range** for three timed aim drills. For a ranked Bunny Hop time, sign in, finish Highline II and choose **Submit time**. The top ten show each account's fastest submitted run. Finishing earns a level and beating a standing server record earns another, up to the level cap.
 

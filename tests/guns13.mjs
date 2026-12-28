@@ -127,7 +127,7 @@ try {
   for (const [key, img] of Object.entries(results.pics))
     fs.writeFileSync('/tmp/kit-' + key + '.jpg', Buffer.from(img, 'base64'))
   console.log(results.ids, results.animations, errors.slice(0, 4))
-  assert.equal(new Set(results.ids).size, 20)
+  assert.equal(new Set(results.ids).size, 21)
   assert.ok(
     results.animations[0][0] > 0.05 &&
       results.animations[1][1] > 0.07 &&

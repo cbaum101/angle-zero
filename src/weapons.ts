@@ -745,6 +745,45 @@ function knife(id: number, finish: number) {
   }
   return { model: batch(g), blade: batch(blade), handle: batch(handle), mag: undefined, slide: undefined }
 }
+// Tune the factory receiver and moving parts without changing the shader,
+// mesh count or texture bindings. Keep imported normal/ORM values intact.
+// One set per kit serves both the Arsenal and every in-game copy.
+const hardware = new Map<number, Map<string, Paint>>()
+const optic = satin.clone()
+optic.color.setHex(0x163845)
+optic.roughness = .12
+optic.metalness = .36
+optic.envMapIntensity = 1.5
+function issuedFinish(kit: number, part: string) {
+  if (part === 'glass') return optic
+  let stock = hardware.get(kit)
+  if (!stock) {
+    const base = kitPaint(kit)
+    if (!base.roughnessMap) {
+      const polymer = kit === 8 || kit === 1 || kit === 9
+      base.roughness = polymer ? .56 : .425
+      base.metalness = polymer ? .16 : .41
+    }
+    base.envMapIntensity = 1.08
+    stock = new Map([['body', base]])
+    hardware.set(kit, stock)
+  }
+  const cached = stock.get(part)
+  if (cached) return cached
+  const mat = stock.get('body')!.clone()
+  const action = part === 'bolt' || part === 'slide' || part === 'trigger' || part === 'release'
+  const magazine = part === 'mag'
+  // Bluing on the moving steel, darker phosphate on the magazine and
+  // a low-gloss sight housing. Preserve the factory UV set and color map.
+  mat.color.multiplyScalar(action ? 1.11 : magazine ? .82 : .92)
+  mat.envMapIntensity = action ? 1.28 : magazine ? .95 : .8
+  if (!mat.roughnessMap) {
+    mat.roughness = action ? .31 : magazine ? .46 : .54
+    mat.metalness = action ? .68 : magazine ? .39 : .26
+  }
+  stock.set(part, mat)
+  return mat
+}
 function issuedGun(id: string) {
   const model = node(),
     mag = node(model),
@@ -753,9 +792,10 @@ function issuedGun(id: string) {
   for (const part of parts(id)) {
     const kit = kitId(id)
     model.userData.kit = kit
-    const steel = kit !== undefined ? kitPaint(kit) : part.mag ? issuedMag : issuedBase
+    const steel = kit !== undefined ? issuedFinish(kit,part.name ?? 'body') : part.mag ? issuedMag : issuedBase
     const target = part.mag ? mag : part.name === 'slide' ? slide : model
-    const piece = new T.Mesh(part.geometry, part.name === 'glass' ? satin : steel)
+    const piece = new T.Mesh(part.geometry, steel)
+    if (kit !== undefined && part.name !== 'body') piece.userData.detailTrim = true
     piece.name = part.name ?? 'body'
     target.add(piece)
     bounds.union(part.geometry.boundingBox!)
@@ -825,7 +865,8 @@ function coat(model: Group, skin: number, wear: number, seed: number, preview = 
     if (part instanceof T.Mesh && !part.userData.art && !part.material.userData.coating && part.material!==galaxy && !part.material.emissiveIntensity)
       part.userData.detailTrim=true
     if (part instanceof T.Mesh && (part.material === galaxy || part.material.userData.coating))
-      part.material = paint
+      part.material = skin === 0 && model.userData.kit !== undefined && part.userData.detailTrim
+        ? issuedFinish(model.userData.kit,part.name) : paint
   })
 }
 export function showcase(
