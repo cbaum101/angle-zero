@@ -1,0 +1,58 @@
+#utility {
+  position:absolute;bottom:2.2%;left:50%;transform:translateX(-50%);
+  font:700 clamp(10px,1.55vh,18px) var(--type);color:#e9f4f8;
+  letter-spacing:.06em;filter:drop-shadow(0 1px 3px #000b)
+}
+#utility span {display:inline-block;background:#071623bd;padding:.24rem .42rem;border-bottom:2px solid #8ac7dd;margin:0 2px}
+#utility b {color:#f6b865;padding-right:.1rem}
+#utility .spent {opacity:.38;border-color:transparent}
+#dazzled {position:absolute;inset:0;pointer-events:none;background:#e0e8ed;z-index:18}
+#hud.watching #utility,#hud.exploring #utility {display:none}
+#front:before {
+  background:linear-gradient(180deg,#040e1cd4,transparent 23%),
+    radial-gradient(ellipse at 0% 49%,#0a1c2ad1 0%,transparent 50%),
+    linear-gradient(108deg,transparent 65%,#041320be 99%);
+}
+#front:after {
+  opacity:.52; animation:none;
+  background-image:linear-gradient(to right,#aadfff16 1px, transparent 1px),linear-gradient(#aadfff16 1px, transparent 1px);
+  background-size:3.8vw 3.8vw; mask-image:linear-gradient(90deg,black,transparent 40%,transparent 69%,black);
+}
+#menu header {background:linear-gradient(180deg,#060f1cf7,#091622bd);border-bottom:1px solid #8bcfe333}
+#menu header .az {filter:drop-shadow(0 0 .6rem #ee663545)}
+#front .hero,#front #zombies {z-index:1}
+#front .hero h1 {font-size:min(12vh,9.7vw); text-shadow:0 .05em 0 #07152873,0 0 .55em #5fbcf229}
+#front .hero h1 em {background:linear-gradient(#ffb068 8%,#ff7228 67%,#f45411);background-clip:text;color:transparent;text-shadow:none}
+#front #config,#front #duel,#front .queue button:not(.active) {background-color:#0c1c28e6;border-color:#81bcd575}
+#front #config:hover,#front #duel:hover {border-color:#92e7fd;box-shadow:inset 0 0 1rem #50cbfe1e}
+#front #start {position:relative;overflow:hidden;background:linear-gradient(105deg,#ff8a3e,#ff6e26);border-top:1px solid #ffe5c5;color:#0c1620}
+#front #start:hover {background:linear-gradient(105deg,#ffac62,#ff803e)}
+#front #start:before {content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 39%,#fff6 50%,transparent 61%);transform:translateX(-100%)}
+#hub #news {background:linear-gradient(80deg,#0a1a2df7,#0a192bc2 52%,#1e394e4a),url(../assets/rogue.webp) 64% 20%/cover;border-top:2px solid #ff874a}
+#hub #news strong {font-size:clamp(24px,4.25vh,64px);margin-top:.25rem}
+#hub button:not(#news) {border-color:#7ebcdb43;border-left-color:#68bddf;background:linear-gradient(103deg,#0e283af5,#071625d6);letter-spacing:.04em}
+#hub button span {color:#99edff}
+#hub button:not(#news):hover, #hub button:not(#news):focus-visible {border-color:#a5e6ff;background:linear-gradient(103deg,#204660,#102635)}
+#front #zombies {transform:none;border:1px solid #b0df797d;border-left:3px solid #c2f583;bottom:10%}
+.duelRule20 {display:flex;gap:.28rem;margin:.4rem 0}
+#dialog .duelRule20 .pick {justify-content:center;padding:.43rem .18rem;line-height:1.1;font-size:1.03rem;min-height:2rem}
+@media(prefers-reduced-motion:no-preference){
+ #front .hero {animation:reveal20 .32s ease-out both}
+ #hub button {animation:reveal20 .32s ease-out backwards;transition:background .15s,translate .17s,border-color .18s}
+ #hub button:nth-child(2) {animation-delay:45ms}
+ #hub button:nth-child(3) {animation-delay:80ms}
+ #hub button:nth-child(4) {animation-delay:115ms}
+ #hub button:nth-child(5) {animation-delay:150ms}
+ #hub button:nth-child(6) {animation-delay:185ms}
+ #front #start:hover:before,#front #start:focus-visible:before {animation:scan20 .6s ease-in-out}
+ @keyframes reveal20 {from{opacity:0;translate:0 9px}}
+ @keyframes scan20 {to{transform:translateX(100%)}}
+}
+@media(max-height:600px){#front #zombies{bottom:9%}#hub #news strong{font-size:1.85rem}}
+@media(max-aspect-ratio:1/1){#front .hero{top:56%}#hub #news strong{font-size:1.65rem}#front .hero h1{font-size:8.5vw}}
+#front #zombies{bottom:17%}
+#front .queue button.active{border-bottom-color:#ff8e54;background:#1c3546}
+#hud:has(#utility:not([hidden])) #emblem{display:none}
+#hud:has(#utility:not([hidden])) #tip {top:87.5%}
+@media(max-height:600px){#hub{gap:3px}#front #zombies{bottom:16.5%;padding:.45rem .75rem}}
+@media(max-aspect-ratio:1/1){#front #zombies{bottom:16%;padding:.55rem}#front .hero{top:55%}}

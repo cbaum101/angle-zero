@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {style} from './operator'
+import {style,uniform,trim} from './operator'
 import {Swat} from './swat'
 const models=new Map<number,Swat>()
 import { Guard } from './guard'
@@ -198,6 +198,7 @@ export function createLineup(sides: number[], map: number) {
     const angle = Math.atan2(-x, distance)
     if(style && offset===0){
       let operator=models.get(style);if(!operator){operator=new Swat(style);models.set(style,operator)}
+      operator.colors(uniform,trim)
       operator.rest()
       operator.root.position.set(x,0,0)
       operator.root.rotation.y=-.16

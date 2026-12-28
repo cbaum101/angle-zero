@@ -19,10 +19,16 @@ export class Duel {
   sequence = [0, 0]
   last = [0, 0]
   ping = [0, 0]
+  // Last 150 ms at 120 Hz. Store positions only, never health or permissions.
+  poses = [[], []]
   constructor(map, send) {
     this.games = [0, 1].map((side) => new Match(0, 2, false, false, undefined, map, side))
     for (const [side, m] of this.games.entries()) {
       m.online = true
+      m.rewindTarget = () => {
+        const delay = Math.min(18, Math.round(Math.max(0,this.ping[side]) * 0.06))
+        return delay ? this.poses[1-side].at(-delay-1) : undefined
+      }
       m.netHit = (head, amount, slot) => {
         if (this.games.some((g) => g.wait || g.over || !g.player.hp)) return
         m.applyHit(0, head, amount, slot)
@@ -34,6 +40,7 @@ export class Duel {
   }
   sync() {
     const [a, b] = this.games
+    for(const history of this.poses)history.length=0
     b.player.spawn(a.actors[1])
     for (const m of this.games) m.clear()
     this.mirror()
@@ -77,6 +84,12 @@ export class Duel {
     if (a.over) return
     this.tick++
     const prev = a.round
+    if(!a.wait)for(const [side,m] of this.games.entries()){
+      const {x,y,z,eye,shield}=m.player
+      const history=this.poses[side]
+      if(history.length>=19)history.shift()
+      history.push({x,y,z,eye,shield})
+    }
     this.mirror()
     for (const [i, m] of this.games.entries()) if (this.tick - this.last[i] > 60) m.clear()
     // Resolve both views against the same pre-tick geometry. A hit is applied

@@ -136,6 +136,24 @@ function sewTexture(id: number, wear: number, seed: number) {
     rect(trim, 211 + i * 14, 333, 10, 31, 4)
   }
   a.resetTransform()
+  // Perforated knuckle panels and reflective raised stitching on the
+  // finger backs. Bake both into the existing textile, no extra draws.
+  for(let k=0;k<4;k++){
+    const x=171+k*45
+    for(let j=0;j<5;j++) for(let i=0;i<4;i++){
+      rect('#0008',x+3+i*8+(j%2)*2,389+12*j,4,5,2)
+      rect('#fff6',x+3+i*8+(j%2)*2,394+12*j,4,1,0)
+    }
+  }
+  for(const inset of [0,512,1024]){
+    for(const sign of [-1,1]){
+      const x=inset+256+sign*112
+      for(let y=36;y<473;y+=12){
+        rect('#000a',x-2,y,5,10,2)
+        rect(lace,x-1,y,2,7,1)
+      }
+    }
+  }
   abrade(a, wear, seed, true)
   const weave = [0, 1, 0, -1]
   const pixels = a.getImageData(0, 0, c.width, c.height)
@@ -154,7 +172,7 @@ function sewTexture(id: number, wear: number, seed: number) {
   return new T.MeshStandardMaterial({
     map,
     side:T.DoubleSide, vertexColors: true,
-    roughness: 0.73 + 0.067 * wear,
+    roughness: 0.62 + 0.074 * wear,
     metalness: 0.045,
   })
 }
@@ -410,8 +428,8 @@ function skin(shape: Shape, relax: boolean) {
             [x, -16, -29],
             [x, -6, -40],
             [x, 8, -44 - l * 0.45],
-            [x, 26 - i * 2, -43 - l],
-            [x, 43 - i * 4, -41 - l * 1.4],
+            [x, 26 - i * 2, -40 - l],
+            [x, 38 - i * 4, -33 - l * 1.4],
           ],
           11.7 - i * 0.55,
         )

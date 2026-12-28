@@ -214,3 +214,26 @@
 #dialog:has(.finalTime) .runSheet small {
   margin: 0.4rem;
 }
+
+#dialog .runRanks { font-variant-numeric:tabular-nums; }
+.runRanks .rankEntry {
+  align-items:center;display:grid;grid-template-columns:3.5em 1fr auto;
+  background:#ffffff08;color:white;gap:.5em;border-left:2px solid #8292a54a;
+  font-size:1.09rem;font-weight:600;padding:.5em .74em;margin:.22em 0;
+}
+.runRanks .rankEntry[data-place='1'] {color:#ffda78;background:#db9a2a17;border-color:currentColor}
+.runRanks .rankEntry[data-place='2'] {color:#d0dfed;background:#b4cce513;border-color:currentColor}
+.runRanks .rankEntry[data-place='3'] {color:#e69d63;background:#ec8e4610;border-color:currentColor}
+.runRanks strong {letter-spacing:.04em}
+.runRanks .rankHead {background:none;border-color:transparent;text-transform:uppercase;letter-spacing:.1em;font-size:.95rem;color:var(--cool)}
+.runRanks label {margin-inline-start:.6em;font-size:.7em;letter-spacing:.1em;color:var(--cool)}
+#dialog .hopResults {display:grid;grid-template-columns:1fr 1fr;gap:2rem}
+#dialog .hopResults .runSheet {font-size:.94rem;margin-bottom:1rem}
+#dialog .hopResults .finalTime {text-align:left}
+#dialog .hopResults .runRanks {margin-top:.8rem;}
+#dialog .hopResults .runRanks:empty {display:none}
+#dialog .hopResults button {margin:.38rem 0}
+#dialog .hopResults p {margin:.6rem 0}
+#dialog .hopResults .label {margin:.2rem 0}
+#dialog .hopResults #submitState {font-size:.94rem;color:var(--cool)}
+@media(max-width:700px){#dialog .hopResults{grid-template-columns:1fr}}

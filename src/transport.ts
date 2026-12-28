@@ -1,7 +1,10 @@
+import {uniforms,trims,dyeIndex} from './uniforms.ts'
 import { gravity } from './locomotion.ts'
 import type { Match } from './sim'
 export type Room = {
-  style?:number; swat?: boolean
+  rule?:number
+  region?:string
+  uniform?:number; trim?:number; style?:number; swat?: boolean
   coop?: boolean
   portrait?: string
   backup?: Relay
@@ -16,7 +19,7 @@ export type Room = {
 
 export const peers = new WeakMap<
   Match,
-  { style?:number; swat?: boolean; portrait: string; loss: number; reconnecting: boolean }
+  { uniform?:number; trim?:number; style?:number; swat?: boolean; portrait: string; loss: number; reconnecting: boolean; region?:string; duelCode?:string; rival?:string }
 >()
 
 // Use one transport for both game modes. Keep control messages ordered through
@@ -29,8 +32,10 @@ export function linkPeer(
   snapshot: () => unknown[] | undefined,
   ready?: (vertical: boolean) => void,
 ) {
-  const hello = JSON.stringify(['ready', r.swat === true, 1,r.style??0])
-  const state = { style:0,swat: false, portrait: r.portrait || '', loss: 0, reconnecting: false }
+  const hello = JSON.stringify(['ready', r.swat === true, 1,r.style??0,[r.uniform??0,r.trim??0],1])
+  const region = r.region && /^[A-Z0-9]{3,5}$/.test(r.region) ? r.region : ''
+  const duelCode = r.coop ? undefined : (r.backup ?? (r.channel instanceof Relay ? r.channel : undefined))?.id
+  const state = { region,duelCode,rival:r.rival,uniform:0,trim:0,style:0,swat: false, portrait: r.portrait || '', loss: 0, reconnecting: false }
   peers.set(m, state)
   let ch = r.channel!,
     closed = false,
@@ -122,8 +127,11 @@ export function linkPeer(
     }
     if (d[0] === 'ready') {
       if (!started) {
+        m.utility.peer=d[5]===1 && !r.coop
         state.swat = d[1] === true
         state.style = [1,2,3].includes(d[3])?d[3]:Number(state.swat)
+        state.uniform=dyeIndex(d[4]?.[0],uniforms)
+        state.trim=dyeIndex(d[4]?.[1],trims)
         started = m.netReady = true
         ready?.(d[2] === 1)
         write(hello)
@@ -240,7 +248,9 @@ export function smoothRemote(m: Match) {
     const p = target
     if (!p || !b.hp) return
     age += dt
-    const lead = Math.min(age, m.relay ? 0.09 : 0.045)
+    // Extrapolate by a bounded fraction of RTT. Never predict through cover.
+    const transit = Math.min(.05, Math.max(0,m.ping || 0)*.0005)
+    const lead = Math.min(age + transit, m.relay ? 0.1 : 0.06)
     const tx = p.x + p.vx * lead,
       tz = p.z + p.vz * lead
     const field = m.field
@@ -295,6 +305,7 @@ export function connectMatch(m: Match, r: Room, name: string, quit: () => void) 
   function hit(id: number, head: boolean, amount: number, slot: number, rifle?: boolean) {
     if (!a.hp || !b.hp || m.wait || m.over || !m.netReady) return
     if (!Number.isFinite(amount) || amount <= 0 || amount > 500 || ![0, 1, 2].includes(slot)) return
+    if(m.duelRule && slot!==m.duelRule-1)return
     // An acknowledgment can arrive after a weapon switch. Echo the shot-time category.
     m.applyHit(id, head, amount, slot, rifle)
     if (host) link.send(['hit', m.round, 1 - id, head, amount, slot, rifle])
@@ -303,6 +314,12 @@ export function connectMatch(m: Match, r: Room, name: string, quit: () => void) 
     if (host) hit(0, head, n, slot)
     else link.send(['shot', m.round, head, n, slot, slot === 0 && m.loadout[0]?.category === 'Rifles'])
   }
+  m.utility.send=packet=>link.send(['utility',m.round,...packet])
+  if(host)m.utility.blast=(id,n)=>{
+    m.applyHit(id,false,n,4,false)
+    link.send(['blast',m.round,1-id,n])
+  }
+  let lastCut=-Infinity
   m.netRound = () => {
     if (host) {
       link.send(['round', ++m.round])
@@ -321,6 +338,19 @@ export function connectMatch(m: Match, r: Room, name: string, quit: () => void) 
         return
       }
       if (d[1] !== m.round) return
+      if(m.utility.peer && !m.duelRule && !m.wait && b.hp && a.hp) {
+        if(d[0]==='utility'){
+          if(d[2]!==3)m.utility.throw(m,d[2],d.slice(3))
+          else if(m.utility.clouds.length && d.length===6 && d.slice(3).every(Number.isFinite) &&
+                  Math.abs(Math.hypot(d[3],d[4],d[5])-1)<.001 && m.elapsed-lastCut>=.035){
+            lastCut=m.elapsed
+            m.utility.perforate(m,b,d[3],d[4],d[5],m.field.cover(b.x,b.view,b.z,d[3],d[4],d[5]),false)
+          }
+        }
+        if(!host && d[0]==='blast' && (d[2]===0||d[2]===1)&&Number.isInteger(d[3])&&d[3]>0&&d[3]<=95){
+          m.applyHit(d[2],false,d[3],4,false)
+        }
+      }
       if (d[0] === 'shot' && host) hit(1, !!d[2], d[3], d[4], typeof d[5] === 'boolean' ? d[5] : undefined)
       if (d[0] === 'hit' && !host && (d[2] === 0 || d[2] === 1))
         hit(d[2], !!d[3], d[4], d[5], typeof d[6] === 'boolean' ? d[6] : undefined)

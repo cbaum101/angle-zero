@@ -195,10 +195,24 @@ for (const map of [2,3,4,5,6]) test('operator handshake on arena '+map,t=>{
 for(const style of [0,1,2,3]) test('operator style '+style+' reaches peer',t=>{
   t.mock.timers.enable({apis:['setInterval','setTimeout']})
   const ch=channel(), m=new Match(0,0,false,false)
-  t.after(connectMatch(m,{side:0,map:0,channel:ch,rival:'rival',style,swat:style===1},'player',()=>assert.fail()))
+  t.after(connectMatch(m,{side:0,map:0,channel:ch,rival:'rival',style,swat:style===1,uniform:2,trim:4},'player',()=>assert.fail()))
   t.mock.timers.tick(500)
   const hello=ch.messages.find(msg=>msg[0]==='ready')
   assert.equal(hello[3],style)
   ch.deliver(hello)
   assert.equal(peers.get(m).style,style)
+  assert.deepEqual([peers.get(m).uniform,peers.get(m).trim],[2,4])
+})
+
+test('duel code and edge location are carried over to the report and scoreboard UI', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  for (const region of ['MIA', '<bad>']) {
+    const backup = new Relay('FEEDFACE', true, async () => ({}))
+    const m = new Match(0, 0, false, false)
+    const room = { channel: channel(), backup, region, side: 0, map: 0, rival: 'red' }
+    t.after(connectMatch(m, room, 'blue', () => assert.fail()))
+    assert.equal(peers.get(m).duelCode, 'FEEDFACE')
+    assert.equal(peers.get(m).rival, 'red')
+    assert.equal(peers.get(m).region, region === 'MIA' ? region : '')
+  }
 })

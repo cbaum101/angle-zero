@@ -1,4 +1,9 @@
 import schema from './schema.sql'
+function roomMap(id) {
+  if(id>=40 && id<=42)return {map:id-40,coop:true}
+  if(id>=50)return {map:id%10,rule:id>=60?2:1,coop:false}
+  return {map:id>=4?id-2:id%2,coop:id===2||id===3}
+}
 const bootstrap = 'BOOTSTRAP_DIGEST'
 const token = () => crypto.randomUUID() + crypto.randomUUID()
 const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('')
@@ -168,24 +173,47 @@ export default {
         if(user.name!=='dev')return fail(403)
         return json(await q('SELECT (SELECT COUNT(*) FROM az_users) accounts,(SELECT COUNT(DISTINCT name) FROM az_sessions WHERE expires>?) sessions,(SELECT COUNT(*) FROM az_rooms WHERE expires>?) rooms',now,now).first())
       }
+      if ((path === 'highline' || path === 'range') && data.account !== undefined && data.account !== user.name)
+        return fail(401)
+      const drills = ['bullseye', 'tiles', 'sweep']
+      if (path === 'range') {
+        const { drill, shots, hits, centers } = data
+        if (!drills.includes(drill) || ![shots,hits,centers].every(Number.isSafeInteger) ||
+          shots > 300 || shots < hits || hits < 1 || centers < 0 || centers > hits ||
+          (drill !== 'bullseye' && centers !== 0)) return fail()
+        const points = 100 * hits + 50 * centers - 25 * (shots - hits)
+        if (points < 1) return fail()
+        const result = await q(`INSERT INTO az_range(drill,name,points)
+          SELECT ?,name,? FROM az_users WHERE name=? AND temporary=0
+          ON CONFLICT(drill,name) DO UPDATE SET points=excluded.points
+          WHERE excluded.points>az_range.points RETURNING points`,drill,points,user.name).first()
+        return json({ improved: !!result })
+      }
       if (path === 'highline') {
         const {ms,splits}=data
-        if(user.name==='dev' || !Number.isSafeInteger(ms) || ms<30000 ||
+        if(!Number.isSafeInteger(ms) || ms<30000 ||
           !Array.isArray(splits) || splits.length!==10 || splits[9]!==ms ||
           !splits.every((v,i)=>Number.isSafeInteger(v)&&v-(splits[i-1]??0)>=2000)) return fail()
         // Compare and update in one write so concurrent finishes cannot both beat the same time.
         const result=await q(`INSERT INTO az_highline2(name,ms,record)
-          SELECT name,?,COALESCE(? < (SELECT min(ms) FROM az_highline2),0)
+          SELECT name,?,COALESCE(? < (SELECT min(ms) FROM az_highline2 JOIN az_users USING(name) WHERE temporary=0),0)
           FROM az_users WHERE name=? AND temporary=0
           ON CONFLICT(name) DO UPDATE SET ms=excluded.ms,record=excluded.record
           WHERE excluded.ms<az_highline2.ms RETURNING record`,ms,ms,user.name).first()
         return json({record:!!result?.record, improved:!!result})
       }
       if (path === 'boards') {
-        if(data.metric==='highline'){
-          const {results}=await q(`WITH ranked AS (
-            SELECT name,ms/1000.0 score,rank() OVER(ORDER BY ms) rank FROM az_highline2
-          ) SELECT * FROM ranked WHERE rank<=20 OR name=? ORDER BY rank,name`,user.name).all()
+        if (data.metric === 'highline' || drills.includes(data.metric)) {
+          // Only explicit submissions tied to active accounts. Equal results
+          // use a deterministic tiebreak and never expand the table past ten.
+          const highline = data.metric === 'highline'
+          const source = highline ? 'az_highline2' : 'az_range'
+          const order = highline ? 'ms ASC' : 'points DESC'
+          const {results} = await q(`SELECT name,${highline ? 'ms/1000.0' : 'points'} score,
+            row_number() OVER(ORDER BY ${order},name) rank
+            FROM ${source} JOIN az_users USING(name) WHERE temporary=0
+            ${highline ? '' : 'AND drill=?'} ORDER BY ${order},name LIMIT 10`,
+            ...(highline ? [] : [data.metric])).all()
           return json({rows:results})
         }
         // Use a closed list of expressions. Neither the sort nor the JSON
@@ -226,6 +254,36 @@ export default {
       }
       const code = data.code,
         who = user.name
+      if (path === 'report') {
+        const { opponent, reason } = data
+        if (typeof code !== 'string' || !/^[A-F0-9]{8}$/.test(code) ||
+            typeof opponent !== 'string' || !/^[a-z0-9_]{3,18}$/.test(opponent) || opponent === who ||
+            !['cheating','abuse','disruption','profile'].includes(reason)) return fail()
+        // The session determines the reporter. Only the other authenticated
+        // seat in this unexpired, non-co-op room may be reported.
+        const result = await q(`INSERT INTO az_reports(code,reporter,opponent,reason,arena,created)
+          SELECT r.code,?,u.name,?,r.map,? FROM az_rooms r
+          JOIN az_users u ON u.name=? AND u.temporary=0
+          WHERE r.code=? AND r.expires>? AND r.map NOT IN (2,3,40,41,42)
+          AND ((r.host=? AND r.guest=u.name) OR (r.guest=? AND r.host=u.name))
+          ON CONFLICT(code,reporter) DO NOTHING RETURNING id`,
+          who,reason,now,opponent,code,now,who,who).first()
+        if (result) return json({submitted:true})
+        const previous = await q('SELECT id FROM az_reports WHERE code=? AND reporter=? AND opponent=?',
+          code,who,opponent).first()
+        return previous ? json({submitted:false}) : fail(404)
+      }
+      if (path === 'reports' || path === 'review') {
+        if (who !== 'dev') return fail(403)
+        if (path === 'review') {
+          if (!Number.isSafeInteger(data.id) || data.id < 1) return fail()
+          await q('UPDATE az_reports SET reviewed=? WHERE id=? AND reviewed IS NULL',now,data.id).run()
+          return json({reviewed:true})
+        }
+        const {results} = await q(`SELECT id,reporter,opponent,reason,arena,created FROM az_reports
+          WHERE reviewed IS NULL ORDER BY created DESC,id DESC LIMIT 25`).all()
+        return json({rows:results.map(({arena,...row})=>({...row,map:roomMap(arena).map}))})
+      }
       if (path === 'inbox') {
         const rows = await q(
           'SELECT r.host,r.map,r.code FROM az_invites i JOIN az_rooms r ON r.code=i.code WHERE i.recipient=? AND i.expires>? AND r.guest IS NULL ORDER BY i.expires DESC LIMIT 12',
@@ -233,14 +291,14 @@ export default {
           now,
         ).all()
         return json({
-          invites: rows.results.map(({ host, map, code }) => ({ host, map: map>=4?map-2:map%2, coop: map===2||map===3, code })),
+          invites: rows.results.map(({ host, map, code }) => ({ host, ...roomMap(map), code })),
         })
       }
       if (path === 'host') {
         const invite = data.invite || ''
         if (invite && (!/^[a-z0-9_]{3,18}$/.test(invite) || invite === who)) return fail()
         if (invite && !(await q('SELECT name FROM az_users WHERE name=?', invite).first())) return fail(404)
-        if (![0,1,2,3,4,5,6,7].includes(data.map) || (data.coop===true && data.map>1) || typeof data.sdp !== 'string' || data.sdp.length > 18000)
+        if (![0,1,2,3,4,5,6,7,8].includes(data.map) || (data.coop===true && data.map>2) || typeof data.sdp !== 'string' || data.sdp.length > 18000)
           return fail()
         const id = crypto.randomUUID().slice(0, 8).toUpperCase()
         await env.DB.batch([
@@ -251,20 +309,41 @@ export default {
           ),
           q('DELETE FROM az_invites WHERE expires<? OR code IN (SELECT code FROM az_rooms WHERE host=?)',now,who),
           q('DELETE FROM az_rooms WHERE host=? OR expires<?', who, now),
+          q('DELETE FROM az_ballots WHERE expires<?', now),
           q('INSERT INTO az_pipe(code) VALUES(?)', id),
           q(
             'INSERT INTO az_rooms(code,host,map,offer,expires) VALUES(?,?,?,?,?)',
             id,
             who,
-            data.map + (data.coop === true || data.map>=2 ? 2 : 0),
+            data.coop === true ? 40 + data.map : data.rule===1?50+data.map:data.rule===2?60+data.map:data.map + (data.map>=2 ? 2 : 0),
             data.sdp,
             now + 180000,
           ),
           ...(invite ? [q('INSERT INTO az_invites VALUES(?,?,?)', id, invite, now + 180000)] : []),
         ])
-        return json({ code: id })
+        return json({ code: id,region:req.cf?.colo })
       }
       if (!/^[A-F0-9]{8}$/.test(code)) return fail()
+      if (path === 'ballot') {
+        // Vote for one map + rule pairing. The server breaks ties once at room
+        // creation, so re-polling and changing the order of votes cannot reroll it.
+        const { map, rule } = data
+        if (map !== undefined || rule !== undefined) {
+          if (!Number.isInteger(map) || map < 0 || map > 8 || ![0,1,2].includes(rule)) return fail()
+          const choice=rule*10+map
+          await q(`UPDATE az_ballots SET
+            a=CASE WHEN host=? THEN COALESCE(a,?) ELSE a END,
+            b=CASE WHEN guest=? THEN COALESCE(b,?) ELSE b END
+            WHERE code=? AND expires>? AND (host=? OR guest=?)`,
+            who,choice,who,choice,code,now,who,who).run()
+        }
+        const row=await q(`SELECT host,a,b,tiebreak FROM az_ballots
+          WHERE code=? AND expires>? AND (host=? OR guest=?)`,code,now,who,who).first()
+        if (!row) return fail(404)
+        const mine=row.host===who?row.a:row.b
+        if (row.a===null || row.b===null) return json({mine})
+        return json({mine,other:row.host===who?row.b:row.a,winner:row.tiebreak?row.a:row.b})
+      }
       if (path === 'offer') {
         const r = await q(
           'SELECT host,map,offer FROM az_rooms WHERE code=? AND host<>? AND guest IS NULL AND expires>? AND NOT EXISTS (SELECT 1 FROM az_invites i WHERE i.code=az_rooms.code AND i.recipient<>?)',
@@ -273,7 +352,7 @@ export default {
           now,
           who,
         ).first()
-        return r ? json({ ...r, map: r.map>=4?r.map-2:r.map%2, coop: r.map===2||r.map===3 }) : fail(404)
+        return r ? json({ ...r, ...roomMap(r.map),region:req.cf?.colo }) : fail(404)
       }
       if (path === 'join' && typeof data.sdp === 'string' && data.sdp.length < 18000) {
         const r = await q(
@@ -286,6 +365,11 @@ export default {
           who,
         ).run()
         if (!r.meta.changes) return fail(409)
+        // The relay disconnects after four seconds. Keep a short-lived ballot
+        // available to the two original duel participants after disconnect.
+        await q(`INSERT OR REPLACE INTO az_ballots(code,host,guest,tiebreak,expires)
+          SELECT code,host,guest,random() & 1,expires FROM az_rooms
+          WHERE code=? AND guest=? AND map NOT IN (2,3,40,41,42)`,code,who).run()
         const player = await q(
           "SELECT json_extract(u.profile,'$.avatar') AS portrait FROM az_users u JOIN az_rooms r ON u.name=r.host WHERE r.code=?",
           code,
@@ -308,6 +392,8 @@ export default {
           who,
           who,
         ).run()
+        await q('UPDATE az_ballots SET expires=min(expires,?) WHERE code=? AND (host=? OR guest=?)',
+          now+180000,code,who,who).run()
         await q('DELETE FROM az_rooms WHERE code=? AND (host=? OR guest=?)', code, who, who).run()
         return json({})
       }

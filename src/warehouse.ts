@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { depotBoxes, shops } from './depot'
+import { survivalGeometry, shopsAt, perks } from './depot'
 import { fitSun, finish } from './surface'
 
 const pi = Math.PI,
@@ -23,7 +23,13 @@ function map(ctx: CanvasRenderingContext2D) {
   t.wrapS = t.wrapT = T.RepeatWrapping
   return t
 }
-export function buildWarehouse(world: T.Scene) {
+export function updateCrate(world: T.Scene, phase: number) {
+  const lid = world.userData.crateLid
+  if (lid) lid.rotation.x = phase * 1.38
+}
+export function buildWarehouse(world: T.Scene, site = 0) {
+  const depotBoxes = survivalGeometry[site],
+    shops = shopsAt(site)
   let seed = 96171
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   world.background = new T.Color(0x71849b)
@@ -80,7 +86,7 @@ export function buildWarehouse(world: T.Scene) {
         (Math.abs(n.getX(i)) > 0.7 ? zz : xx) * 0.35,
         (Math.abs(n.getY(i)) > 0.7 ? zz : yy) * 0.35,
       )
-      const shade = mode === 2 ? 1 : (0.64 + 0.36 * Math.min(1, yy * 2.1)) * (zz < 7 ? 0.79 : 1)
+      const shade = mode === 2 ? 1 : (0.64 + 0.36 * Math.min(1, yy * 2.1)) * (site === 0 && zz < 7 ? 0.79 : 1)
       colors.set([c.r * shade, c.g * shade, c.b * shade], 3 * i)
     }
     g.setAttribute('color', new T.BufferAttribute(colors, 3))
@@ -113,6 +119,15 @@ export function buildWarehouse(world: T.Scene) {
       mode,
     )
   }
+  // Reuse one drawing surface. Bake each distinct label once and combine
+  // static panels so the four perk machines do not need 11 more draws.
+  const sheet = canvas(2048, 2048)
+  const labelCanvas = canvas(768, 256)
+  const labels = new Map<string, { u: number; v: number; w: number; h: number }>()
+  const signs: T.BufferGeometry[] = []
+  let col = 0,
+    row = 0,
+    rowHeight = 0
   function sign(
     x: number,
     y: number,
@@ -124,37 +139,52 @@ export function buildWarehouse(world: T.Scene) {
     color = '#ffbb55',
     gun = '',
   ) {
-    const ctx = canvas(768, 256)
-    ctx.fillStyle = '#111d27'
-    ctx.fillRect(0, 0, 768, 256)
-    ctx.strokeStyle = ctx.fillStyle = color
-    ctx.lineWidth = 6
-    ctx.strokeRect(7, 7, 754, 242)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = '900 ' + (gun ? 58 : 149) + 'px sans-serif'
-    ctx.fillText(text, 384, gun ? 205 : 134, 710)
-    if (gun) {
-      const designs: Record<string, string> = {
-        rif_ak47:
-          'M138 72H200L208 45H216V66H312L325 50H457L477 69L620 85V134L505 97H444L462 149H432L412 97H392Q382 139 353 163L316 148Q343 124 347 96H312V86H138Z',
-        shot_nova:
-          'M108 56H390V49H478V61H508L647 96V147L516 100H457L478 143H447L423 98H339V112H201V87H121V74H108Z',
-        mach_m249:
-          'M108 67H208V47H286L309 29H427V45H490V58L637 79V127L502 89H460L470 145H438L414 88H386V152H291V88H108Z',
-        smg_mp5sd:
-          'M147 60H260V51H310V34H329V48H468V38H485V58H567L605 67V129H581L565 84H475L493 140H456L441 85H383Q382 124 397 149H367Q348 122 349 85H147Z',
+    const key = [text, color, gun].join('/')
+    let rect = labels.get(key)
+    if (!rect) {
+      const ctx = labelCanvas
+      ctx.fillStyle = '#111d27'
+      ctx.fillRect(0, 0, 768, 256)
+      ctx.strokeStyle = ctx.fillStyle = color
+      ctx.lineWidth = 6
+      ctx.strokeRect(7, 7, 754, 242)
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.font = '900 ' + (gun ? 58 : 149) + 'px sans-serif'
+      ctx.fillText(text, 384, gun ? 205 : 134, 710)
+      if (gun) {
+        const designs: Record<string, string> = {
+          rif_ak47:
+            'M138 72H200L208 45H216V66H312L325 50H457L477 69L620 85V134L505 97H444L462 149H432L412 97H392Q382 139 353 163L316 148Q343 124 347 96H312V86H138Z',
+          shot_nova:
+            'M108 56H390V49H478V61H508L647 96V147L516 100H457L478 143H447L423 98H339V112H201V87H121V74H108Z',
+          mach_m249:
+            'M108 67H208V47H286L309 29H427V45H490V58L637 79V127L502 89H460L470 145H438L414 88H386V152H291V88H108Z',
+          smg_mp5sd:
+            'M147 60H260V51H310V34H329V48H468V38H485V58H567L605 67V129H581L565 84H475L493 140H456L441 85H383Q382 124 397 149H367Q348 122 349 85H147Z',
+        }
+        ctx.lineJoin = 'round'
+        ctx.stroke(new Path2D(designs[gun]))
       }
-      ctx.lineJoin = 'round'
-      ctx.stroke(new Path2D(designs[gun]))
+      const width = gun ? 768 : w >= 2 ? 510 : 330
+      const height = width / 3
+      if (col + width + 8 > sheet.canvas.width) {
+        col = 0
+        row += rowHeight
+        rowHeight = 0
+      }
+      if (row + height + 8 > sheet.canvas.height) throw new Error('Zombies sign sheet overflow')
+      rect = { u: col + 4, v: row + 4, w: width, h: height }
+      sheet.drawImage(ctx.canvas, rect.u, rect.v, width, height)
+      labels.set(key, rect)
+      col += width + 8
+      rowHeight = Math.max(rowHeight, height + 8)
     }
-    const mesh = new T.Mesh(
-      new T.PlaneGeometry(w, h),
-      new T.MeshBasicMaterial({ map: map(ctx), toneMapped: false }),
-    )
-    mesh.position.set(x, y, z)
-    mesh.rotation.y = yaw
-    world.add(mesh)
+    const g = new T.PlaneGeometry(w, h).rotateY(yaw).translate(x, y, z)
+    const uv = g.attributes.uv
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, rect.u + uv.getX(i) * rect.w, rect.v + (1 - uv.getY(i)) * rect.h)
+    signs.push(g)
   }
   // A single floor atlas bakes occlusion and work-light spill into the traffic lanes.
   const floor = canvas(1536, 1872)
@@ -204,73 +234,244 @@ export function buildWarehouse(world: T.Scene) {
   )
   slab.receiveShadow = true
   world.add(slab)
-  // Concrete dado, high factory glazing, ribs, cargo doors and a loading apron.
-  for (const s of [-1, 1]) {
-    box(s * 18.16, 4, -7.5, 0.32, 8, 29, 0x849198, 1)
-    box(s * 18.19, 2.1, 14.5, 0.38, 4.2, 15, 0x666a72, 1)
-    box(s * 17.99, 1.12, -7.5, 0.025, 2.24, 29, 0x3d636b, 1)
-    box(s * 17.96, 2.27, -7.5, 0.04, 0.105, 29, yellow, 1)
-    for (let z = -21; z <= 6; z += 3) {
-      box(s * 17.93, 5.68, z, 0.08, 1.91, 2.75, 0x819fae, 2)
-      for (let k = -1; k <= 1; k++) box(s * 17.85, 5.68, z + k * 0.87, 0.07, 2.02, 0.045, iron, 1)
-      box(s * 17.79, 5.64, z, 0.1, 0.057, 3, iron, 1)
-      box(s * 17.88, 3.95, z + 1.45, 0.21, 7.9, 0.16, steel)
-    }
-    box(0, s < 0 ? 4 : 2.1, s * 22.2, 36, s < 0 ? 8 : 4.2, 0.4, 0x76828a, 1)
-    for (let x = -16; x <= 16; x += 4) {
-      box(x, 2, s * 21.95, 0.23, 4, 0.17, steel)
-      box(x, 0.76, s * 21.86, 0.25, 1.52, 0.1, yellow)
-    }
-    for (const z of [-16, -5, 4]) {
-      pipe(s * 17.77, 3.66, z, 0.11, 3.8, red, 'z')
-      for (let i = -1; i <= 1; i++) pipe(s * 17.77, 3.66, z + i, 0.134, 0.07, steel, 'z')
-    }
-    for (const x of [9 * s]) {
-      box(x, 6.2, 7, 6, 3.6, 0.4, steel)
-      for (let i = 0; i < 18; i++) box(x, 4.5 + i * 0.19, 7, 5.98, 0.11, 0.46, 0x66717a)
-      for (const dir of [-1, 1]) {
-        sign(
-          x,
-          5.23,
-          7 + dir * 0.25,
-          3.6,
-          0.77,
-          dir === 1 ? 0 : pi,
-          dir === 1 ? 'RECEIVING' : 'YARD   ' + (s === 1 ? '02' : '01'),
-        )
-        box(x, 4.31, 7 + dir * 0.2, 5.8, 0.064, 0.09, 0xff7136, 2)
-        box(x + dir * 3.06, 2.16, 7, 0.18, 4.32, 0.56, yellow)
-        for (let i = 0; i < 8; i++) box(x + dir * 3.06, 0.25 + i * 0.5, 7, 0.185, 0.21, 0.57, iron)
+  if (site === 1) {
+    world.background = new T.Color(0xf3c49e)
+    world.fog = new T.FogExp2(0xd5b59e, 0.021)
+    sun.position.set(-14, 17, 18)
+    // Concrete curbs frame the crosswalks, with low picket fences and power lines.
+    for (const s of [-1, 1]) {
+      box(0, 0.95, s * 22.14, 36, 1.9, 0.28, 0xaea38c, 1)
+      box(s * 18.14, 0.95, 0, 0.28, 1.9, 44, 0xaea38c, 1)
+      for (let z = -21; z <= 21; z += 0.55) box(s * 18.14, 2, z, 0.15, 0.64, 0.46, 0xe4d6b0, 1)
+      for (let x = -17; x <= 17; x += 0.55) box(x, 2, s * 22.14, 0.46, 0.64, 0.15, 0xe4d6b0, 1)
+      for (let i = 0; i < 9; i++) {
+        const z = i * 6 - 24,
+          h = 3 + rand() * 6
+        box(s * 25, h / 2, z, 6, h, 5, i % 2 ? 0x9d8362 : 0x768183, 1)
+        box(z, h / 2, s * 27, 5, h, 6, i % 2 ? 0xb58773 : 0x798f89, 1)
+        if (i % 3 === 0) {
+          pipe(s * 18.6, 4, z, 0.14, 8, 0x7e5637)
+          box(s * 18.6, 7.9, z, 2.5, 0.16, 0.2, iron)
+        }
+      }
+      for (let k = 0; k < 3; k++) pipe(s * 18.6 + k - 0.9, 7.97, 0, 0.022, 50, iron, 'z')
+      for (let z = -18; z < 19; z += 3) box(s * 3, 0.009, z, 0.12, 0.012, 1.55, yellow)
+      // Desert silhouettes outside the playable area.
+      for (let k = 0; k < 24; k++) {
+        const x = s * (22 + rand() * 33),
+          z = rand() * 78 - 39,
+          h = 4 + rand() * 16
+        put(new T.ConeGeometry(11, h, 7), 0xa98871, x, h / 2, z, 0, rand(), 0, 1)
       }
     }
-    for (let i = 0; i < 10; i++) {
-      const h = 4 + rand() * 9
-      box(s * (24 + rand() * 6), h / 2, 9 + i * 2.9, 5, h, 7, 0x455866, 1)
-      box(-23 + i * 5, h / 2, 31 + rand() * 4, 5.3, h, 5, 0x39495e, 1)
+    sign(0, 3.42, -21.8, 5, 0.99, 0, 'CHANNEL  09', '#e9ffcb')
+    box(0, 3.42, -22, 5.3, 1.2, 0.36, iron)
+    for (const x of [-1.98, 1.98]) pipe(x, 2, -22, 0.1, 4, iron)
+  } else if (site === 2) {
+    world.background = new T.Color(0x28343b)
+    world.fog = new T.FogExp2(0x28343b, 0.034)
+    for (const side of [-1, 1]) {
+      box(side * 18.15, 2.5, 0, 0.3, 5, 44, 0x656d63, 1)
+      box(0, 2.5, side * 22.15, 36, 5, 0.3, 0x656d63, 1)
+      for (let i = -21; i <= 21; i += 3) box(side * 17.95, 2.5, i, 0.1, 5, 0.19, steel, 1)
+      for (let i = -17; i <= 17; i += 3) box(i, 2.5, side * 21.95, 0.19, 5, 0.1, steel, 1)
+      for (let x = 0; x < 3; x++)
+        pipe(side * (4 + x * 0.44), 4.6, 0, 0.135, 44, x === 0 ? red : steel, 'z', 1)
     }
-    pipe(s * 11, 10, 30, 0.59, 20, 0x5a5c61, 'y', 1)
-    for (let j = 0; j < 4; j++) pipe(s * 11, 19 - j * 1.2, 30, 0.61, 0.57, red, 'y', 1)
-    box(s * 9, 2.1, -21.9, 6.1, 4.2, 0.15, steel)
-    for (let j = 0; j < 20; j++) box(s * 9, 0.13 + j * 0.2, -21.79, 5.91, 0.096, 0.14, 0x75858c)
-    sign(s * 9, 5, -21.7, 4.7, 1.18, 0, s < 0 ? 'A   /   01' : 'B   /   02')
-  }
-  sign(0, 4, -21.65, 6.1, 1.4, 0, 'OVERDRIVE', '#efaaff')
-  sign(0, 3.4, 21.92, 5, 1, pi, 'NO EXIT', '#ff775f')
-  for (let z = -21; z < 8; z += 4.5) {
-    box(0, 7.92, z, 36, 0.17, 4.52, 0x35404a, 1)
-    for (const y of [6.44, 7.61]) box(0, y, z, 36, 0.14, 0.19, steel, 1)
-    for (let i = 0; i < 24; i++)
-      box(-17.25 + i * 1.5, 7.02, z, 1.89, 0.093, 0.092, steel, 1, (i % 2 === 0 ? 1 : -1) * 0.67)
-    for (const x of [-13, 0, 13]) {
-      box(x, 6.19, z, 3.42, 0.24, 0.68, iron, 1)
-      for (const s of [-1, 1]) box(x, 6.03, z + s * 0.19, 3.18, 0.088, 0.115, 0xb7edff, 2)
+    box(0, 5.11, 0, 36, 0.22, 44, 0x47505a, 1)
+    for (let z = -20; z <= 20; z += 5) {
+      box(0, 4.68, z, 36, 0.6, 0.3, 0x414649, 1)
+      for (const x of [-13, 0, 13]) {
+        box(x, 4.28, z, 2.55, 0.18, 0.62, iron, 1)
+        box(x, 4.16, z, 2.27, 0.09, 0.43, z % 10 === 0 ? 0xffc979 : 0x90f3ff, 2)
+      }
     }
+    sign(0, 3.95, -21.8, 5, 0.82, 0, 'SHELTER   6', '#efba76')
+    sign(0, 3.95, 21.8, 5, 0.82, pi, 'EXIT  LOCKED', '#f25e2a')
+  } else {
+    // Concrete dado, high factory glazing, ribs, cargo doors and a loading apron.
+    for (const s of [-1, 1]) {
+      box(s * 18.16, 4, -7.5, 0.32, 8, 29, 0x849198, 1)
+      box(s * 18.19, 2.1, 14.5, 0.38, 4.2, 15, 0x666a72, 1)
+      box(s * 17.99, 1.12, -7.5, 0.025, 2.24, 29, 0x3d636b, 1)
+      box(s * 17.96, 2.27, -7.5, 0.04, 0.105, 29, yellow, 1)
+      for (let z = -21; z <= 6; z += 3) {
+        box(s * 17.93, 5.68, z, 0.08, 1.91, 2.75, 0x819fae, 2)
+        for (let k = -1; k <= 1; k++) box(s * 17.85, 5.68, z + k * 0.87, 0.07, 2.02, 0.045, iron, 1)
+        box(s * 17.79, 5.64, z, 0.1, 0.057, 3, iron, 1)
+        box(s * 17.88, 3.95, z + 1.45, 0.21, 7.9, 0.16, steel)
+      }
+      box(0, s < 0 ? 4 : 2.1, s * 22.2, 36, s < 0 ? 8 : 4.2, 0.4, 0x76828a, 1)
+      for (let x = -16; x <= 16; x += 4) {
+        box(x, 2, s * 21.95, 0.23, 4, 0.17, steel)
+        box(x, 0.76, s * 21.86, 0.25, 1.52, 0.1, yellow)
+      }
+      for (const z of [-16, -5, 4]) {
+        pipe(s * 17.77, 3.66, z, 0.11, 3.8, red, 'z')
+        for (let i = -1; i <= 1; i++) pipe(s * 17.77, 3.66, z + i, 0.134, 0.07, steel, 'z')
+      }
+      for (const x of [9 * s]) {
+        box(x, 6.2, 7, 6, 3.6, 0.4, steel)
+        for (let i = 0; i < 18; i++) box(x, 4.5 + i * 0.19, 7, 5.98, 0.11, 0.46, 0x66717a)
+        for (const dir of [-1, 1]) {
+          sign(
+            x,
+            5.23,
+            7 + dir * 0.25,
+            3.6,
+            0.77,
+            dir === 1 ? 0 : pi,
+            dir === 1 ? 'RECEIVING' : 'YARD   ' + (s === 1 ? '02' : '01'),
+          )
+          box(x, 4.31, 7 + dir * 0.2, 5.8, 0.064, 0.09, 0xff7136, 2)
+          box(x + dir * 3.06, 2.16, 7, 0.18, 4.32, 0.56, yellow)
+          for (let i = 0; i < 8; i++) box(x + dir * 3.06, 0.25 + i * 0.5, 7, 0.185, 0.21, 0.57, iron)
+        }
+      }
+      for (let i = 0; i < 10; i++) {
+        const h = 4 + rand() * 9
+        box(s * (24 + rand() * 6), h / 2, 9 + i * 2.9, 5, h, 7, 0x455866, 1)
+        box(-23 + i * 5, h / 2, 31 + rand() * 4, 5.3, h, 5, 0x39495e, 1)
+      }
+      pipe(s * 11, 10, 30, 0.59, 20, 0x5a5c61, 'y', 1)
+      for (let j = 0; j < 4; j++) pipe(s * 11, 19 - j * 1.2, 30, 0.61, 0.57, red, 'y', 1)
+      box(s * 9, 2.1, -21.9, 6.1, 4.2, 0.15, steel)
+      for (let j = 0; j < 20; j++) box(s * 9, 0.13 + j * 0.2, -21.79, 5.91, 0.096, 0.14, 0x75858c)
+      sign(s * 9, 5, -21.7, 4.7, 1.18, 0, s < 0 ? 'A   /   01' : 'B   /   02')
+    }
+    sign(0, 4, -21.65, 6.1, 1.4, 0, 'OVERDRIVE', '#efaaff')
+    sign(0, 3.4, 21.92, 5, 1, pi, 'NO EXIT', '#ff775f')
+    for (let z = -21; z < 8; z += 4.5) {
+      box(0, 7.92, z, 36, 0.17, 4.52, 0x35404a, 1)
+      for (const y of [6.44, 7.61]) box(0, y, z, 36, 0.14, 0.19, steel, 1)
+      for (let i = 0; i < 24; i++)
+        box(-17.25 + i * 1.5, 7.02, z, 1.89, 0.093, 0.092, steel, 1, (i % 2 === 0 ? 1 : -1) * 0.67)
+      for (const x of [-13, 0, 13]) {
+        box(x, 6.19, z, 3.42, 0.24, 0.68, iron, 1)
+        for (const s of [-1, 1]) box(x, 6.03, z + s * 0.19, 3.18, 0.088, 0.115, 0xb7edff, 2)
+      }
+    }
+    for (const x of [-16, -8, 8, 16]) pipe(x, 6.81, -7.5, 0.11, 29, red, 'z', 1)
   }
-  for (const x of [-16, -8, 8, 16]) pipe(x, 6.81, -7.5, 0.11, 29, red, 'z', 1)
   // Industrial props use the exact extents of the collision solids.
   for (const { x, z, w, h, d, kind } of depotBoxes) {
     if (kind === 'generator') continue
-    if (kind === 'wall') {
+    if (kind === 'house') {
+      const paint = x < 0 ? 0x42a398 : 0xf1ab51
+      box(x, h / 2, z, w, h, d, paint)
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 28; j++)
+          box(x, 0.21 + j * 0.198, z + side * (d / 2 + 0.01), w, 0.024, 0.043, 0x736d57)
+        for (let j = 0; j < 2; j++)
+          for (const dx of [-2.54, 2.54]) {
+            const y = 1.53 + j * 2.62,
+              t = z + side * (d / 2 + 0.04)
+            box(x + dx, y, t, 1.84, 1.55, 0.12, white)
+            box(x + dx, y, t + side * 0.07, 1.63, 1.34, 0.05, 0x386577)
+            box(x + dx, y, t + side * 0.11, 0.047, 1.34, 0.05, white)
+            box(x + dx, y, t + side * 0.11, 1.64, 0.055, 0.05, white)
+            box(x + dx, y - 0.72, t + side * 0.12, 2, 0.09, 0.29, white)
+          }
+        box(x, 1.2, z + side * (d / 2 + 0.1), 1.54, 2.4, 0.2, 0x8b5136)
+        box(x, 1.64, z + side * (d / 2 + 0.21), 0.97, 0.8, 0.04, 0x182629)
+        pipe(x + 0.52, 1.1, z + side * (d / 2 + 0.28), 0.075, 0.14, yellow, 'z')
+        box(x, 2.72, z + side * (d / 2 + 0.39), 2.8, 0.15, 0.86, white)
+        box(x + side * 2.06, 6.33, z, 4.69, 0.26, 8.6, 0x764738, 0, -side * 0.3)
+        for (const dz of [-2.4, 2.4])
+          for (const y of [1.6, 4.22]) {
+            box(x + side * 4.02, y, z + dz, 0.12, 1.58, 1.68, white)
+            box(x + side * 4.11, y, z + dz, 0.08, 1.41, 1.48, 0x224358)
+          }
+        box(x + side * (w / 2 - 0.1), 2.8, z, 0.22, 5.62, d + 0.15, 0xdbbf88)
+      }
+      box(x, 5.87, z, 6.97, 0.64, 7.96, paint)
+      box(x, 6.27, z, 3.94, 0.52, 7.95, paint)
+      box(x, 6.67, z, 1.67, 0.3, 7.95, paint)
+      box(x + 2.35, 6.42, z - 1, 0.73, 2.24, 0.78, 0xb66547)
+    } else if (kind === 'bus') {
+      box(x, 1.81, z, w, 2.64, d, 0xe1a133)
+      box(x, 3.15, z, w - 0.12, 0.1, d - 0.13, 0xfae2b4)
+      for (const side of [-1, 1]) {
+        const t = z + (side * d) / 2
+        for (let i = 0; i < Math.floor(w); i++) box(x - w / 2 + 0.7 + i, 2.44, t, 0.83, 0.94, 0.09, 0x253d42)
+        for (const y of [0.75, 1.32, 1.76]) box(x, y, t, w, 0.1, 0.08, iron)
+        box(x + (side * w) / 2, 2.31, z, 0.106, 1.23, 2.4, 0x26323a)
+        box(x + (side * w) / 2, 0.66, z, 0.18, 0.4, d, steel)
+        for (const k of [-1, 1]) {
+          const tx = x + k * (w / 2 - 1.37)
+          pipe(tx, 0.54, t, 0.55, 0.2, 0x171f22, 'z')
+          pipe(tx, 0.54, t + side * 0.12, 0.29, 0.06, steel, 'z')
+          pipe(x + side * (w / 2 + 0.08), 1.26, z + k * 0.9, 0.16, 0.075, 0xffd692, 'x', 2)
+        }
+      }
+    } else if (kind === 'concrete') {
+      box(x, h / 2, z, w, h, d, 0x9b977f)
+      box(x, 0.83, z, w + 0.04, 1.66, d + 0.04, 0x4a5d54)
+      box(x, 1.65, z, w + 0.066, 0.1, d + 0.066, 0xd28532)
+      for (const k of [-1, 1]) {
+        box(x + (k * (w - 0.25)) / 2, 2.5, z, 0.26, 5, d + 0.08, 0x5a5d53)
+        box(x, 3.75, z + (k * d) / 2, Math.min(w, 2.65), 0.33, 0.14, iron)
+        box(x, 3.75, z + k * (d / 2 + 0.089), Math.min(w, 2.32), 0.15, 0.052, 0xf4cf7e, 2)
+      }
+    } else if (kind === 'soda') {
+      const perk = perks.find((p) => p.x === x)!
+      box(x, 1.02, z, w, 2.04, d, perk.tint)
+      box(x, 1.97, z, w + 0.03, 0.16, d + 0.04, white)
+      box(x, 0.14, z, w + 0.05, 0.28, d + 0.04, iron)
+      box(x, 0.85, z + 0.51, 0.73, 0.71, 0.085, iron)
+      box(x, 0.55, z + 0.56, 0.85, 0.084, 0.24, steel)
+      box(x, 1.1, z + 0.564, 0.29, 0.11, 0.076, 0xffd687, 2)
+      for (const k of [-1, 1]) {
+        box(x + k * 0.551, 1.02, z + 0.51, 0.038, 1.72, 0.046, white)
+        pipe(x + k * 0.43, 1.27, z + 0.545, 0.053, 0.086, cyan, 'z', 2)
+      }
+      for (let j = 0; j < 4; j++) box(x, 0.27 + j * 0.041, z + 0.51, 0.48, 0.023, 0.02, iron)
+      pipe(x, 2.24, z, 0.36, 0.21, white, 'z')
+      pipe(x, 2.24, z + 0.115, 0.295, 0.029, perk.tint, 'z', 2)
+      sign(x, 2.24, z + 0.136, 0.37, 0.21, 0, perk.label[0], '#ffffff')
+      sign(x, 1.64, z + 0.53, 1, 0.34, 0, perk.label, '#fff4d2')
+      if (perk.id !== 'revive') sign(x, 0.84, z + 0.564, 0.56, 0.25, 0, '$' + perk.price, '#fff2d2')
+    } else if (kind === 'box') {
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 2; j++) {
+          box(x + side * 0.98, 0.16 + j * 0.27, z, 0.51, 0.26, 1.02, 0x757870)
+          for (const p of [-1, 1])
+            box(x + side * 0.98 + p * 0.105, 0.16 + j * 0.27, z - 0.52, 0.16, 0.16, 0.03, 0x353332)
+        }
+      }
+      for (let j = 0; j < 3; j++) box(x, 0.59 + j * 0.14, z, w, 0.13, d, 0x92663d)
+      box(x, 0.944, z, w - 0.16, 0.015, d - 0.16, 0xffc43b, 2)
+      for (const dx of [-1.26, -0.78, 0.78, 1.26]) {
+        box(x + dx, 0.78, z, 0.1, 0.51, d + 0.03, iron)
+        for (const dy of [0.63, 0.88]) pipe(x + dx, dy, z - d / 2 - 0.02, 0.024, 0.032, white, 'z')
+      }
+      const lid = new T.Group()
+      lid.position.set(x, 1, z + d / 2)
+      const planks = new T.Mesh(
+        new T.BoxGeometry(w, 0.12, d),
+        new T.MeshStandardMaterial({ color: 0x8e633d, map: tex, roughness: 0.84 }),
+      )
+      planks.position.z = -d / 2
+      lid.add(planks)
+      const ctx = canvas(512, 192)
+      ctx.clearRect(0, 0, 512, 192)
+      ctx.font = 'bold 172px Georgia'
+      ctx.fillStyle = '#ffe28c'
+      ctx.shadowColor = '#ffc84c'
+      ctx.shadowBlur = 15
+      ctx.textAlign = 'center'
+      for (const u of [118, 394]) ctx.fillText('?', u, 154)
+      const marks = new T.Mesh(
+        new T.PlaneGeometry(w, d),
+        new T.MeshBasicMaterial({ map: map(ctx), transparent: true, depthWrite: false, toneMapped: false }),
+      )
+      marks.position.set(0, 0.063, -d / 2)
+      marks.rotation.set(-pi / 2, 0, pi)
+      lid.add(marks)
+      world.userData.crateLid = lid
+      world.add(lid)
+      sign(x, 0.77, z - 0.65, 1, 0.27, pi, '?   $950   ?', '#ffda79')
+    } else if (kind === 'wall') {
       box(x, h / 2, z, w, h, d, 0x75828b, 1)
       box(x, 1.11, z, w, 2.22, d + 0.025, 0x375766, 1)
       for (let u = 0.2; u < w; u += 0.4) box(x - w / 2 + u, 5.17, z, 0.068, 5.62, d + 0.056, steel, 1)
@@ -310,29 +511,35 @@ export function buildWarehouse(world: T.Scene) {
       }
       sign(x, h * 0.56, z + d / 2 + 0.01, 0.91, 0.33, 0, 'CARGO')
     } else if (kind === 'forge') {
-      box(x, 1.12, z, w, 2.24, d, iron)
-      box(x, 1.17, z + 0.81, 2.11, 1.23, 0.048, 0x593879)
-      for (const s of [-1, 1]) {
-        box(x + s * 1.16, 1.2, z, 0.25, h, d + 0.14, 0x775883)
-        box(x + s * 1.16, 1.27, z + 0.883, 0.077, 2, 0.036, 0xec85ff, 2)
-        for (let j = 0; j < 6; j++)
-          box(x + s * 0.81, 0.77 + 0.15 * j, z + 0.882, 0.22, 0.056, 0.11, 0xedaaff, 2)
+      // Enamel cabinet with a recessed roller bed, brass trim and marquee.
+      const enamel = 0x61a99d,
+        porcelain = 0xe0d3ad,
+        brass = 0xbd894c
+      box(x, 1.02, z - 0.15, w - 0.18, 1.5, d - 0.31, enamel)
+      box(x, 1.05, z + 0.54, 1.94, 0.9, 0.18, iron)
+      for (const side of [-1, 1]) {
+        for (const dz of [-0.44, 0.44]) {
+          pipe(x + side * 0.92, 0.19, z + dz, 0.071, 0.38, brass)
+          pipe(x + side * 0.92, 0.032, z + dz, 0.113, 0.061, iron)
+        }
+        box(x + side * 1.116, 1.09, z, 0.35, 1.53, 1.58, porcelain)
+        box(x + side * 1.175, 1.02, z + 0.82, 0.11, 1.14, 0.075, brass)
+        pipe(x + side * 0.568, 1.99, z - 0.49, 0.047, 0.78, iron)
+        for (let j = 0; j < 4; j++) box(x + side * 1.107, 0.77 + j * 0.126, z + 0.86, 0.13, 0.05, 0.013, iron)
+        box(x + side * 0.92, 1.11, z + 0.733, 0.038, 0.71, 0.048, cyan, 2)
       }
-      box(x, 0.65, z + 0.85, 2, 0.16, 0.35, steel)
-      box(x, 0.61, z + 1.03, 1.94, 0.04, 0.02, 0xca94ff, 2)
-      pipe(x, 1.24, z + 0.869, 0.46, 0.12, iron, 'z')
-      put(new T.TorusGeometry(0.36, 0.034, 6, 32), 0xea89ff, x, 1.24, z + 0.94, 0, 0, 0, 2)
-      for (const s of [-1, 1]) box(x + s * 0.084, 1.24, z + 0.94, 0.08, 0.27, 0.064, 0xffffff, 2, s * 0.75)
-      sign(
-        x,
-        2.04,
-        z + 0.86,
-        2.05,
-        0.45,
-        0,
-        'OVERDRIVE   /   ' + shops.find((q) => q.id === 'forge')!.price,
-        '#ed9eff',
-      )
+      for (let i = -5; i <= 5; i++) {
+        pipe(x + i * 0.155, 0.87, z + 0.815, 0.066, 0.48, steel, 'z')
+        pipe(x + i * 0.155, 1.32, z + 0.69, 0.049, 0.36, brass, 'z')
+      }
+      box(x, 1.71, z, w, 0.32, d, porcelain)
+      box(x, 1.55, z + 0.724, 1.87, 0.063, 0.119, 0xffce69, 2)
+      box(x, 0.66, z + 0.89, 1.91, 0.14, 0.43, porcelain)
+      box(x, 0.3, z, w, 0.21, d, brass)
+      box(x, 2.37, z - 0.48, 2.2, 0.63, 0.23, porcelain)
+      sign(x, 2.37, z - 0.35, 2.06, 0.5, 0, 'PACK-A-PUNCH', '#ffcd75')
+      sign(x, 0.5, z + 0.822, 1.49, 0.26, 0, 'OVERDRIVE  /  $2000', '#97ffea')
+      for (const s of [-1, 1]) pipe(x + s * 0.946, 2.37, z - 0.49, 0.32, 0.22, porcelain, 'z')
     } else if (kind === 'van') {
       box(x, 0.64, z, 2.5, 0.6, 5.83, iron)
       box(x, 1.6, z + 0.87, 2.53, 1.84, 4.12, 0xc3c6bc)
@@ -361,10 +568,21 @@ export function buildWarehouse(world: T.Scene) {
     }
   }
   for (const q of shops)
-    if (q.id !== 'forge') {
+    if (q.id !== 'forge' && q.id !== 'box' && !perks.some((p) => p.id === q.id)) {
       sign(q.x, 1.56, q.z, 3.1, 1.24, q.yaw, q.label + '    /    ' + q.price, '#79ffff', q.id)
       box(q.x, 2.29, q.z, 3.12, 0.066, 0.08, cyan, 2, 0, q.yaw)
     }
+  const atlas = canvas(sheet.canvas.width, row + rowHeight)
+  atlas.fillStyle = '#111d27'
+  atlas.fillRect(0, 0, atlas.canvas.width, atlas.canvas.height)
+  atlas.drawImage(sheet.canvas, 0, 0)
+  const planes = mergeGeometries(signs)
+  const uv = planes.attributes.uv
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, uv.getX(i) / atlas.canvas.width, 1 - uv.getY(i) / atlas.canvas.height)
+  const panel = new T.Mesh(planes, new T.MeshBasicMaterial({ map: map(atlas), toneMapped: false }))
+  panel.name = 'Station signs'
+  world.add(panel)
   const solid = new T.MeshStandardMaterial({ ...finish(tex, 0.76, 0.012), vertexColors: true })
   batches.forEach((arr, i) => {
     const mesh = new T.Mesh(

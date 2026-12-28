@@ -1,9 +1,10 @@
-import {style,selectStyle,names} from './operator'
+import {uniforms,trims} from './uniforms'
+import {style,selectStyle,names,uniform,trim} from './operator'
 import swatPortrait from '../assets/swat-portrait.webp'
 import elf from '../assets/elf-portrait.webp'
 import dusk from '../assets/dusk-portrait.webp'
 const portraits=['',swatPortrait,elf,dusk]
-let onEquip:(enabled:number)=>void=()=>{}
+let onEquip:(enabled:number,cloth:number,accent:number)=>void=()=>{}
 import heroArt from '../assets/rogue.webp'
 import './custom.css'
 
@@ -57,6 +58,24 @@ function accessories(look: number[]) {
      : ''
  }`
 }
+function portrait(index:number,cloth:number,hardware:number,home=false) {
+  // A portrait is a flat image. Use a tint preview and a separate trim chip.
+  const color=uniforms[cloth][1]
+  const [r,g,b]=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
+  const id=home?'azHomeTint':'azPreviewTint'
+  return `<span class="azUniformPortrait ${home?'azHomeUniform':''}" style="--trim:${trims[hardware][1]}">
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter color-interpolation-filters="sRGB" id="${id}">
+      <feColorMatrix values="${r} 0 0 0 0  0 ${g} 0 0 0  0 0 ${b} 0 0  0 0 0 1 0"/>
+    </filter></svg>
+    <img class="${home?'swatHero':''}" alt="${names[index]}" style="filter:url(#${id})" src="${portraits[index]}">
+  </span>`
+}
+function kitGroup(list:string[][],type:string,label:string) {
+  return `<div class="azUniformControls"><div class="azLookTitle">${label}<span id="${type}Title"></span></div>
+    <div class="azLookChoices" role="toolbar" aria-label="${label}">${list.map(([name,color],i)=>
+      `<button  data-kit="${type}" data-index="${i}" title="${name}" aria-label="${name}"><i style="--swatch:${color}"></i></button>`
+    ).join('')}</div></div>`
+}
 function apply() {
   const front = document.getElementById('front')!
   let layer = front.querySelector<HTMLDivElement>('.azLookLayer')
@@ -66,11 +85,11 @@ function apply() {
     front.prepend(layer)
   }
   front.classList.toggle('swatActive',!!style)
-  layer.innerHTML = style?'<img class="swatHero" alt="" src="'+portraits[style]+'">':equipped.some(Boolean) ? art(equipped) : ''
+  layer.innerHTML = style?portrait(style,uniform,trim,true):equipped.some(Boolean) ? art(equipped) : ''
   layer.hidden = !style && !equipped.some(Boolean)
 }
-export function initCustom(active=0,save:(v:number)=>void=()=>{}) {
-  selectStyle(active)
+export function initCustom(active=0,save:typeof onEquip=()=>{},cloth=0,hardware=0) {
+  selectStyle(active,cloth,hardware)
   onEquip=save
   try {
     const pref = JSON.parse(localStorage.getItem(key) ?? '[]')
@@ -81,14 +100,14 @@ export function initCustom(active=0,save:(v:number)=>void=()=>{}) {
 }
 export function customize(panel: Panel, dismiss: () => void) {
   const draft = equipped.slice()
-  let swat=style
+  let swat=style,cloth=uniform,hardware=trim
   panel(
     'custom',
     'Character',
     `<div class="azCustom">
   <div class="azPortraitStage"><div class="azPortraitScene"></div><div class="azLookName"><small>01　/　VECTOR</small><b></b></div></div>
   <div class="azLookTools"><div><div class="azLookTitle">Operator</div><div class="azLookChoices"><button id="originalLook">Vector</button><button id="swatLook">S.W.A.T.</button><button id="elfLook">Eleonor</button><button id="duskLook">Dusk</button></div></div>
-  <div id="swatInfo"><b>S.W.A.T. Operator</b><p>Remastered by SpatialNeglect</p><p>Equips a third-person uniform and Vector. Your own loadout, first-person hands and hitboxes stay the same.</p></div>${lists
+  <div id="swatInfo"><b>S.W.A.T. Operator</b><p>Remastered by SpatialNeglect</p><p>Equips a third-person uniform and Vector. Your own loadout, first-person hands and hitboxes stay the same.</p></div>${kitGroup(uniforms,'uniform','Uniform')}${kitGroup(trims,'trim','Equipment')}${lists
     .map(
       (list, i) => `<div role="group" aria-label="${labels[i]}">
   <div class="azLookTitle">${labels[i]} <span></span></div>
@@ -111,9 +130,15 @@ export function customize(panel: Panel, dismiss: () => void) {
     const scene = ui.querySelector('.azPortraitScene')!
     if(swat){
       ui.style.setProperty('--look',['','#9ad9ff','#ffbc90','#bdaaff'][swat])
-      scene.innerHTML='<img alt="'+names[swat]+'" src="'+portraits[swat]+'">'
+      scene.innerHTML=portrait(swat,cloth,hardware)
+      ui.querySelector('#uniformTitle')!.textContent=uniforms[cloth][0]
+      ui.querySelector('#trimTitle')!.textContent=trims[hardware][0]
+      ui.querySelectorAll<HTMLButtonElement>('[data-kit]').forEach(b=>{
+        const selected=(b.dataset.kit==='uniform'?cloth:hardware)===Number(b.dataset.index)
+        b.setAttribute('aria-pressed',String(selected))
+      })
       ui.querySelector('.azLookName b')!.textContent=names[swat]
-      ui.querySelector('#swatInfo')!.innerHTML='<b>'+names[swat]+'</b><p>'+(swat===1?'Operator Remastered by SpatialNeglect':'Anime elf by TopNotch Assets · '+(swat===2?'Dawn':'Twilight'))+'</p><p>Matching first-person legs and third-person character with a Vector. Your first-person arms, weapons and hitboxes stay the same.</p>'
+      ui.querySelector('#swatInfo')!.innerHTML='<b>'+names[swat]+'</b><p>'+(swat===1?'Operator Remastered by SpatialNeglect':'Anime elf by TopNotch Assets · '+(swat===2?'Dawn':'Twilight'))+'</p><p>Uniform colors apply to your legs and squad model. Equipment colors apply to the carried Vector and S.W.A.T. helmet.</p>'
       return
     }
     if(scene.querySelector('img'))scene.replaceChildren()
@@ -127,7 +152,7 @@ export function customize(panel: Panel, dismiss: () => void) {
       image.insertAdjacentHTML('afterend', accessories(draft))
     }
     ui.querySelector('.azLookName b')!.textContent = palettes[draft[0]][0]
-    ui.querySelectorAll('.azLookTitle span').forEach((s, i) => (s.textContent = lists[i][draft[i]][0]))
+    ui.querySelectorAll('[role=group] .azLookTitle span').forEach((s, i) => (s.textContent = lists[i][draft[i]][0]))
     ui.querySelectorAll<HTMLButtonElement>('button[data-group]').forEach((b) =>
       b.setAttribute('aria-pressed', String(draft[Number(b.dataset.group)] === Number(b.dataset.index))),
     )
@@ -137,7 +162,7 @@ export function customize(panel: Panel, dismiss: () => void) {
     if (!b) return
     if (b.id === 'azApplyLook') {
       equipped = draft.slice()
-      selectStyle(swat);onEquip(swat)
+      selectStyle(swat,cloth,hardware);onEquip(swat,cloth,hardware)
       apply()
       try {
         localStorage.setItem(key, JSON.stringify(equipped))
@@ -148,7 +173,9 @@ export function customize(panel: Panel, dismiss: () => void) {
       return dismiss()
     }
     const chosen=['originalLook','swatLook','elfLook','duskLook'].indexOf(b.id);if(chosen>=0)swat=chosen
-    else if (b.id === 'azResetLook'){swat=0;draft.fill(0)}
+    else if (b.id === 'azResetLook'){swat=cloth=hardware=0;draft.fill(0)}
+    else if (b.dataset.kit==='uniform')cloth=Number(b.dataset.index)
+    else if (b.dataset.kit==='trim')hardware=Number(b.dataset.index)
     else draft[Number(b.dataset.group)] = Number(b.dataset.index)
     preview()
   }

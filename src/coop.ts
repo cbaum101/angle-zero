@@ -30,6 +30,9 @@ export function connectHorde(m: Match, r: Room, name: string, quit: () => void) 
     m.actors.slice(2).map((a) => [...pose(a), a.hp, round(a.cool), a.kills, a.deaths]),
     h.reserves,
     round(h.windup),
+    round(h.rescue),
+    h.barricade,
+    round(h.rebuild),
   ]
   const valid = (a: unknown, n: number): a is number[] =>
     Array.isArray(a) && a.length === n && a.every((v) => Number.isFinite(v) && Math.abs(v) < 1e5)
@@ -51,7 +54,7 @@ export function connectHorde(m: Match, r: Room, name: string, quit: () => void) 
       !Number.isInteger(s[0]) ||
       ![0, 2].includes(s[4]) ||
       s[0] < h.wave ||
-      s[0] > 5 ||
+      (!h.endless && s[0] > 5) ||
       !Array.isArray(s[11]) ||
       s[11].length !== 8 ||
       !s[11].every((a: any) => valid(a, 13))
@@ -67,8 +70,13 @@ export function connectHorde(m: Match, r: Room, name: string, quit: () => void) 
       }
     }
     ;[h.wave, h.power, h.rest, h.underAttack, h.boss] = s
-    h.reserves = Number.isInteger(s[12]) && s[12] >= 0 && s[12] <= 8 ? s[12] : 0
+    h.reserves = Number.isInteger(s[12]) && s[12] >= 0 && s[12] <= 30 ? s[12] : 0
     h.windup = Number.isFinite(s[13]) && s[13] >= 0 && s[13] <= 1.2 ? s[13] : 0
+    if (valid(s.slice(14, 17), 3)) {
+      h.rescue = Math.max(0, Math.min(1, s[14]))
+      h.barricade = Math.max(0, Math.min(3, s[15] | 0))
+      h.rebuild = Math.max(0, Math.min(1, s[16]))
+    }
     update(p, s[5], s[6], s[7])
     update(b, s[8], s[9], s[10])
     for (const a of m.actors.slice(2)) {
@@ -96,6 +104,18 @@ export function connectHorde(m: Match, r: Room, name: string, quit: () => void) 
         sampleAge = 0
         targets.set(b, d[1])
         if (!host) apply(d[2])
+        else if (valid(d[2], 4)) {
+          const [jug, revive, assist, speed] = d[2]
+          // Local perk purchases, like wall buys, belong to each client.
+          // The host alone changes health, rescue timers and boards.
+          if (jug === 1 && !h.partnerJug && b.hp) {
+            h.partnerJug = true
+            b.hp += 150
+          }
+          h.partnerRevive = revive === 1
+          h.peerAssist = assist === 1
+          h.peerSpeed = speed === 1
+        }
       } else if (host && d[0] === 'strike' && d[1] === h.wave) {
         const [, , id, head, amount, slot] = d
         if (m.partnerHit(id, !!head, amount, slot))
@@ -124,7 +144,14 @@ export function connectHorde(m: Match, r: Room, name: string, quit: () => void) 
         m.victory = d[2] === true
       }
     },
-    () => (host ? ['pos', pose(p), state()] : ['pos', pose(p)]),
+    () =>
+      host
+        ? ['pos', pose(p), state()]
+        : [
+            'pos',
+            pose(p),
+            [+h.perks.has('jug'), +h.perks.has('revive'), +h.assisting, +h.perks.has('speed')],
+          ],
   )
   if (host) h.final = () => link.send(['end', state(), m.victory])
   else {

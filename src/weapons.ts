@@ -1,3 +1,4 @@
+import { daggerKind, edgeStations } from './blades'
 import {changedPaint} from './detail19'
 import {decorate,readCraft,craftRevision} from './craft'
 import { balisong, KnifeMotion } from './knifeMotion'
@@ -193,9 +194,10 @@ function finishMaterial(id: number, stars = false) {
   map.anisotropy = 4
   const mat = new T.MeshStandardMaterial({
     map,
-    metalness: stars ? 0.43 : 0.63,
+    metalness: stars ? 0.43 : 0.76,
     roughnessMap: brushed,
-    roughness: stars ? 0.36 : 0.24,
+    envMapIntensity: stars ? 1 : 1.45,
+    roughness: stars ? 0.36 : 0.17,
     emissiveMap: map,
     emissive: 0xffffff,
     emissiveIntensity: stars ? 0.42 : 0.28,
@@ -294,7 +296,8 @@ function bladePrint(base: Paint, item: Item, view: BladeView) {
       emissiveMap: map,
       emissive: 0xffffff,
       emissiveIntensity: 0.36 - 0.07 * wear,
-      roughness: 0.19 + 0.095 * wear,
+      envMapIntensity: 1.42,
+      roughness: 0.14 + 0.088 * wear,
       metalness: 0.59 - 0.05 * wear,
     })
     mat.userData.blade = true
@@ -696,9 +699,49 @@ function knife(id: number, finish: number) {
     for (const s of [-1, 1]) ring(g, brass, 0.146, -0.019, 0.009 * s, 0.024, 0.0016)
     bolts(g, 0.001, 0.012, 0.019, 0.005)
     bolts(g, 0.112, -0.004, 0.019, 0.004)
-  } else {
+  } else if (id === 2) {
     balisong(g, blade, handle, gem)
     return { model: g, blade, handle, mag: undefined, slide: undefined }
+  } else {
+    grind(blade,gem,edgeStations(id))
+    const folding = [3,6,9,10].includes(id)
+    const wrap = id === 7
+    const hook = id === 11
+    const h = id === 10 ? .014 : id === 5 ? .025 : .020
+    const stock = hook ? satin : wrap ? leather : [4,9,13].includes(id) ? brass : obsidian
+    const len = hook ? .135 : .163
+    // A milled liner, separately finished scales, pins and spine.
+    box(g,iron,len*.5,0,0,len,h*2.18,.028,.005)
+    for(const sign of [-1,1]) {
+      box(g,stock,len*.5,0,sign*.014,len-.007,h*2,.009,.004)
+      if(!wrap) {
+        box(g,gem,.073,-h*.61,sign*.019,.091,.003,.001,.0004)
+        for(let i=0;i<(folding?3:6);i++)
+          box(g,iron,.047+i*.012,.002,sign*.0185,.004,h,.002,.0007,-.32)
+      }
+    }
+    if (wrap) for(let i=0;i<14;i++){
+      const x=.019+.009*i
+      box(g,i%2?leather:iron,x,0,0,.008,.046,.044,.003,(i%2?1:-1)*.14)
+    }
+    if (folding) {
+      bolts(g,.012,0,.023,.011)
+      rod(blade,brass,-.019,.007,0,.025,.004,'z')
+      box(g,satin,.11,.006,-.022,.067,.008,.004,.001)
+    } else {
+      box(g,iron,.006,0,0,.012,id===daggerKind?.083:.058,.036,.004)
+      box(g,satin,.014,0,0,.005,.047,.034,.002)
+    }
+    if(hook) {
+      ring(g,satin,.149,-.01,0,.024,.008)
+      ring(g,gem,.149,-.01,0,.031,.002)
+    }
+    if(id===5 || id===11) for(let j=0;j<6;j++)
+      box(blade,iron,-.025-j*.007,id===5?.029:.025,0,.003,.006,.009,.0006,.29)
+    if(id===10) box(g,brass,.01,0,0,.006,.064,.024,.002)
+    bolts(g,len-.016,0,.020,.004)
+    if(!folding)bolts(g,.028,0,.020,.004)
+
   }
   return { model: batch(g), blade: batch(blade), handle: batch(handle), mag: undefined, slide: undefined }
 }
@@ -848,6 +891,7 @@ export class Arsenal {
   private cradle = new Glove('fore')
   private cup = new Glove('pistol')
   private twin?: { pose: Group; gun: ReturnType<typeof create>; hand: Glove; flash: Group }
+  private paired?: { root: Group; hand: Glove; model: Group }
   private lastKick = 0
   private leftShot = false
   private forearms = [new Forearm(false), new Forearm(true)]
@@ -975,6 +1019,7 @@ export class Arsenal {
       gloveResponse(this.trigger)
       for (const arm of this.forearms) arm.design(glove, side, gloveWear, gloveSeed)
     }
+    if(this.paired) this.paired.root.visible=false
     this.primary = primary
     const variant = slot === 1 ? Number(!side) : primary
     const id =
@@ -1016,7 +1061,21 @@ export class Arsenal {
       coat(this.twin.gun.model, 0, 0, 0)
     }
     if (slot === 2) finishBlade(next.model, kind, finish, 'live', knifeItem)
-    else {
+    if(slot===2 && kind===daggerKind){
+      if(!this.paired){
+        const root=node(this.root), hand=new Glove('blade')
+        root.scale.x=-1
+        root.add(hand)
+        this.paired={root,hand,model:next.model.clone()}
+      }
+      const pair=this.paired
+      pair.root.visible=true
+      pair.hand.design(glove,gloveWear,gloveSeed)
+      pair.root.remove(pair.model)
+      pair.model=next.model.clone()
+      pair.root.add(pair.model)
+    }
+    if (slot !== 2) {
       const craftKey=side+':'+id
       if(typeof window!=='undefined'&&next.model.userData.artKey!==craftKey+'/'+craftRevision){
         decorate(next.model,readCraft(craftKey));next.model.userData.artKey=craftKey+'/'+craftRevision
@@ -1106,6 +1165,8 @@ export class Arsenal {
       // A sweep travels across the target. The alternate attack winds up,
       // drives the knuckles towards the reticle, then follows a longer recovery.
       const wind = hold(swing, 0.13, 0.14) * (1 - ease(swing, 0.14, 0.32))
+      // Wind, contact at 38% and an extended follow-through across the reticle.
+      const cut = ease(swing, .13, .60) * (1-ease(swing,.65,1))
       const slash = heavy ? 0 : w,
         thrust = heavy ? w : 0
       const upright = !hook && !flip ? f : 0
@@ -1126,7 +1187,7 @@ export class Arsenal {
           0.19 * f +
           0.098 * upright -
           (hook ? 0.021 : 0) * (1 - f) -
-          (0.174 + 0.117 * ease(swing, 0.31, 0.55)) * slash -
+          (0.110 * slash + (heavy ? 0 : 0.24 * cut)) -
           0.139 * thrust +
           0.032 * wind,
         -0.107 -
@@ -1136,7 +1197,7 @@ export class Arsenal {
           (hook ? 0.141 : 0.106) * f -
           0.047 * upright +
           (hook ? 0.037 : 0) * (1 - f) +
-          0.131 * slash +
+          0.152 * slash - (heavy ? 0 : 0.068 * cut) +
           0.112 * thrust -
           0.028 * wind,
         -0.424 - (hook ? 0.123 : 0.082) * f - 0.126 * slash - 0.254 * thrust + 0.036 * wind,
@@ -1151,7 +1212,7 @@ export class Arsenal {
         ((hook ? sin(2 * pi * ease(inspect, 0.19, 0.85)) : 0) - this.twist) * damping)
       this.pose.rotation.set(
         -0.13 - 0.045 * f + 0.2 * slash,
-        -0.65 + 0.5 * f + 0.41 * slash - 0.44 * thrust + 0.24 * wind + 0.18 * twirl,
+        -0.65 + 0.5 * f + 0.15 * slash + (heavy ? 0 : 0.75 * cut) - 0.44 * thrust + 0.24 * wind + 0.18 * twirl,
         -0.39 +
           (hook ? 0 : 0.11) * guard -
           0.53 * f -
@@ -1159,7 +1220,7 @@ export class Arsenal {
           0.17 * turn * upright +
           0.54 * draw +
           (hook ? 0.22 : 0) * (1 - f) +
-          0.826 * slash +
+          0.31 * slash + (heavy ? 0 : 0.54 * cut) +
           0.3 * thrust -
           0.25 * wind +
           0.21 * twirl -
@@ -1199,7 +1260,14 @@ export class Arsenal {
       this.elbows[1].x = -0.37
       this.elbows[0].x = 0.41 - 0.12*f
       this.connect(this.knifeHand, 0)
-      this.connect(this.free, 1)
+      if(this.kind===daggerKind && this.paired){
+        this.free.visible=false
+        const {root, hand}=this.paired
+        root.position.set(-.18+.025*f-.015*slash+dx,-.16+.08*f-.045*slash+dy-lower,-.44-.12*thrust-.047*f)
+        root.rotation.set(-.19,.70-.27*f,-.26-.12*slash+.41*f,'YXZ')
+        hand.pose(.09*f)
+        this.connect(hand,1)
+      } else this.connect(this.free, 1)
     } else {
       if (this.twin?.pose.visible) {
         // Alternate the recoil and flare. Keep the second muzzle clear of
@@ -1263,6 +1331,9 @@ export class Arsenal {
       // receiver up into the light before the fingers close on the fore-end.
       const cradleDrop = !pistol && !sniper ? f * (1 - r) : 0
       const tilt = cradleDrop * (0.21 + 0.16 * turn)
+      // Keep the shoulder impulse shorter on pistols and damp the return
+      // of the stock while preserving simulated recoil and accuracy.
+      const impulse = kick * (.64 + .36*kick)
       const depth = pistol ? -0.497 : sniper ? -0.479 : -0.448
       const centered = aim * (1 - r) * (1 - f) * (sniper ? 0.55 : 1)
       this.pose.position.set(
@@ -1276,12 +1347,12 @@ export class Arsenal {
           r * (top ? 0.022 : 0.084) +
           0.012 * seat +
           0.008 * examine +
-          0.017 * kick +
+          (pistol ? .014 : .010) * impulse +
           centered * (pistol ? 0.125 : 0.075),
-        depth - (pistol ? 0.022 : sniper ? 0.325 : 0.103) * f - 0.032 * r + 0.053 * kick + 0.053 * centered,
+        depth - (pistol ? 0.022 : sniper ? 0.325 : 0.103) * f - 0.032 * r + (pistol ? .024 : .033) * impulse + 0.053 * centered,
       )
       this.pose.rotation.set(
-        0.07 * (1 - centered) + 0.074 * kick,
+        0.07 * (1 - centered) + (pistol ? .093 : .061) * impulse,
         -1.28 - 0.291 * centered + f * 0.94 + 0.36 * r + 0.13 * inspectYaw,
         -0.05 * f - tilt + 0.14 * draw + 0.21 * r,
         'YXZ',
@@ -1291,7 +1362,7 @@ export class Arsenal {
         0,
         -0.11 * kick + 0.046 * seat + 0.042 * examine,
       )
-      this.trigger.pose(kick)
+      this.trigger.pose(impulse*.68)
       const support = pistol ? this.cup : this.cradle
       const grab = hold(reload, 0.255, 0.745)
       // Follow the magazine with the hand through unseating, withdrawal and
@@ -1325,6 +1396,11 @@ export class Arsenal {
         support.position.y += (shellId === 21 || shellId === 28 ? .036 : shellId === 3 ? .016 : .006) * travel
         support.position.x += (shellId === 24 ? .047 : shellId === 21 ? .014 : 0) * travel
         if (shellId === 3 || shellId === 21) this.trigger.position.x += .012
+        if (shellId === 104) {
+          this.trigger.position.x += .006
+          support.position.y += .014 * travel
+          support.position.x += .009 * travel
+        }
       }
       support.rotation.z = twist
       if (tube && reload > 0.2 && reload < 0.76) {

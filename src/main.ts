@@ -1,7 +1,13 @@
+import { bladeNames, bladeSlot, bladeKind } from './blades'
 import {craftOwner,cancelCraft} from './craft'
 import {customize as customizeGun} from './render'
 import {ladderHint} from './ladder'
 import {api} from './account'
+import {runBoards, showRanks, type RunBoard} from './rankedRuns'
+import {initRange} from './firingRange'
+import {reportOpponent, reviewReports} from './playerReports'
+import { attachBallot } from './rematchVote'
+import { duelReplay } from './duelReplay'
 import {hopLevel,levelMap,advance,insignia,giftTime} from './rank'
 import './update.css'
 import goldPin from '../assets/gold-special.webp'
@@ -27,6 +33,7 @@ import './outbreak.css'
 import { editor, validPicture } from './avatar'
 import { portraitPicture } from './telemetry'
 import { Horde } from './horde'
+import { survivalSites, survivalScenes } from './depot'
 import { caseDesk } from './cases'
 import nightShift from '../assets/night-shift.mp3'
 
@@ -72,7 +79,7 @@ import './debrief.css'
 import { runHUD, formatTime, runInfo, runSummary } from './runHud'
 import { telemetry, scoreboard } from './telemetry'
 import { briefing } from './briefing'
-import { drawBriefing, warmLoadout } from './render'
+import { drawBriefing, warmLoadout, primeMatch } from './render'
 import { blood } from './splatter'
 import pkg from '../package.json'
 const $ = (id: string) => document.getElementById(id)!
@@ -87,10 +94,11 @@ const version = 'V' + pkg.version + ' ALPHA'
 label('version', version)
 const defaults = {
   map: 0,
-  swat:false,operatorStyle:0,
+  swat:false,operatorStyle:0,operatorUniform:0,operatorTrim:0,
   killTarget: 100,
   kit: true,
   competitive: false,
+  duelRule: 0,
   devCash: false,
   bestRun: 0, // Preserve legacy course times outside the new standings.
   highlineBest: 0,
@@ -179,7 +187,7 @@ for (const k of ['mode', 'combatMode', 'difficulty', 'knife', 'finish', 'map', '
   o[k] = clamp(
     Math.round(o[k]),
     0,
-    { map: maps.length-1, side: 1, glove: 2, mode: HOP, combatMode: 3, difficulty: 4, knife: 2, finish: 3 }[k],
+    { map: maps.length-1, side: 1, glove: 2, mode: HOP, combatMode: 3, difficulty: 4, knife: bladeNames.length - 1, finish: 3 }[k],
   )
 for (const [key, lo, hi] of [
   ['volume', 0, 100],
@@ -210,7 +218,7 @@ let page = 'home',
   modal = '',
   ready = false,
   paused = false,
-  selection = 2 + o.knife,
+  selection = bladeSlot(o.knife),
   m: Match,
   lag = 0,
   frameTime = 0
@@ -223,6 +231,7 @@ import {career} from './career'
 import {initCustom,customize} from './custom'
 import {silhouette} from './issuedMesh'
 import './home.css'
+import './front20.css'
 const diagnostics = new Diagnostics(() => {
   const game = page === 'game' ? m : undefined
   return {
@@ -235,7 +244,7 @@ const diagnostics = new Diagnostics(() => {
         : game.hop
           ? 'Highline'
           : game.horde
-            ? 'Depot 17'
+            ? game.horde.title
             : maps[game.map]
       : 'Menu',
     online: !!game?.online,
@@ -369,14 +378,14 @@ function configure() {
   if (ready) label('start', course ? 'Start run' : 'Play local')
   label(
     'chosen',
-    o.competitive ? 'Competitive · C4' : o.mode === 3 ? '5v5 · First to ' + o.killTarget : modes[o.mode],
+    o.mode===0 && o.duelRule ? (o.duelRule===1?'AWP only':'Deagle only') : o.competitive ? 'Search & Destroy' : o.mode === 3 ? '5v5 · First to ' + o.killTarget : modes[o.mode],
   )
   label('sideName', playerName() || teams[o.side])
   label(
     'arenaName',
     page === 'game' && (m.online || m.horde)
       ? m.horde
-        ? 'Depot 17'
+        ? m.horde.title
         : maps[m.map]
       : course
         ? 'Highline'
@@ -738,7 +747,7 @@ function setup() {
     'Local match',
     '<div class="config-grid"><div><div class="label">01 &nbsp; / &nbsp; ARENA</div>' +
       (course
-        ? runInfo(thumbnails[2], o.highlineBest)
+        ? runInfo(thumbnails[2], o.highlineBest) + button('topRuns','Highline · Top 10')
         : '<div class="azMaps">'+maps
             .map(
               (name, i) =>
@@ -749,7 +758,7 @@ function setup() {
                 '"><span><b>' +
                 name +
                 '</b><small>' +
-                ['Indoor · 33 × 40 m', 'Outdoor · 36 × 48 m','Urban crossroads','Ruins & river','Snow bunker','Desert outpost','Industrial yard','Mid doors · Long A · B tunnels'][i] +
+                ['Indoor · 33 × 40 m', 'Outdoor · 36 × 48 m','Urban crossroads','Ruins & river','Snow bunker','Desert outpost','Industrial yard','Mid doors · Long A · B tunnels','Frontier street · sunset'][i] +
                 '</small></span></button>',
             )
             .join('')+'</div>') +
@@ -780,9 +789,10 @@ function setup() {
             '</small></button>',
         )
         .join('') +
+      (o.mode===0?'<div class="duelRule20">'+['Standard','AWP only','Deagle only'].map((v,i)=>'<button id="rule20_'+i+'" class="pick '+(o.duelRule===i?'active':'')+'">'+v+'</button>').join('')+'</div>':'') +
       '<button id="bombMode" class="pick ' +
       (o.competitive ? 'active' : '') +
-      '">Competitive C4<small>5v5 · Plant / Defuse</small></button>' +
+      '">Search & Destroy<small>5v5 · C4 plant / defuse</small></button>' +
       (course
         ? ''
         : o.mode === 2
@@ -824,6 +834,7 @@ function setup() {
       setup()
     })
   })
+  if(course)click('topRuns',()=>void boards('highline'))
   modes.forEach((_, i) =>
     click('mode' + i, () => {
       o.competitive = false
@@ -833,6 +844,7 @@ function setup() {
     }),
   )
   bind()
+  if(o.mode===0)for(const i of [0,1,2])click('rule20_'+i,()=>{o.duelRule=i;configure();setup()})
   click('bombMode', () => {
     o.mode = 3
     o.competitive = true
@@ -864,6 +876,7 @@ function controls() {
     ['Walk / Crouch', 'Shift / C'],
     ['Jump / Higher jump', 'Space / C + Space'],
     ['Ladder · face rungs', 'W up / S down'],
+    ['HE / Smoke / Flash', '4 / 5 / 6'],
     ['Rifle / Pistol / Knife', '1 / 2 / 3 or scroll'],
     ['Live scoreboard / Pistol', 'Hold Tab / Q'],
     ['Switch hands / Reset hop stage', 'H / R'],
@@ -933,20 +946,20 @@ function updateStudio() {
   const items = [
     primaryNames[primaryId(armSide, false)],
     pistols[armSide].name,
-    ...names.slice(2),
+    ...bladeNames.slice(0,3),
     primaryNames[primaryId(armSide, true)],
-    'Sport gloves','M4A1-S',
+    'Sport gloves','M4A1-S', ...bladeNames.slice(3),
   ]
-  const blade = selection >= 2 && selection <= 4
+  const blade = selection >= 8 || (selection >= 2 && selection <= 4)
   const hands = selection === 6
   const item = hands ? handItem() : blade ? o.wallet.items[o.wallet.blade] : gunItem()
   sidebar.querySelector('.label')!.textContent = teams[armSide] + '  /  Loadout'
   tabs18.innerHTML=teams.map((t,i)=>'<button id="team18_'+i+'" aria-pressed="'+(armSide===i)+'">'+t+'</button>').join('')
   teams.forEach((_,i)=>click('team18_'+i,()=>{armSide=i;selectStudio(primaryPick());sidebar.scrollTop=0}))
-  const picks=armSide?[0,5,1,2,3,4]:[0,7,5,1,2,3,4]
+  const picks=[...(armSide?[0,5,1]:[0,7,5,1]), ...bladeNames.map((_,k)=>bladeSlot(k))]
   $('list').innerHTML = picks
     .map((i) => {
-      const equipped = i === 1 || i===primaryPick() || o.knife + 2 === i
+      const equipped = i === 1 || i===primaryPick() || bladeSlot(o.knife) === i
       const section =
         i === 0 ? '01 &nbsp; Primary' : i === 1 ? '02 &nbsp; Sidearm' : i === 2 ? '03 &nbsp; Knife' : ''
       return (
@@ -972,8 +985,8 @@ function updateStudio() {
         setPrimary(armSide,i===5)
       }
       else if (i >= 2) {
-        if (i - 2 !== o.knife) o.wallet.blade = -1
-        o.knife = i - 2
+        if (bladeKind(i) !== o.knife) o.wallet.blade = -1
+        o.knife = bladeKind(i)
       }
       selectStudio(i)
     })
@@ -1143,7 +1156,7 @@ click('notes', () =>
   panel(
     'notes',
     'Patch notes',
-    '<b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
+    '<b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
   ),
 )
 function progressPage(){
@@ -1153,29 +1166,35 @@ function progressPage(){
  if(eligible)click('rise',()=>{if(confirm('Restart at level 1? Unclaimed level cases expire. Equipment and credits stay.')&&advance(o)){save();score();progressPage()}})
  click('ranks',()=>void boards())
 }
-const metrics={highestLevel:'Highest level',bestKills:'Best match · kills',bestRifle:'Best rifle match · kills',rifleKills:'Career rifle kills',kd:'K/D',bestStreak:'Best streak',winRate:'Win rate',assists:'Assists',headshots:'Headshots',kills:'Kills',wins:'Wins',credits:'Credits',opened:'Cases opened',highline:'Bunny Hop · Highline II'}
-async function boards(metric:keyof typeof metrics='highestLevel'){
+const metrics={...runBoards,highestLevel:'Highest level',bestKills:'Best match · kills',bestRifle:'Best rifle match · kills',rifleKills:'Career rifle kills',kd:'K/D',bestStreak:'Best streak',winRate:'Win rate',assists:'Assists',headshots:'Headshots',kills:'Kills',wins:'Wins',credits:'Credits',opened:'Cases opened'}
+async function boards(metric:keyof typeof metrics=o.mode===HOP?'highline':'highestLevel'){
  panel('boards','Leaderboards','<div class="rankGrid"><section>'+Object.entries(metrics).map(([k,v])=>button('by_'+k,v,k===metric)).join('')+'</section><section><div class="label">'+metrics[metric]+'</div><div id="rankData"></div><p>Registered players only · Synced scores are unverified</p>'+button('toXp','My progression')+'</section></div>',true)
  for(const key of Object.keys(metrics))click('by_'+key,()=>void boards(key as keyof typeof metrics))
  click('toXp',progressPage)
  const box=$('rankData');box.textContent='Loading…'
  if(!playerName()){box.textContent='Log in to see ranked accounts.';return}
  try{
- const {rows}=await api('boards',{metric,hop:metric==='highline'})
+ if(Object.hasOwn(runBoards,metric))return showRanks(box,metric as RunBoard)
+ const {rows}=await api('boards',{metric})
  box.textContent=rows.length?'':'No results yet.'
  for(const row of rows){const line=document.createElement('p');line.className='rankLine';line.textContent='#'+row.rank+'　'+row.name+(row.name===playerName()?' · YOU':'')+'　'+(metric==='highline'?formatTime(Number(row.score)):metric==='kd'||metric==='winRate'?Number(row.score).toFixed(2)+(metric==='winRate'?'%':''):(metric==='credits'?'$':'')+Number(row.score).toLocaleString());box.append(line)}
  }catch{box.textContent='Rankings unavailable. Check your session.'}
 }
-initCustom(o.operatorStyle||Number(o.swat),id=>{o.operatorStyle=id;o.swat=id===1;save()})
+initCustom(o.operatorStyle||Number(o.swat),(id,uniform,trim)=>{
+  o.operatorStyle=id;o.swat=id===1
+  o.operatorUniform=uniform;o.operatorTrim=trim
+  save()
+},o.operatorUniform,o.operatorTrim)
 click('customTab',()=>customize(panel,dismiss))
 click('careerTab',()=>career(o,panel,()=>shop(),'stats'))
 click('awardTab',()=>career(o,panel,()=>shop(),'awards'))
 click('leaderTab',()=>void boards())
+initRange(panel,()=>o)
 $('sideName').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();progressPage()}}
 function news(weapons=false){
  panel('news',"What's new",weapons?
  '<div class="newsGuns">'+[['rif_ak47','AK-47','Rebuilt receiver'],['snip_awp','AWP','Bolt action'],['mach_m249','M249','Belt-fed heavy'],['pist_deagle','Desert Eagle','New sidearm model']].map(([id,n,d])=>'<article><img alt="" src="'+silhouette(id)+'"><b>'+n+'</b><small>'+d+'</small></article>').join('')+'</div><p>20 new firearm models. Open B in local combat and select Model for alternate looks. Damage and ammo stay the same. Press F to inspect your loadout.</p>':
- '<div class="feature"><small>SEASON 01　 /　 FRONTLINES</small><strong>Five new arenas</strong><span>Choose S.W.A.T. in Customize. Play City, Jungle, Winter, Paradise and Construction in local matches and private duels.</span></div><div class="highlights"><article><b>Road to 100</b>Track your stats, earn 15 achievements and prestige at level 100.</article><article><b>Depot 17</b>Take on boss waves with a friend and earn profile XP.</article><article><b>Case rewards</b>Claim playtime gifts and try the Upgrader with your spare finishes.</article></div>',
+ '<div class="feature"><small>FIELD UPDATE　 /　 0.20</small><strong>Showdown</strong><span>Face your rival at sunset. Try AWP only or Deagle only in a private duel or against a bot.</span></div><div class="highlights"><article><b>Beat the clock</b>Submit your best Highline run and compete in three firing range drills.</article><article><b>Break cover</b>Press 4, 5 or 6 for HE, smoke or flash. Fire through smoke to open a brief window.</article><article><b>Survive the pack</b>Find the Mystery Box and perk machines. Watch for hounds every fifth wave.</article></div>',
  true)
  dialog.insertAdjacentHTML('beforeend','<div class="newsActions">'+button('newsNext',weapons?'‹ Overview':'New weapons ›')+button('newsDone','Continue',true)+'</div>')
  click('newsNext',()=>news(!weapons));click('newsDone',dismiss)
@@ -1190,7 +1209,7 @@ click('credits', () =>
     `<p><b>Announcers</b> · Jacob L. and VALF via ElevenLabs. M4A4 fire and reload · supplied Voicemod recording.</p><p><b>Weapon recordings</b><br>Knife draw · u_dtbxmnju4i. AK-47 · microsammy. Suppressed Springfield 1911 for USP-S · areniporgen (Freesound 827945). M4A1 Silenced, Glock 17, AWP and Desert Eagle HQ · SoundEffectsFactory.com. Edited and mixed for Angle Zero.</p><p><a href="https://sketchfab.com/3d-models/swat-operator-remastered-732d2eec5a0c456bafedd08af35134c3" target="_blank" rel="noopener">S.W.A.T. Operator - Remastered</a> · SpatialNeglect (Mateusz Woliński) · <a href="https://sketchfab.com/licenses" target="_blank" rel="noopener">Sketchfab Standard</a><br><small>Optimized and animated for ANGLE ZERO. CC BY components credited by the creator include gloves by bobeer, NVGs by VassKacsoHunor, helmet by Simon Coenen, uniform by Bzovius, boots by Albin, balaclava by Shedmon and KRSV VECTOR by h1ggs.</small></p>
 <p><a href="https://shuriken.studio/kits/pvp-battle-maps" target="_blank" rel="noopener">PvP Battle Maps</a> · Shuriken Studio · <a href="https://shuriken.studio/legal/models" target="_blank" rel="noopener">Free model license</a><br><small>Adapted for City, Jungle, Winter, Paradise and Construction.</small></p>
 <p>Models and motion · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons Attribution 4.0</a></p>
-${[['oSJtM','RIFLE | M4A4 Weapon Model (CS2)','gettan · Valve credited in listing','Separated magazine, adapted geometry and textures. Listing states CC BY. Game-use rights unverified.'],['pvNJR','Anime style elf (rigged)','TopNotch Assets','Arms and operator adapted, posed, recolored and animated'],['pR7MV','Weapons Pack Lowpoly Pro','00amza','Separated, fitted and refinished'],['o6SME','sniper animated','DJMaesen','Bolt, magazine and firing motion adapted'],['6UsAo','knife animated','DJMaesen','Grip motion retargeted to M9-style blade'],['ouzJx','FPS butterfly knife','BURNER','Knife geometry and motion adapted']].map(([key,title,by,change])=>'<p><a target="_blank" rel="noopener" href="https://skfb.ly/'+key+'">'+title+'</a> · '+by+'<br><small>'+change+'</small></p>').join('')}<p>Three.js · MIT &nbsp; / &nbsp; Barlow · SIL OFL</p>`,
+${[['oUyWI','C4 bomb','omarelnady','Simplified meshes and downsampled textures'],['oVUJq','Hell Hound','Adam / shadow798','Simplified, baked animated poses and adapted walk to a run'],['oSJtM','RIFLE | M4A4 Weapon Model (CS2)','gettan · Valve credited in listing','Separated magazine, adapted geometry and textures. Listing states CC BY. Game-use rights unverified.'],['pvNJR','Anime style elf (rigged)','TopNotch Assets','Arms and operator adapted, posed, recolored and animated'],['pR7MV','Weapons Pack Lowpoly Pro','00amza','Separated, fitted and refinished'],['o6SME','sniper animated','DJMaesen','Bolt, magazine and firing motion adapted'],['6UsAo','knife animated','DJMaesen','Grip motion retargeted to M9-style blade'],['ouzJx','FPS butterfly knife','BURNER','Knife geometry and motion adapted']].map(([key,title,by,change])=>'<p><a target="_blank" rel="noopener" href="https://skfb.ly/'+key+'">'+title+'</a> · '+by+'<br><small>'+change+'</small></p>').join('')}<p>Three.js · MIT &nbsp; / &nbsp; Barlow · SIL OFL</p>`,
   ),
 )
 click('controls', controls)
@@ -1242,6 +1261,7 @@ function debrief(animate: boolean) {
       start()
     },
   })
+  if (r.online && animate) attachBallot(m, (map, rule) => { go('home'); rematch(map, rule) })
 }
 click('lastMatch', () => debrief(false))
 const bladeName = () => (o.wallet.blade >= 0 ? kits[o.wallet.items[o.wallet.blade].id] : skins[o.finish])
@@ -1261,10 +1281,10 @@ const desk = caseDesk($('caseDesk'), o.wallet, {
   blade: (id: number) => {
     o.knife = Math.floor((id - 12) / 4)
     o.finish = (id - 12) % 4
-    selection = o.knife + 2
+    selection = bladeSlot(o.knife)
   },
   preview: (id: number) => {
-    selection = id >= 12 ? o.knife + 2 : id >= 6 ? 6 : primaryPick()
+    selection = id >= 12 ? bladeSlot(o.knife) : id >= 6 ? 6 : primaryPick()
     arsenal()
   },
   pass: () => pass(),
@@ -1419,6 +1439,7 @@ function equipPrimary(sniper: boolean) {
   resume()
 }
 function buy() {
+  if(m.duelRule)return
   if (m.wait || !m.player.hp || m.swing) return
   paused = true
   scoreboard()
@@ -1436,10 +1457,11 @@ function pause() {
   panel(
     'pause',
     m.online ? (m.horde ? 'Co-op still live' : 'Duel still live') : 'Paused',
-    `<div class="pauseScene" style="background-image:${thumbnails[m.sceneId] ?? 'none'}"><b>${tour ? titles[tour.id] : m.hop ? 'Highline' : m.horde ? 'Depot 17' : maps[m.map]}</b><small>${m.horde ? 'Zombies' : modes[m.mode]} · ${m.online ? 'Online' : 'Local'}</small></div>
+    `<div class="pauseScene" style="background-image:${thumbnails[m.sceneId] ?? 'none'}"><b>${tour ? titles[tour.id] : m.hop ? 'Highline' : m.horde ? m.horde.title : maps[m.map]}</b><small>${m.horde ? 'Zombies' : modes[m.mode]} · ${m.online ? 'Online' : 'Local'}</small></div>
     <div class="actions">${button('resume', 'Resume', true)}${button('options', 'Settings')}${button('help', 'Controls')}${m.hop ? button('restartRun', 'Restart run') : ''}${button('quit', m.hop ? 'Leave course' : 'Leave match')}</div>
     <p>${m.hop ? 'R resets this stage. Hold Tab for split times.' : 'Hold Tab during play to see the scoreboard.'}</p>`,
   )
+  if (m.online && !m.horde) reportOpponent(dialog, m)
   if (m.hop) click('restartRun', start)
   click('resume', resume)
   click('quit', () => go('home'))
@@ -1495,7 +1517,8 @@ function choose(picking: boolean) {
     scopeFor(o.side),
     o.killTarget,o.silenced,
   )
-  if (!picking && lobby.map === 0) {
+  lobby.restrictDuel(o.duelRule)
+  if (!picking) {
     for (const gun of lobby.loadout)
       if (gun && (o.wallet.finishes[o.side+':'+gun.id] ?? o.wallet.gun) === -1)
         warmLoadout(gun.id)
@@ -1515,31 +1538,59 @@ function choose(picking: boolean) {
     scopeFor,
   )
   $('briefing').dataset.step = picking ? 'side' : 'squad'
+  if (!picking && !gpu) {
+    const button = $('deploy') as HTMLButtonElement
+    button.disabled=true
+    button.textContent='Preparing shaders…'
+    let finished=false
+    const valid=()=>!finished && page==='briefing' && button.isConnected
+    const unlockDeploy=()=>{if(valid()){button.textContent='Deploy';button.disabled=false}finished=true}
+    const timeout=window.setTimeout(unlockDeploy,15000)
+    const paint=(slot:number):[Item|undefined,boolean]=>{
+      const i=o.wallet.finishes[o.side+':'+lobby.loadout[slot]?.id]??o.wallet.gun
+      return [o.wallet.items[i],i===-2]
+    }
+    void primeMatch(lobby,o.knife,o.finish,o.glove,handItem(),o.wallet.items[o.wallet.blade],paint,o.left,valid)
+      .catch(error=>console.warn('Shader warmup skipped',error))
+      .finally(()=>{clearTimeout(timeout);unlockDeploy()})
+  }
 }
 click('zombies', () => {
   prepareMap(4)
   panel(
     'survive',
-    'Depot 17',
-    '<div class="pauseScene" style="background-image:' +
-      thumbnails[4] +
-      '"><b>Warehouse</b><small>Survive 5 waves · Bosses on 3 & 5</small></div><p>Loop through both loading bays and around the van. Keep the generator running. Survive a wave to bring your teammate back.</p><p>Start with $500. Press E at a gun outline to buy, at the generator to repair, or at Overdrive to double weapon damage for $2,000.</p>' +
+    'Zombies',
+    '<div class="pauseScene" style="background-image:' + thumbnails[4] +
+      '"><b>Hold the line</b><small>Hounds every fifth wave</small></div>' +
+      '<label class="survivalMap">Map<select id="survivalSite">' +
+      survivalSites.map((name,i)=>'<option value="'+i+'">'+name+(i?' · Endless':' · 5 waves')+'</option>').join('') +
+      '</select></label><p>Protect the generator. Press E at glowing weapon outlines, soda machines, the $950 Mystery Box or the $2,000 Overdrive forge. Hold E to revive a teammate or rebuild generator defenses.</p>' +
       button('survive0', 'Play solo', true) +
       (location.protocol === 'file:'
         ? '<p>Co-op requires the online build.</p>'
         : button('survive1', 'Co-op · Invite a friend')),
   )
-  click('survive0', () => deploy(undefined, undefined, 0))
+  const chosenSite = () => Number(($('survivalSite') as HTMLSelectElement).value)
+  $('survivalSite').onchange=()=>{
+    const id=survivalScenes[chosenSite()]
+    prepareMap(id)
+    const preview=dialog.querySelector<HTMLElement>('.pauseScene')!
+    preview.style.backgroundImage=thumbnails[id]
+    preview.querySelector('b')!.textContent=survivalSites[chosenSite()]
+    configure()
+  }
+  click('survive0', () => deploy(undefined, undefined, chosenSite()))
   if ($('survive1'))
     click('survive1', () => {
+      const site = chosenSite()
       dismiss()
-      openCoop()
+      openCoop(site)
     })
 })
 function deploy(level?: Expedition, room?: Room, survival?: number) {
   if (survival !== undefined) {
     dismiss()
-    prepareMap(4)
+    prepareMap(survivalScenes[survival])
   }
   autoFactor = 1
   m = new Match(
@@ -1566,7 +1617,7 @@ function deploy(level?: Expedition, room?: Room, survival?: number) {
         !!a.id && !m.visible(m.player, a),
         x,
         z,
-        a.id ? (a.side ? "rif_ak47" : "rif_m4a1") : m.loadout[m.slot]?.id,
+        a.id && !m.duelRule ? (a.side ? "rif_ak47" : "rif_m4a1") : m.loadout[m.slot]?.id,
       )
     },
     survival !== undefined ? 0 : (room?.map ?? o.map),
@@ -1574,12 +1625,13 @@ function deploy(level?: Expedition, room?: Room, survival?: number) {
     survival !== undefined ? false : scopeFor(room?.side??o.side),
     survival !== undefined ? 100 : o.killTarget,survival===undefined&&o.silenced,
   )
-  if(room){room.swat=o.swat;room.style=o.operatorStyle||Number(o.swat)}
+  m.restrictDuel(room ? room.rule??0 : o.duelRule)
+  if(room){room.swat=o.swat;room.style=o.operatorStyle||Number(o.swat);room.uniform=o.operatorUniform;room.trim=o.operatorTrim}
   tour = level
   $('hud').classList.toggle('exploring', !!tour)
   $('hud').classList.toggle('survival', survival !== undefined)
   if (survival !== undefined) {
-    m.horde = new Horde(m, !!room, !!room?.side)
+    m.horde = new Horde(m, !!room, !!room?.side,survival)
     if (room)
       unlink = connectHorde(m, room, playerName(), () => {
         go('home')
@@ -1604,19 +1656,20 @@ function deploy(level?: Expedition, room?: Room, survival?: number) {
   if (m.hop) runHUD(m, o.highlineBest, false)
   go('game')
   diagnostics.begin(performance.now())
-  if (room || m.horde) label('arenaName', m.horde ? 'Depot 17' : maps[m.map])
+  if (room || m.horde) label('arenaName', m.horde ? m.horde.title : maps[m.map])
   resume()
 }
 click('start', start)
 lobby((room) => {
-  if (room.coop) return deploy(undefined, room, 0)
+  if (room.coop) return deploy(undefined, room, room.map)
   prepareMap(combatScene(room.map))
   deploy(undefined, room)
 })
 let cached: Expedition | undefined
 async function ops(){
  if(!developer)return
- panel('ops','Development',`<div id="metrics">Checking backend…</div><p>Engineering log · ${version} · Build snapshot</p><div class="ops">${['Performance • input and transport','Weapons • 20 fitted gun models','Blades • three inspect cycles','Integration • elf grips and progression'].map(x=>'<article>'+x+'</article>').join('')}</div><p>Local diagnostics · ${diagnostics.history().length} recent records. Open Display for frame history.</p>`+button('refreshOps','Refresh')+button('backOps','Developer tools'),true)
+ panel('ops','Development',`<div id="metrics">Checking backend…</div><p>Engineering log · ${version} · Build snapshot</p><div class="ops">${['Performance • input and transport','Weapons • 20 fitted gun models','Blades • 14 selectable models','Integration • elf grips and progression'].map(x=>'<article>'+x+'</article>').join('')}</div><p>Local diagnostics · ${diagnostics.history().length} recent records. Open Display for frame history.</p>`+button('reviewQueue','Review player reports')+button('refreshOps','Refresh')+button('backOps','Developer tools'),true)
+ click('reviewQueue',()=>reviewReports(panel,ops))
  click('refreshOps',ops);click('backOps',debug)
  const target=$('metrics')
  try{const stats=await api('ops');target.className='ops';target.innerHTML=['accounts','sessions','rooms'].map(key=>'<article><b>'+Number(stats[key])+'</b>'+key+'</article>').join('')}
@@ -1659,7 +1712,7 @@ setInterval(() => {
   if (!readout.hidden)
     readout.textContent = [
       'DEV   /   F3     ' + Math.round(rate) + ' FPS',
-      (m.horde ? 'Depot 17' : maps[m.map]) + '  •  ' + (m.online ? m.ping + ' ms' : 'Local'),
+      (m.horde ? m.horde.title : maps[m.map]) + '  •  ' + (m.online ? m.ping + ' ms' : 'Local'),
       'XYZ  ' + [m.player.x, m.player.y, m.player.z].map((x) => x.toFixed(2)).join('  '),
       'Speed ' + m.player.speed.toFixed(2) + ' m/s  ' + (m.player.ground ? 'ground' : 'air'),
       'HP ' + m.player.hp + '  •  ' + m.actors.length + ' actors',
@@ -1756,6 +1809,7 @@ window.onkeydown = (e) => {
   if (e.ctrlKey || ['Space', 'Tab', 'AltLeft'].includes(e.code)) e.preventDefault()
   if (e.repeat) return
   flushLook()
+  if(tour && /^Digit[456]$/.test(e.code))return
   if (tour && (e.code === 'KeyV' || e.code === 'KeyN')) {
     if (e.code === 'KeyN') tour.reset(m.player, m.side)
     else tour.place(m.player, tour.checkpoint)
@@ -1787,9 +1841,9 @@ window.onkeydown = (e) => {
   }
   if (e.code === 'KeyK' || e.code === 'KeyV') {
     o.wallet.blade = -1
-    if (e.code === 'KeyK') o.knife = (o.knife + 1) % 3
+    if (e.code === 'KeyK') o.knife = (o.knife + 1) % bladeNames.length
     else o.finish = (o.finish + 1) % 4
-    selection = o.knife + 2
+    selection = bladeSlot(o.knife)
     m.switch(2)
     save()
   }
@@ -1866,6 +1920,18 @@ canvas.onwheel = (e) => {
   }
 }
 function hud() {
+  const grenades=$('utility')
+  grenades.hidden=!!(m.hop||tour||m.wait||!m.player.hp||!m.utility.enabled(m))
+  if(!grenades.hidden){
+    const stock=m.utility.stock[0]
+    if(grenades.dataset.items!==String(stock)){
+      grenades.dataset.items=String(stock)
+      grenades.innerHTML=['HE','SMOKE','FLASH'].map((kind,i)=>'<span class="'+(stock&(1<<i)?'':'spent')+'"><b>'+(i+4)+'</b> '+kind+'</span>').join('')
+    }
+  }
+  const flash=$('dazzled')
+  flash.hidden=!(m.player.hp&&m.player.blind)
+  if(!flash.hidden)flash.style.opacity=String(Math.min(.96,m.player.blind*1.5))
   if (m.hop) return runHUD(m, o.highlineBest, unlocked && !captureRetry)
   const a = m.player,
     other = m.actors.slice(1).sort((a, b) => b.kills - a.kills)[0]
@@ -1910,14 +1976,14 @@ function hud() {
   label(
     'clock',
     m.horde
-      ? 'W' + m.horde.wave + '/5'
+      ? 'W' + m.horde.wave + (m.horde.endless?'':'/5')
       : m.mode === 3 && !m.objective
         ? 'TO ' + m.killTarget
         : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'),
   )
   label('velocity', o.stats ? a.speed.toFixed(2) + ' m/s' : '')
   label('life', String(a.hp))
-  document.querySelector<HTMLElement>('#hp i')!.style.width = a.hp + '%'
+  document.querySelector<HTMLElement>('#hp i')!.style.width = (100*a.hp/(m.horde?.maxHp??100)) + '%'
   label(
     'gun',
     m.slot === 2 ? bladeName() : (m.slot === 0 ? m.primaryLabel : m.pistolLabel) + '  /  ' + gunName(),
@@ -1930,7 +1996,7 @@ function hud() {
   $('scope').hidden = !m.scoped
   $('cross').hidden = (m.slot===0&&m.sniper) || !a.hp
   label('kitName', handName())
-  const ammo = m.slot === 2 ? names[2 + o.knife] : m.ammo[m.slot] + ' <i>/ ' + m.reserve[m.slot] + '</i>'
+  const ammo = m.slot === 2 ? bladeNames[o.knife] : m.ammo[m.slot] + ' <i>/ ' + m.reserve[m.slot] + '</i>'
   if ($('ammo').dataset.key !== ammo) {
     $('ammo').innerHTML = ammo
     $('ammo').dataset.key = ammo
@@ -1938,6 +2004,7 @@ function hud() {
   telemetry(m, o.knife, o.wallet.credits, ownScore, rivalScore)
   if (m.horde) {
     label('cash', '$' + m.horde.cash.toLocaleString('en-US'))
+    if (m.horde.perks.size) label('kitName',m.horde.activePerks)
     if (m.horde.upgraded && m.slot === 0) label('gun', m.primaryLabel + ' / OVERDRIVE ×2')
     const boss = m.actors[m.horde.boss]
     if (m.horde.boss && boss.hp) label('mode', boss.name.toUpperCase() + ' · ' + boss.hp + ' HP')
@@ -2060,6 +2127,7 @@ function frame(now: number) {
       o.wallet.items[o.wallet.blade],
     )
     hud()
+    duelReplay(m,tape,now)
     diagnostics.frame(now, frameMs, m.horde?.wave ?? m.round)
     if (m.over) diagnostics.finish('Completed')
     if (o.adaptive && now - adjustAt > 1200 && m.elapsed > 1) {
@@ -2118,10 +2186,10 @@ function frame(now: number) {
           'results',
           m.victory ? 'Outbreak contained' : !m.horde.power ? 'Generator lost' : 'Overrun',
           '<p>' +
-            (m.horde ? 'Depot 17' : maps[m.map]) +
+            (m.horde ? m.horde.title : maps[m.map]) +
             ' · Wave ' +
             m.horde.wave +
-            ' / 5</p><p>' +
+            (m.horde.endless?'':' / 5')+'</p><p>' +
             m.player.kills +
             ' kills · ' +
             m.headKills +
@@ -2136,7 +2204,7 @@ function frame(now: number) {
           if (m.online) {
             go('home')
             rematch()
-          } else deploy(undefined, undefined, m.map)
+          } else deploy(undefined, undefined, m.horde?.site ?? 0)
         })
         click('exitWave', () => go('home'))
       } else if (m.hop) {
@@ -2148,45 +2216,55 @@ function frame(now: number) {
         score()
         const splits=m.hop.splits.map(t=>Math.round(t*1000))
         const runner=playerName()
-        const ranked=runner && runner!=='dev'
         document.exitPointerLock?.()
         panel(
           'results',
           best ? 'Personal best' : 'Course clear',
-          '<div class="finalTime">' +
+          '<div class="hopResults"><section><div class="finalTime">' +
             formatTime(m.hop.time) +
             '</div>' +
             '<p id="hopPrize" role="status">'+(earned?'+1 level · +$50':'Level 100 · Max level')+'</p>'+
-            (ranked?button('sendRun','Submit time',true):'<p>Sign in with a player account before running to submit times.</p>')+
             runSummary(m.hop) +
-            button('again', 'Run again', true) +
-            '<br>' +
-            button('back', 'Main menu'),
+            button('again', 'Run again') +
+            button('back', 'Main menu') +
+            '</section><section><div class="label">Highline II　/　Top 10</div>' +
+            '<div id="finishTop"></div>' +
+            (runner ? button('sendRun','Submit time',true) +
+              '<p id="submitState" role="status"></p>' : '') +
+            '</section></div>',
+          true,
         )
-        if(ranked)click('sendRun',async()=>{
-          const submit=$('sendRun') as HTMLButtonElement
-          if(submit.disabled)return
-          const prize=$('hopPrize')
-          submit.disabled=true
-          submit.textContent='Submitting…'
-          try{
-            const result=await api('highline',{ms:splits[9],splits})
-            if(playerName()!==runner)return
-            if(result.record){
-              const bonus=hopLevel(o)
-              save()
-              score()
-              prize.textContent='Server record! '+(bonus?'+2 levels · +$100':earned?'+1 level · Level 100 cap':'Level 100 cap')
+        const top=$('finishTop')
+        const firstRead=showRanks(top,'highline')
+        if(runner){
+          const status=$('submitState')
+          status.textContent='Playing as '+runner+' · Only a faster time replaces your best.'
+          click('sendRun',async()=>{
+            const submit=$('sendRun') as HTMLButtonElement
+            if(submit.disabled)return
+            const prize=$('hopPrize')
+            submit.disabled=true
+            submit.textContent='Submitting…'
+            try{
+              const result=await api('highline',{account:runner,ms:splits[9],splits})
+              if(playerName()!==runner)return
+              if(result.record){
+                const bonus=hopLevel(o)
+                save()
+                score()
+                prize.textContent='Server record! '+(bonus?'+2 levels · +$100':earned?'+1 level · Level 100 cap':'Level 100 cap')
+              }
+              submit.textContent=result.improved?'Time posted':'Best time kept'
+              status.textContent=result.improved?'Saved for '+runner+'.':'Your previous best is equal or faster.'
+              await firstRead
+              if(top.isConnected)await showRanks(top,'highline')
+            }catch(error){
+              submit.disabled=false
+              submit.textContent='Retry submission'
+              status.textContent=(error as Error).message
             }
-            submit.textContent=result.improved?'Time posted':'Best time kept'
-            const {rows}=await api('boards',{metric:'highline'}).catch(()=>({rows:[]}))
-            const mine=rows.find((r:{name:string})=>r.name===runner)
-            if(mine)submit.textContent+=' · #'+mine.rank+' · Leader '+formatTime(rows[0].score)
-          }catch{
-            submit.disabled=false
-            submit.textContent='Submission failed · Retry'
-          }
-        })
+          })
+        }
       } else {
         debrief(true)
       }
@@ -2212,7 +2290,7 @@ function recover(error: unknown, deviceLost = false) {
       ? [
           m.online ? 'online' : 'local',
           m.horde ? 'Zombies' : m.objective ? 'C4' : modes[m.mode],
-          tour ? titles[tour.id] : m.hop ? 'Highline' : m.horde ? 'Depot 17' : maps[m.map],
+          tour ? titles[tour.id] : m.hop ? 'Highline' : m.horde ? m.horde.title : maps[m.map],
           m.horde ? 'wave ' + m.horde.wave : 'round ' + m.round,
           Math.floor(m.elapsed) + 's',
         ].join(' · ')

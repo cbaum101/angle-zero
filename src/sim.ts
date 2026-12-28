@@ -1,3 +1,4 @@
+import {Utility} from './utility.ts'
 import {patterns,impulse} from './recoil.ts'
 import { rampView } from './stairView.ts'
 import {climb} from './ladder.ts'
@@ -16,6 +17,9 @@ import {
   type GroundGun,
 } from './combat.ts'
 import { HopRun } from './bhop.ts'
+// A guest can draw any primary from the chest. Each projectile can
+// receive both the 4x headshot and 2x forge multiplier.
+const maxPartnerDamage = 8 * Math.max(...guns.map(g => g.damage))
 export const HOP = 4
 // Scene slots 2–4 belong to Highline, the expedition and Depot 17.
 // Saved combat map IDs stay compact and independent of those special scenes.
@@ -24,7 +28,8 @@ export const killTargets: readonly number[] = [25, 50, 75, 100]
 import { fields, teams, primaryId, primaryNames, distance, box, type Point } from './field.ts'
 export const modes = ['1v1 Duel', 'Deathmatch', 'Warm-up', '5v5 Team Deathmatch', 'Bunny Hop'],
   difficulties = ['Beginner', 'Easy', 'Normal', 'Hard', 'Expert']
-export const names = [primaryNames[0], pistols[0].name, 'M9 Bayonet', 'Karambit', 'Butterfly'],
+import { bladeNames } from './blades.ts'
+export const names = [primaryNames[0], pistols[0].name, ...bladeNames],
   skins = ['Prism Shift', 'Ruby', 'Emerald', 'Sapphire']
 export const step = 1 / 120
 const specs = [primaries[0], pistols[0], { mag: 0, reserve: 0, interval: 0.41, damage: 65, reload: 0 }]
@@ -61,6 +66,7 @@ export class Actor {
   deaths = 0
   cool = 0
   dead = 0
+  blind = 0
   flash = 0
   foot = 0
   walk = 0
@@ -114,10 +120,23 @@ export type EventKind =
   | 'inspect'
   | 'step'
   | 'land'
+  | 'blast' | 'hiss' | 'stun'
   | 'impact'
   | 'round'
 type Emit = (kind: EventKind, who: Actor, x?: number, y?: number, z?: number) => void
 export class Match {
+  utility=new Utility()
+  applyBlast(a:Actor,b:Actor,n:number){
+    this.damage(a,b,false,n,4,undefined,true,false)
+  }
+  duelRule = 0
+  restrictDuel(rule:number) {
+    if (this.mode!==0 || (rule!==1 && rule!==2)) return
+    this.weapon(rule===1?'snip_awp':'pist_deagle')
+    this.duelRule=rule
+    this.slot=rule-1
+    this.fresh()
+  }
   online = false
   relay = false
   ping = 0
@@ -126,6 +145,8 @@ export class Match {
   netReady = true
   netHit?: (head: boolean, n: number, slot: number) => void
   netRound?: () => void
+  // Only the dedicated host supplies a bounded historical target pose.
+  rewindTarget?: () => Pick<Actor,'x'|'y'|'z'|'eye'|'shield'> | undefined
   applyHit(id: number, head: boolean, n: number, slot: number, rifle?: boolean) {
     this.damage(this.actors[id], this.actors[1 - id], head, n, slot, undefined, true, rifle)
   }
@@ -138,6 +159,7 @@ export class Match {
   keys = new Set<string>()
   primary = false
   tap = false
+  private tapUntil = 0
   pressView?: [number, number]
   secondary = false
   slot = 0
@@ -177,7 +199,7 @@ export class Match {
       !this.actors[id]?.hp ||
       !Number.isFinite(amount) ||
       amount <= 0 ||
-      amount > 880 ||
+      amount > maxPartnerDamage ||
       ![0, 1, 2].includes(slot)
     )
       return false
@@ -187,7 +209,7 @@ export class Match {
   objective?: Objective
   hop?: HopRun
   get sceneId() {
-    return this.horde ? 4 : this.hop ? 2 : combatScene(this.map)
+    return this.horde ? this.horde.scene : this.hop ? 2 : combatScene(this.map)
   }
   get field() {
     return this.horde?.field ?? fields[this.map]
@@ -220,6 +242,7 @@ export class Match {
   }
   private selectGun(slot: number, sniper: boolean, next: Gun) {
     if (this.hop || this.wait || this.over || !this.player.hp || this.swing) return false
+    if (this.duelRule) return false
     const prev = this.loadout[slot]!
     if (!slot) this.scavenged = undefined
     if (prev === next) {
@@ -318,6 +341,7 @@ export class Match {
     return this.actors.reduce((sum, b) => sum + (b.side === side ? b.kills : 0), 0)
   }
   reset() {
+    this.utility.reset()
     this.drops.length = 0
     this.marks.length = 0
     if (this.mode === HOP) {
@@ -360,6 +384,9 @@ export class Match {
     this.fresh()
   }
   press() {
+    // Keep a deliberate late pistol click for up to four simulation ticks.
+    // Release, switching and reload clear it, so no shot fires after letting go.
+    this.tapUntil = this.elapsed + 4 * step
     this.primary = this.tap = true
     this.pressView = [this.player.yaw + this.kickX, this.player.pitch + this.recoil]
   }
@@ -409,6 +436,7 @@ export class Match {
         0
   }
   switch(n: number) {
+    if(this.duelRule)return
     if (
       (this.horde && !this.horde.hasPrimary && n === 0) ||
       this.hop ||
@@ -421,7 +449,8 @@ export class Match {
   }
   private equip(n: number) {
     this.slot = n
-    this.altTap = false
+    this.pressView=undefined
+    this.altTap = this.tap = false
     this.reload = this.inspect = this.swing = this.aim = this.burst = 0
     this.draw = 1
     this.player.cool = Math.max(this.player.cool, 0.19)
@@ -430,9 +459,11 @@ export class Match {
   action(code: string) {
     const a = this.player
     if (a.hp <= 0 || this.wait) return
+    if (/^Digit[456]$/.test(code) && !this.swing && !this.reload && this.objective?.using!==a)
+      return this.utility.throw(this,Number(code.slice(-1))-4)
     if (this.hop && code === 'KeyR') this.hop.reset(a)
     if (code === 'KeyE' && this.horde) return this.horde.use()
-    if (code === 'KeyE' && !this.objective?.canUse(a)) salvage(this)
+    if (code === 'KeyE' && !this.duelRule && !this.objective?.canUse(a)) salvage(this)
     if (code === 'KeyT') this.training.cycle(this)
     if (code === 'KeyQ') this.switch(1)
     if (/^Digit[123]$/.test(code)) this.switch(Number(code.slice(-1)) - 1)
@@ -558,19 +589,26 @@ export class Match {
       a.cool <= 0
     ) {
       if (this.slot !== 2 && !this.ammo[this.slot]) this.action('KeyR')
-      else this.shoot(a)
+      else {
+        // Preserve fractional cooldown time for held automatic fire. Rounding
+        // every bullet up to a whole tick slows high-RPM weapons appreciably.
+        const carry = !this.tap && this.primary ? clamp(-a.cool,0,t) : 0
+        this.shoot(a)
+        a.cool -= carry
+        this.tap=false
+      }
     }
     this.altTap = false
     // A semi-auto press held through the draw should fire once when ready.
     this.tap =
-      this.tap && this.primary && drawing && !this.reload && this.loadout[this.slot]?.automatic === false
+      this.tap && this.primary && (drawing || (a.cool>0 && this.elapsed<this.tapUntil)) && !this.reload && this.loadout[this.slot]?.automatic === false
     this.pressView = undefined
   }
   shoot(a: Actor, target?: Actor) {
     if (this.over || a.hp <= 0) return
     const user = !a.id,
-      slot = user ? this.slot : 0,
-      s = user ? this.spec(slot) : specs[0]
+      slot = user || this.duelRule ? this.slot : 0,
+      s = user || this.duelRule ? this.spec(slot) : specs[0]
     let yaw = a.yaw + this.kickX,
       pitch = a.pitch + this.recoil
     if (user) {
@@ -600,43 +638,65 @@ export class Match {
         this.recoil+=vertical
         this.kickX+=horizontal
       }
-      a.cool = s.interval
+      a.cool = s.interval / (this.horde?.perks.has('tap') && slot < 2 ? 1.33 : 1)
     } else if (target) {
       const d = distance(a, target),
         error = [2.3, 1.35, 0.88, 0.54, 0.33][this.difficulty] * (0.68 + d * 0.026)
       yaw = Math.atan2(a.x - target.x, a.z - target.z) + Math.atan2((Math.random() * 2 - 1) * error, d)
       pitch = Math.atan2(target.y + target.eye * 0.77 - a.view + (Math.random() * 2 - 1) * error, d)
-      a.cool = [0.68, 0.46, 0.32, 0.23, 0.17][this.difficulty] + Math.random() * 0.09
+      a.cool = this.duelRule ? s.interval : [0.68, 0.46, 0.32, 0.23, 0.17][this.difficulty] + Math.random() * 0.09
     }
     a.flash = 1
     a.shield = 0
     this.emit('fire', a)
+    this.traceShot(a,yaw,pitch,slot,user,s)
+    if (user && slot<2 && this.horde?.perks.has('tap'))
+      this.traceShot(a,yaw+0.002,pitch+0.001,slot,user,s)
+  }
+  private traceShot(a:Actor,yaw:number,pitch:number,slot:number,user:boolean,s:{damage:number}) {
     const dx = -sin(yaw) * cos(pitch),
       dy = sin(pitch),
       dz = -cos(yaw) * cos(pitch)
     const wall = this.field.cover(a.x, a.view, a.z, dx, dy, dz)
+    if(this.utility.clouds.length)this.utility.perforate(this,a,dx,dy,dz,wall)
     let depth = Infinity,
       victim: Actor | undefined,
       head = false
 
     for (const b of this.actors) {
       if (b === a || this.friendly(a, b) || b.hp <= 0 || b.shield > 0) continue
+      const pose = (user && b.id===1 && this.rewindTarget?.()) || b
+      if(pose.shield>0)continue
       const wide = this.horde?.boss === b.id ? 0.095 : 0,
-        x = b.x - a.x,
-        z = b.z - a.z,
-        y = b.y - a.view
-      const h = box(x, y + b.eye + 0.045, z, dx, dy, dz, 0.164 + wide, 0.188 + wide, 0.164 + wide)
-      const body = box(
-        x,
-        y + (b.eye - 0.14) / 2,
-        z,
-        dx,
-        dy,
-        dz,
-        0.294 + wide,
-        (b.eye - 0.14) / 2,
-        0.235 + wide,
-      )
+        x = pose.x - a.x,
+        z = pose.z - a.z,
+        y = pose.y - a.view
+      let h: number, body: number
+      if (this.horde?.isDog(b.id)) {
+        // Rotate into the hound's frame. Its head is ahead of the pivot
+        // and thrusts another 25 cm forward during the bite.
+        const c = cos(b.yaw), s = sin(b.yaw)
+        const side = c * x - s * z, forward = -s * x - c * z
+        const across = c * dx - s * dz, along = -s * dx - c * dz
+        const bite = clamp(1 - Math.abs(0.55 - b.cool) / 0.31, 0, 1)
+        h = box(side, y + 0.72 - 0.1 * bite, forward + 0.67 + 0.25 * bite,
+          across, dy, along, 0.17, 0.17, 0.21)
+        body = box(side, y + 0.34, forward + 0.26 + 0.13 * bite,
+          across, dy, along, 0.22, 0.32, 0.41)
+      } else {
+        h = box(x, y + pose.eye + 0.045, z, dx, dy, dz, 0.164 + wide, 0.188 + wide, 0.164 + wide)
+        body = box(
+          x,
+          y + (pose.eye - 0.14) / 2,
+          z,
+          dx,
+          dy,
+          dz,
+          0.294 + wide,
+          (pose.eye - 0.14) / 2,
+          0.235 + wide,
+        )
+      }
       if (Math.min(h, body) < depth) {
         depth = Math.min(h, body)
         head = h < body
@@ -659,7 +719,7 @@ export class Match {
     const power = !user ? 1 : slot === 1 ? 0.42 : scatter ? 0.32 : this.sniper ? 1.5 : 1
     const factor = wall <= depth ? retention(this.field, a, dx, dy, dz, depth, power) : 1
     const range = scatter ? clamp(1 - (depth - 3) * 0.076, 0.08, 1) : 1
-    const amount = Math.round((user ? s.damage * (head ? scatter ? 1.65 : 4 : 1) : head ? 45 : 19) * factor * range)
+    const amount = Math.round((user || this.duelRule ? s.damage * (head ? scatter ? 1.65 : 4 : 1) : head ? 45 : 19) * factor * range)
     if (amount > 0) this.damage(a, victim, head, amount, slot, a.view + dy * depth)
   }
   private slice() {
@@ -708,7 +768,7 @@ export class Match {
     if (this.netHit && !confirmed) return this.netHit(head, amount, slot)
     const user = !a.id
     if (user) {
-      this.hits++
+      if(slot!==4)this.hits++
       this.marker = head ? 0.23 : 0.13
       if (head) this.heads++
       this.emit(head ? 'head' : 'hit', a)
@@ -757,13 +817,13 @@ export class Match {
       const label =
         this.horde && !user
           ? 'Bite'
-          : slot === 2
+          : slot===4 ? 'HE grenade' : slot === 2
             ? this.heavy
               ? 'Thrust'
               : 'Slash'
             : slot === 1
               ? this.pistolLabel
-              : user
+              : user || this.duelRule
                 ? this.primaryLabel
                 : primaryNames[primaryId(a.side, false)]
       if (!b.id)
@@ -773,7 +833,7 @@ export class Match {
         victim: b,
         head,
         label,
-        icon: user && !slot && this.sniper ? 3 : slot,
+        icon: (user || this.duelRule) && !slot && this.sniper ? 3 : slot,
         until: this.elapsed + 5,
       })
       if (this.feed.length > 5) this.feed.shift()
@@ -873,6 +933,7 @@ export class Match {
     this.move(a, t)
   }
   visible(a: Actor, b: Actor) {
+    if(this.utility.obscured(a,b))return false
     return this.field.cover(a.x, a.view, a.z, b.x - a.x, b.view - 0.16 - a.view, b.z - a.z) >= 1
   }
   private respawnPad(actor: Actor, live: Actor[]) {
@@ -913,6 +974,7 @@ export class Match {
     for (const k of ['xp', 'marker', 'hurt', 'draw', 'land'] as const)
       this[k] = Math.max(0, this[k] - t * (k === 'draw' ? 4 : k === 'land' ? 5 : 1))
     for (const a of this.actors) {
+      if(a.blind)a.blind=Math.max(0,a.blind-t)
       a.cool -= t
       a.flash = Math.max(0, a.flash - t * 7)
       a.shield = Math.max(0, a.shield - t)
@@ -933,6 +995,8 @@ export class Match {
       }
       return
     }
+    this.utility.step(this,t)
+    if(this.wait||this.over)return
     if (this.objective) {
       this.objective.tick(t)
       if (this.wait > 0) return
@@ -975,7 +1039,7 @@ export class Match {
       this.over = this.victory = run.finished
       return
     }
-    if (this.reload && (this.reload += t / this.spec(this.slot).reload) >= 1) {
+    if (this.reload && (this.reload += t * (this.horde?.perks.has('speed') ? 1.5 : 1) / this.spec(this.slot).reload) >= 1) {
       const n = Math.min(this.reserve[this.slot], this.spec(this.slot).mag - this.ammo[this.slot])
       this.ammo[this.slot] += n
       this.reserve[this.slot] -= n

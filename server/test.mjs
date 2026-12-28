@@ -114,3 +114,24 @@ test('two real sockets, room capacity, server-owned movement, stale packets, hit
     svc.close()
   }
 })
+
+test('bounded host rewind resolves a delayed shot without moving the live opponent',()=>{
+  for(const latency of [0,100,2000]){
+    const d=new Duel(0,()=>{})
+    const [m,r]=d.games
+    m.player.spawn({x:0,z:9})
+    r.player.spawn({x:0,z:3})
+    m.player.shield=r.player.shield=0
+    for(let n=0;n<12;n++)d.advance()
+    r.player.x=1
+    for(let n=0;n<4;n++)d.advance()
+    d.ping[0]=latency
+    d.input(0,{round:1,seq:1,slot:0,keys:[],tap:true,yaw:0,pitch:0})
+    d.advance()
+    assert.equal(r.player.x,1)
+    assert.equal(r.player.hp===0,latency===100)
+    assert.ok(d.poses.every(h=>h.length<=19))
+    d.sync()
+    assert.equal(m.rewindTarget(),undefined)
+  }
+})

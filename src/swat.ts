@@ -107,8 +107,28 @@ const q = new T.Quaternion(),
   aim = new T.Quaternion(),
   euler = new T.Euler()
 import {Gait} from './gait'
+import {uniforms,trims,dyeIndex} from './uniforms'
 export class Swat {
   private gait=new Gait()
+  private clothId=-1
+  private trimId=-1
+  // Only clone materials on the first change. An opponent or a second
+  // lineup model must never repaint the player's own cached mesh.
+  colors(clothId=0,trimId=0){
+    if(this.clothId===clothId && this.trimId===trimId)return
+    if(this.clothId<0){
+      this.body.material=this.body.material.clone()
+      this.head.material=this.head.material.clone()
+      this.gun.material=this.gun.material.clone()
+    }
+    this.clothId=dyeIndex(clothId,uniforms)
+    this.trimId=dyeIndex(trimId,trims)
+    const fabric=new T.Color(uniforms[this.clothId][1])
+    const accent=new T.Color(trims[this.trimId][1])
+    this.body.material.color.copy(this.style===3?twilight.color:cloth.color).multiply(fabric)
+    this.head.material.color.copy(accent)
+    this.gun.material.color.copy(accent)
+  }
   lowerBody(){
     const geo=this.body.geometry.clone(), idx=geo.index!, y=geo.getAttribute('position')
     const kept:number[]=[]
@@ -234,11 +254,17 @@ export class Swat {
       this.pivot(i + 2, hand, aim)
       const leg = i + 6
       goal.copy(pos[leg + 2])
-      goal.y += drop + Math.max(0, sign * Math.cos(phase)) * 0.13 * run
+      const flight = Math.max(0,sign*Math.cos(phase))
+      const lift = flight * flight * run * (1 - .38*duck)
+      goal.y += drop + .136*lift
       goal.z += sign*(motion?Math.sin(phase)*this.gait.z*.21:step*.269)
       if(motion)goal.x+=sign*Math.sin(phase)*this.gait.x*.105
       this.reach(leg, goal, 0.26 * sign, 0, 1)
-      this.pivot(leg + 2, goal, q.identity())
+      // Roll from heel to toe only while airborne, then flatten at contact.
+      this.pivot(leg + 2, goal, q.setFromEuler(euler.set(
+        .31*lift*Math.sin(phase)*sign,
+        motion ? .21*this.gait.x*lift : 0, 0,
+      )))
     }
   }
 }

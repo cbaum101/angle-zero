@@ -81,3 +81,7 @@ Body and outfit adapted to a new skeleton, recolored and animated for Eleonor an
 Round calls generated with ElevenLabs, Jacob L. - Military & Tactical Commander, trimmed and mastered.
 0.18 announcers via ElevenLabs: Jacob L. (Commander), VALF (Anime). M4A4 shots and reload edited from user-supplied cs_go-m4a4-made-with-Voicemod.mp3.
 0.19 factory material pass · Original credits above apply. Additional UV layouts, procedurally generated roughness and metallic maps, M4A4 packed material remap and lightweight variants.
+
+C4 bomb by omarelnady https://skfb.ly/oUyWI (simplified, scaled, repacked materials)
+Hell Hound by Adam / shadow798 https://skfb.ly/oVUJq (simplified geometry, reduced textures, baked animation samples, retimed locomotion)
+Both CC BY 4.0 https://creativecommons.org/licenses/by/4.0/

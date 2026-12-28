@@ -1,8 +1,63 @@
 import { Actor, type Match } from './sim.ts'
 import { Field, distance } from './field.ts'
-import { depotBoxes, shops } from './depot.ts'
+import { depotBoxes, perks, shopsAt, survivalGeometry, survivalSites, survivalScenes } from './depot.ts'
+import { guns } from './firearms.ts'
+const weapons = guns.filter((g) => g.slot === 0)
+
 export const warehouseField = new Field(18, 22, depotBoxes)
+const arenas = [warehouseField]
 export class Horde {
+  get title() {
+    return survivalSites[this.site]
+  }
+  get scene() {
+    return survivalScenes[this.site]
+  }
+  get endless() {
+    return this.site !== 0
+  }
+  get maxHp() {
+    return this.perks.has('jug') ? 250 : 100
+  }
+  get boxPhase() {
+    return this.boxUntil
+      ? Math.min(
+          1,
+          Math.max(0, (this.boxUntil - this.game.elapsed) * 4),
+          Math.max(0, (this.game.elapsed - this.boxStarted) * 3),
+        )
+      : 0
+  }
+  perks = new Set<string>()
+  selfRevives = 0
+  peerAssist = false
+  peerSpeed = false
+  partnerJug = false
+  partnerRevive = false
+  rescue = 0
+  assisting = false
+  barricade = 0
+  rebuild = 0
+  private boxStarted = 0
+  private boxUntil = 0
+  private boxPick = 0
+  readonly shops: ReturnType<typeof shopsAt>
+  private get rolling() {
+    return this.boxUntil && this.game.elapsed < this.boxStarted + 1.6
+  }
+  private get prize() {
+    return weapons[this.boxPick]
+  }
+  get activePerks() {
+    return perks
+      .filter((q) => this.perks.has(q.id))
+      .map((q) => q.label)
+      .join(' · ')
+  }
+  isDog(id: number) {
+    return this.wave > 0 && this.wave % 5 === 0 && id >= this.first && id !== this.boss
+  }
+
   field = warehouseField
   wave = 0
   power = 100
@@ -23,6 +78,7 @@ export class Horde {
   private rushX = 0
   private rushZ = 0
   kind(id: number) {
+    if (this.isDog(id)) return 'Hell Hound'
     if (id === this.boss) return this.wave === 5 ? 'Warden' : 'Brute'
     return ['Walker', 'Runner', 'Armored'][id % 3]
   }
@@ -40,7 +96,11 @@ export class Horde {
     public game: Match,
     public coop = false,
     public guest = false,
+    public site = 0,
   ) {
+    if (!survivalSites[site]) this.site = 0
+    this.shops = shopsAt(this.site)
+    this.field = arenas[this.site] ??= new Field(18, 22, survivalGeometry[this.site])
     game.horde = this
     this.station.spawn({ x: 0, z: -5 })
     game.player.spawn({ x: guest ? 2 : -2, z: 3 })
@@ -65,11 +125,11 @@ export class Horde {
   }
   start() {
     this.wave++
-    this.reserves = 2 * (this.wave - 1)
+    this.reserves = Math.min(30, 2 * (this.wave - 1))
     this.nextSpawn = 1.2
     this.windup = this.charge = 0
     this.cooldown = 2
-    this.boss = this.wave === 3 || this.wave === 5 ? this.first : 0
+    this.boss = this.wave % 5 === 3 || this.wave === 5 ? this.first : 0
     const m = this.game
     const live = [m.player, this.station]
     if (this.partner) live.push(this.partner)
@@ -88,16 +148,19 @@ export class Horde {
       if (!a.hp) {
         if (!a.id) m.fresh()
         a.spawn({ x: a.id ? 2 : -2, z: 3 })
+        if (a.id ? this.partnerJug : this.maxHp === 250) a.hp = 250
         a.yaw = 0
-      } else a.hp = Math.min(100, a.hp + 25)
+      } else a.hp = Math.min(a.id ? (this.partnerJug ? 250 : 100) : this.maxHp, a.hp + 25)
     }
     this.refill()
   }
   private spawn(a: Actor, live: Actor[]) {
     a.spawn(this.field.safest(live))
-    a.eye = this.boss === a.id ? 2.06 : 1.61
+    a.eye = this.boss === a.id ? 2.06 : this.isDog(a.id) ? 0.84 : 1.61
     const type = this.kind(a.id)
-    const hp = (42 + this.wave * 14) * (type === 'Runner' ? 0.75 : type === 'Armored' ? 1.45 : 1)
+    const hp =
+      (42 + this.wave * 14) *
+      (this.isDog(a.id) ? 0.62 : type === 'Runner' ? 0.75 : type === 'Armored' ? 1.45 : 1)
     a.hp = Math.round((a.id === this.boss ? (this.wave === 5 ? 820 : 420) : hp) * (this.coop ? 1.5 : 1))
     a.shield = 0
   }
@@ -112,21 +175,47 @@ export class Horde {
     this.until = this.game.elapsed + 1.6
   }
   get shop() {
-    return shops.find(
+    return this.shops.find(
       (s) =>
         distance(this.game.player, s) < 2.6 &&
         (this.game.player.x - s.x) * Math.sin(s.yaw) + (this.game.player.z - s.z) * Math.cos(s.yaw) > 0,
     )
   }
+  private canHelp(p: Actor, b: Actor) {
+    return !!(p.hp && !b.hp && distance(p, b) < 2.1 && this.game.visible(p, b))
+  }
   get prompt() {
     const m = this.game
     if (!m.player.hp) return 'Down · Return next wave if your partner survives'
+    if (this.partner && this.canHelp(m.player, this.partner))
+      return 'Hold E  /  Revive partner   ' + Math.floor(this.rescue * 100) + '%'
     if (this.warning) return this.warning
     if (m.elapsed < this.until) return this.notice
     if (distance(m.player, this.station) < 2.2)
-      return this.power >= 100 ? 'Generator stable' : 'E  /  Repair +30  ·  $250'
+      return this.power < 100
+        ? 'E  /  Repair +30  ·  $250'
+        : this.barricade
+          ? 'Generator protected · ' + this.barricade + ' boards'
+          : 'Hold E  /  Rebuild barricade   ' + Math.floor(this.rebuild * 100) + '%'
     const s = this.shop
     if (!s) return ''
+    if (s.id === 'box' && this.boxUntil) {
+      if (this.rolling) return 'Rolling · ' + weapons[Math.floor(m.elapsed * 12) % weapons.length].name
+      return 'E  /  Take ' + this.prize.name + '  ·  ' + Math.ceil(this.boxUntil - m.elapsed) + 's'
+    }
+    const perk = perks.find((q) => q.id === s.id)
+    if (perk) {
+      if (this.perks.has(s.id)) return perk.label + ' · Active'
+      if (s.id === 'revive' && this.selfRevives >= 3) return 'Self-revives exhausted'
+      return (
+        'E  /  ' +
+        s.label +
+        '  ·  $' +
+        (this.coop && s.id === 'revive' ? 1500 : s.price) +
+        '  ·  ' +
+        (this.coop && s.id === 'revive' ? 'Revive partner twice as fast' : perk.effect)
+      )
+    }
     if (s.id === 'forge' && (!this.hasPrimary || this.upgraded))
       return this.upgraded ? 'Overdrive active' : 'Buy a wall weapon first'
     if (this.hasPrimary && m.loadout[0]?.id === s.id) return 'E  /  Refill ' + s.label + '  ·  $200'
@@ -135,6 +224,7 @@ export class Horde {
   use() {
     const m = this.game
     if (!m.player.hp || m.over || !m.netReady) return
+    if (this.partner && this.canHelp(m.player, this.partner)) return
     if (distance(m.player, this.station) < 2.2) {
       if (this.power === 100) return
       if (this.cash < 250) return this.say('Need $250')
@@ -146,6 +236,35 @@ export class Horde {
     }
     const s = this.shop
     if (!s) return this.say('Look for glowing wall outlines')
+    if (s.id === 'box') {
+      if (!this.boxUntil) {
+        if (this.cash < s.price) return this.say('Need $' + (s.price - this.cash) + ' more')
+        this.cash -= s.price
+        this.boxStarted = m.elapsed
+        this.boxUntil = m.elapsed + 12
+        this.boxPick = Math.floor(Math.random() * weapons.length)
+        this.until = 0
+        return
+      }
+      if (this.rolling || !m.weapon(this.prize.id)) return
+      this.boxUntil = 0
+      this.hasPrimary = true
+      this.upgraded = false
+      m.switch(0)
+      m.ammo[0] = this.prize.mag
+      m.reserve[0] = this.prize.reserve
+      return this.say(this.prize.name + ' equipped')
+    }
+    if (perks.some((q) => q.id === s.id)) {
+      if (this.perks.has(s.id) || (s.id === 'revive' && this.selfRevives >= 3)) return
+      const price = s.id === 'revive' && this.coop ? 1500 : s.price
+      if (this.cash < price) return this.say('Need $' + (price - this.cash) + ' more')
+      this.cash -= price
+      this.perks.add(s.id)
+      if (s.id === 'jug' && !this.guest) m.player.hp += 150
+      this.say(s.label + ' active')
+      return
+    }
     const ammo = this.hasPrimary && s.id === m.loadout[0]?.id
     const cost = ammo ? 200 : s.price
     if (s.id === 'forge' && (!this.hasPrimary || this.upgraded)) return
@@ -159,6 +278,7 @@ export class Horde {
     } else {
       if (!m.weapon(s.id)) return
       this.hasPrimary = true
+      m.switch(0)
       this.upgraded = false
       this.say(s.label + ' equipped')
     }
@@ -168,10 +288,51 @@ export class Horde {
     m.emit('switch', m.player)
   }
   tick(t: number) {
+    const { player: p, keys, elapsed } = this.game
+    if (this.boxUntil && elapsed >= this.boxUntil) this.boxUntil = 0
+    this.assisting = !!(p.hp && keys.has('KeyE'))
     if (this.guest) return
+    const b = this.partner
+    if (b) {
+      const byHost = this.assisting && this.canHelp(p, b)
+      const byPeer = this.peerAssist && this.canHelp(b, p)
+      if (byHost || byPeer) {
+        const quick = byHost ? this.perks.has('revive') : this.partnerRevive
+        this.rescue += t / (quick ? 1.5 : 3)
+        if (this.rescue >= 1) {
+          const down = byHost ? b : p
+          down.dead = 0
+          down.hp = byHost ? (this.partnerJug ? 250 : 100) : this.maxHp
+          down.shield = 2
+          this.rescue = 0
+          this.say('Teammate revived')
+        }
+      } else this.rescue = 0
+    } else if (!p.hp && this.power && this.perks.delete('revive')) {
+      this.selfRevives++
+      p.hp = this.maxHp
+      p.dead = 0
+      p.shield = 3
+      this.game.clear()
+      this.say('Back on your feet · ' + (3 - this.selfRevives) + ' self-revives available')
+    }
+    const localBuild = this.assisting && distance(p, this.station) < 2.2
+    const peerBuild = b && this.peerAssist && b.hp && distance(b, this.station) < 2.2
+    if (!this.barricade && this.power === 100 && (localBuild || peerBuild)) {
+      this.rebuild +=
+        (t / 3) * ((localBuild && this.perks.has('speed')) || (peerBuild && this.peerSpeed) ? 1.5 : 1)
+      if (this.rebuild >= 1) {
+        this.barricade = 3
+        this.rebuild = 0
+      }
+    } else this.rebuild = 0
     this.underAttack = Math.max(0, this.underAttack - t)
     const m = this.game
-    if ((!m.player.hp && !this.partner?.hp) || !this.power || (!this.left && this.wave === 5)) {
+    if (
+      (!m.player.hp && !this.partner?.hp) ||
+      !this.power ||
+      (!this.endless && !this.left && this.wave === 5)
+    ) {
       m.finish()
       m.victory = !!((m.player.hp || this.partner?.hp) && this.power)
       this.final?.()
@@ -254,9 +415,10 @@ export class Horde {
     if (d < (boss ? 1.88 : 1.52) && seen && Math.abs(target.y - a.y) < 1.3) {
       a.vx = a.vz = 0
       if (a.cool <= 0) {
-        a.cool = 1.18
+        a.cool = this.isDog(a.id) ? 0.86 : 1.18
         if (target === this.station) {
-          this.power = Math.max(0, this.power - 4)
+          if (this.barricade) this.barricade--
+          else this.power = Math.max(0, this.power - 4)
           this.underAttack = 1.3
         } else if (!target.shield && target.hp) m.bite(a, target, boss ? 24 : 12)
       }
@@ -265,7 +427,9 @@ export class Horde {
       const x = direct ? dx : a.goal.x - a.x,
         z = direct ? dz : a.goal.z - a.z
       const speed = boss ? 0.84 : a.alias === 'Runner' ? 1.24 : a.alias === 'Armored' ? 0.79 : 1
-      const pace = ((1.9 + 0.36 * this.wave) * speed) / Math.max(0.28, Math.hypot(x, z))
+      const pace =
+        (this.isDog(a.id) ? 5.4 : Math.min(5, (1.9 + 0.36 * this.wave) * speed)) /
+        Math.max(0.28, Math.hypot(x, z))
       a.vx = x * pace
       a.vz = z * pace
       for (const b of m.actors) {
@@ -278,7 +442,10 @@ export class Horde {
         }
       }
     }
-    a.yaw = Math.atan2(-dx, -dz)
+    // Face the path while rounding corners. Blend along the shortest turn
+    // to avoid snapping when switching from pursuit to the bite animation.
+    const heading = a.speed > 0.6 ? Math.atan2(-a.vx, -a.vz) : Math.atan2(-dx, -dz)
+    a.yaw += Math.atan2(Math.sin(heading - a.yaw), Math.cos(heading - a.yaw)) * (1 - Math.exp(-t * 19))
     m.move(a, t)
   }
 }

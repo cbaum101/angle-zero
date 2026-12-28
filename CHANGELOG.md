@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.20.0 Showdown
+
+- Warm shaders during local WebGL deployment and reuse prepared materials in the first round.
+- Accept explicit Highline II submissions from signed-in accounts including dev. Rank only the fastest submitted time per player. Add separate top tens for three aim drills.
+- Add Showdown, AWP and Deagle duel rules, rematch voting, a tactical replay, reports and network diagnostics. Add bounded position rewind on the optional LAN server.
+- Add HE, smoke and flash grenades, temporary bullet paths through WebGL smoke, a planted C4 model and teammate spectating in local Search & Destroy.
+- Add Last Broadcast and Signal Vault survival maps, four perks, a Mystery Box, wall buys, an upgraded forge and animated hound waves. Accept upgraded co-op sniper damage.
+- Add eleven original blade options, revise attack and movement animation, and expand uniform, glove, sound and weapon customization. Update the main menu, pass progress and prize wheels.
+
 ## Crossline and movement update
 
 - Preload factory weapon detail during Crossline squad selection and keep one 4K atlas per gun slot.

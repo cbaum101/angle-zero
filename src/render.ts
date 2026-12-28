@@ -1,3 +1,8 @@
+import {drawUtility} from './utilityFx'
+import {observer, spectator} from './squadView'
+import {western} from './showdown'
+import {Hound} from './props20'
+const hounds:Hound[]=[]
 import {buildDust} from './dust'
 import {detail,resetDetail,warmDetail} from './detail19'
 import {clearArt,craftRevision,decorate,editor,readCraft} from './craft'
@@ -7,10 +12,10 @@ export function customize(key:string){
 }
 import {buildPvp} from './pvp14'
 import {Swat} from './swat'
-import {style} from './operator'
+import {style,uniform,trim} from './operator'
 import {peers} from './transport'
 const remotes=new Map<number,Swat>()
-import { buildWarehouse } from './warehouse'
+import { buildWarehouse, updateCrate } from './warehouse'
 import { Infected } from './infected'
 const infected: Infected[] = []
 import { drawObjective } from './objectiveFx'
@@ -282,12 +287,31 @@ export async function initialize(lightweight = false) {
   weapon.update(0, 0, { inspect: 0, reload: 0, draw: 0, land: 0, kick: 0, speed: 0, aim: 0, swing: 0 })
   renderer.render(hand, eyes)
 }
+// All survival sites use the same light setup. Prime a single detached clone
+// (shared geometry, textures and materials) once, never the full horde.
+let houndBackend: Backend | undefined
+async function primeHound(world: T.Scene) {
+  const backend = renderer
+  if (houndBackend === backend) return
+  houndBackend = backend
+  try {
+    const model = new Hound().root
+    model.position.set(0, 0, 0)
+    model.updateMatrixWorld()
+    await backend.compileAsync(model, camera, world)
+  } catch (error) {
+    // Optional prewarming must not prevent deployment after context loss.
+    console.warn('Hound warm-up unavailable', error)
+  }
+}
 export function prepareMap(map: number) {
   if (thumbnails[map]) return
   const world = (worlds[map] = new T.Scene())
   if (map === 0) buildCrossline(world)
   else if (map === 2) buildCourse(world)
   else if (map === 4) buildWarehouse(world)
+  else if(map===14||map===15)buildWarehouse(world,map-13)
+  else if(map===11)western(world)
   else if(map===10)buildDust(world)
   else if(map>=5)buildPvp(world,map-5)
   else buildArena(world)
@@ -330,6 +354,7 @@ export function prepareMap(map: number) {
   } finally {
     renderer.shadowMap.enabled = previousShadows
   }
+  if (map === 4 || map === 14 || map === 15) void primeHound(world)
 }
 const buyPics = new Map<string, string>()
 export function cosmeticPic(item: Item) {
@@ -414,7 +439,7 @@ export function preview(
       ? gloveShowcase(item ? item.id - 3 : glove, item?.wear, item?.seed)
       : showcase(
           Math.min(2, id),
-          Math.max(0, id - 2),
+          Math.max(0, id - (id >= 8 ? 5 : 2)),
           finish,
           primary,
           id < 2 && item ? item.id + 1 : legacy ? -1 : 0,
@@ -486,25 +511,31 @@ export function draw(
     }
   }
   const p = m.player
+  const watched = spectator(m, dt)
+  const view = watched ?? p
   // Interpolate translations only. Mouse look stays current on every render.
   const lerp = T.MathUtils.lerp
   camera.position.set(
-    lerp(p.lastX, p.x, alpha),
-    lerp(p.lastY + m.lastStairOffset, p.y + m.stairOffset, alpha) + p.eye - Math.min(1, p.dead * 3) * 1.18,
-    lerp(p.lastZ, p.z, alpha),
+    lerp(view.lastX, view.x, alpha),
+    watched
+      ? lerp(view.lastY, view.y, alpha) + view.eye
+      : lerp(p.lastY + m.lastStairOffset, p.y + m.stairOffset, alpha) + p.eye - Math.min(1, p.dead * 3) * 1.18,
+    lerp(view.lastZ, view.z, alpha),
   )
-  camera.rotation.set(p.pitch + m.recoil, p.yaw + m.kickX, p.dead ? Math.min(p.dead, 0.45) : 0, 'YXZ')
+  if (watched) camera.rotation.set(observer.pitch, observer.yaw, 0, 'YXZ')
+  else camera.rotation.set(p.pitch + m.recoil, p.yaw + m.kickX, p.dead ? Math.min(p.dead, 0.45) : 0, 'YXZ')
   localLegs.forEach(op=>op.root.visible=false)
   body.root.visible=false
   if(style && p.hp && (p.pitch<-.3 || renderer.shadowMap.enabled)){
     let op=localLegs.get(style)
     if(!op){op=new Swat(style).lowerBody();localLegs.set(style,op);actors.add(op.root)}
+    op.colors(uniform,trim)
     op.root.visible=true
     op.root.position.copy(camera.position)
     op.root.position.y-=p.eye
     op.root.rotation.y=p.yaw+Math.PI
     op.update(m.elapsed,p.ground?p.speed:0,0,0,(1.61-p.eye)/.59,{dt,yaw:p.yaw,vx:p.ground?p.vx:0,vz:p.ground?p.vz:0})
-  } else if(!style) body.update(
+  } else if(!style && !watched) body.update(
     p,
     dt,
     m.hop || m.sceneId === 3 ? undefined : m.field,
@@ -513,7 +544,7 @@ export function draw(
     camera.position.z,
     renderer.shadowMap.enabled,
   )
-  const degrees = fov - m.aim * (m.sniper && m.slot === 0 ? fov * 0.74 : 13)
+  const degrees = watched ? fov : fov - m.aim * (m.sniper && m.slot === 0 ? fov * 0.74 : 13)
   if (camera.fov !== degrees) {
     camera.fov = degrees
     camera.updateProjectionMatrix()
@@ -525,6 +556,7 @@ export function draw(
   station.visible = !!m.horde
   if (m.horde) {
     const h = m.horde
+    updateCrate(world,h.boxPhase)
     station.position.set(h.station.x, 0, h.station.z)
     lamp.material.emissive.setHex(h.underAttack ? 0xff2211 : 0x9fff32)
     lamp.material.emissiveIntensity = 2 + Math.sin(m.elapsed * 7)
@@ -537,12 +569,19 @@ export function draw(
     g.root.visible = !!a && !(m.horde && !a.hp && a.dead > 1.2) && !(m.training.mode >= 2 && !a.hp)
     const tag = squad[i]
     let visibleTag = false
+    if (hounds[i]) hounds[i].root.visible=false
     if (infected[i]) infected[i].root.visible = false
     if (m.horde && a && a.id >= m.horde.first) {
       if (!tag.hidden) tag.hidden = true
       lamps[i].visible = false
       g.root.visible = false
       if (!a.hp && a.dead > 1.2) return
+      if (m.horde.isDog(a.id)) {
+        if(!hounds[i]){hounds[i]=new Hound();actors.add(hounds[i].root)}
+        hounds[i].update(a,dt,alpha)
+        if(a.hp) contacts.setMatrixAt(contacts.count++,contact.makeTranslation(a.x,a.y+.005,a.z))
+        return
+      }
       if (!infected[i]) {
         infected[i] = new Infected()
         actors.add(infected[i].root)
@@ -553,9 +592,14 @@ export function draw(
       if (a.hp) contacts.setMatrixAt(contacts.count++, contact.makeTranslation(a.x, a.y + 0.005, a.z))
       return
     }
-    if (a && a.hp && m.friendly(p, a)) {
+    if (watched && watched === a) {
+      g.root.visible = lamps[i].visible = false
+      if (!tag.hidden) tag.hidden = true
+      return
+    }
+    if (a && a.hp && m.friendly(view, a)) {
       anchor.set(a.x, a.y + 1.97, a.z).project(camera)
-      if (anchor.z < 1 && anchor.z > 0 && Math.abs(anchor.x) < 0.97 && Math.abs(anchor.y) < 1 && m.visible(p, a)) {
+      if (anchor.z < 1 && anchor.z > 0 && Math.abs(anchor.x) < 0.97 && Math.abs(anchor.y) < 1 && m.visible(view, a)) {
         const x = anchor.x * parseFloat(canvas.style.width) * 0.5
         let y = anchor.y * parseFloat(canvas.style.height) * 0.5
         // Stack overlapping tags, including at the far end of a lane.
@@ -585,6 +629,7 @@ export function draw(
       if(!remoteOperator){remoteOperator=new Swat(look);remotes.set(look,remoteOperator);actors.add(remoteOperator.root)}
       g.root.visible=false
       const op=remoteOperator
+      op.colors(peers.get(m)?.uniform,peers.get(m)?.trim)
       op.root.visible=true
       op.root.position.copy(g.root.position)
       const fall=a.hp?0:Math.min(1,a.dead*2.7)
@@ -615,6 +660,7 @@ export function draw(
     tourSun.position.copy(target).add(tourLightOffset)
   }
   drawDrops(m, actors, left)
+  drawUtility(m,actors,!(renderer instanceof T.WebGLRenderer),dt===0&&m.elapsed===0)
   renderer.render(world, camera)
   if (!p.hp || m.scoped) return
   const key = [
@@ -721,7 +767,7 @@ let lastLineup = '',
   lastPhoto = ''
 export function lineupPhoto(sides: number[], map: number) {
   if (!renderer) return ''
-  const key = Number(style)+'-'+map + '-' + sides.join('')
+  const key = [style,uniform,trim].join('.')+'-'+map + '-' + sides.join('')
   if (key === lastLineup) return lastPhoto
   const stage = createLineup(sides, map)
   const size = renderer.getSize(new T.Vector2())
@@ -758,4 +804,36 @@ export function installExpedition(scene: T.Scene) {
   }
   worlds[3] = scene
   current = -1
+}
+
+// Compile the real game lighting and weapons before the first round, when
+// a player is still on the briefing. Keep the active MSAA and shadow settings.
+export async function primeMatch(m:Match, knife:number, finish:number, glove:number,
+  hands:Item|undefined, blade:Item|undefined, gunFor:(slot:number)=>[Item|undefined,boolean],
+  left:boolean, valid:()=>boolean) {
+  const backend=renderer
+  if (!(backend instanceof T.WebGLRenderer)) return
+  const scene=worlds[m.sceneId]
+  const slot=m.slot
+  for(const next of (slot===1?[2,0,1]:[2,1,0])){
+    if(!valid())return
+    const [gun,legacy]=gunFor(next)
+    m.slot=next
+    const scissor=backend.getScissor(new T.Vector4())
+    const clipped=backend.getScissorTest()
+    try{
+      // Compile and warm vertex buffers, morph textures and shadow programs.
+      // Limit fragments to one pixel on the default target behind the overlay.
+      backend.setScissor(0,0,1,1)
+      backend.setScissorTest(true)
+      draw(m,0,0,knife,finish,70,0,left,glove,gun,hands,legacy,blade)
+    } finally {
+      m.slot=slot
+      backend.setScissor(scissor)
+      backend.setScissorTest(clipped)
+    }
+    if(next===2)await backend.compileAsync(scene,camera)
+    await backend.compileAsync(hand,eyes)
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
+  }
 }

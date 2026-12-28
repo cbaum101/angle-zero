@@ -1,3 +1,4 @@
+import {plantedPack} from './props20'
 import * as T from 'three'
 import type { Match } from './sim'
 
@@ -40,17 +41,10 @@ function marker(letter: string) {
 function create() {
   const root = new T.Group()
   const labels = [marker('A'), marker('B')]
-  const pack = new T.Group()
-  const block = (w: number, h: number, d: number, color: number, x: number, y: number, z: number) => {
-    const box = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshStandardMaterial({ color, roughness: 0.61 }))
-    box.position.set(x, y, z)
-    pack.add(box)
-    return box
-  }
-  block(0.49, 0.2, 0.34, 0x303637, 0, 0.1, 0)
-  for (const x of [-0.18, 0.18]) block(0.043, 0.21, 0.35, 0xf19936, x, 0.11, 0)
-  block(0.22, 0.032, 0.2, 0x101518, 0, 0.21, 0)
-  const indicator = block(0.14, 0.019, 0.055, 0x130711, 0, 0.235, 0)
+  const pack = plantedPack()
+  const indicator = new T.Mesh(new T.BoxGeometry(.059,.012,.026),new T.MeshStandardMaterial({color:0xff4411}))
+  indicator.position.set(0,.185,0)
+  pack.add(indicator)
   root.add(...labels, pack)
   return { root, labels, pack, indicator }
 }

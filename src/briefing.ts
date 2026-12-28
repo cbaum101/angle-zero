@@ -7,7 +7,7 @@ const panel = document.getElementById('briefing')!
 const camera = new T.PerspectiveCamera(40, 1, 0.04, 80)
 const stage = new T.Scene()
 import {Swat} from './swat'
-import {style,names} from './operator'
+import {style,names,uniform,trim} from './operator'
 const operators=new Map<number,Swat>()
 const squad: Guard[] = []
 const light = new T.DirectionalLight(0xffedd8, 2.4)
@@ -58,6 +58,7 @@ export function briefing(
     if(!id && style){
       const key=style*2+(picking?i:0);let operator=operators.get(key)
       if(!operator){operator=new Swat(style);operators.set(key,operator);stage.add(operator.root)}
+      operator.colors(uniform,trim)
       operator.rest()
       operator.root.visible=true
       operator.root.position.copy(g.root.position)
@@ -68,8 +69,8 @@ export function briefing(
       ? `<button class="faction side${n}" id="join${n}"><b>${teams[n]}</b><small>${n ? 'Raiders' : 'Response'} &nbsp; / &nbsp; ${!n&&m.silenced&&!scopeFor(n)?"M4A1-S":primaryNames[primaryId(n, scopeFor(n))]}</small><span>Join ${teams[n]} &nbsp; ›</span></button>`
       : `<div class="callsign side${n} ${!id ? 'local' : ''}" style="left:${50 + (100 * x) / ((camera.position.z - g.root.position.z) * aspect * 0.728)}%">${id ? 'BOT · ' + m.actors[id].name : style?'YOU · '+names[style]:'YOU'}</div>`
   })
-  const rules = m.objective
-    ? 'Competitive C4 · First to 3'
+  const rules = m.duelRule ? (m.duelRule===1?'AWP only':'Deagle only') : m.objective
+    ? 'Search & Destroy · First to 3'
     : m.mode === 3
       ? '5v5 · First to ' + m.killTarget + ' team kills'
       : modes[m.mode]

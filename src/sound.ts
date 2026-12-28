@@ -1,3 +1,4 @@
+import { shotVoices } from './shotVoices.ts'
 import { calls } from '../assets/calls18.ts'
 import { m4audio } from '../assets/m4audio18.ts'
 import { commander } from '../assets/commander17.ts'
@@ -174,6 +175,14 @@ export function sound(
       layer(1550, 0.075, 0.1, 0.24)
     } else layer(6400, 0.11, 0.058, 0.117, false, true)
   }
+  if(event==='blast'){
+    layer(125,.54,.85,0,true)
+    layer(6300,.22,.52)
+    layer(520,.84,.82,.025)
+    return
+  }
+  if(event==='hiss'){layer(2200,.82,.16,0,false,true);return}
+  if(event==='stun'){layer(5900,.18,.43);layer(2450,.49,.038,.04,true);return}
   if (event === 'impact') {
     if (surface === 'metal') {
       layer(3420, 0.16, 0.12, 0.008, true)
@@ -221,6 +230,18 @@ export function sound(
   if (event === 'fire') {
     if (!a.id && slot === 2) {
       swish(heavy)
+      return
+    }
+    const voice = shotVoices[weapon]
+    if (voice) {
+      const [crack, bass, tail, action, gain] = voice
+      const shotgun=weapon.startsWith('shot_')
+      layer(crack, tail*.45, .46*gain)
+      layer(bass*7, tail, .51*gain,.004)
+      layer(bass, tail*.82, .37*gain,.003,true)
+      layer(action,.051,.11*gain,tail*.34,false,true)
+      if(shotgun)layer(crack*.58,.12,.24,.016)
+      if(indoor)layer(action*.5,tail,.14*gain,.045)
       return
     }
     const soft = !a.id && slot === 1

@@ -907,7 +907,8 @@ export class Guard {
         segment(thigh,side*102,913,0,kx-side*102,ky-913,kz,side,true)
         segment(shin,kx,ky,kz,ax-kx,ay-ky,dz-kz,side,false)
         boot.position.set(ax,ay,dz)
-        boot.rotation.x=lift*.002
+        boot.rotation.x=lift*.0024*side*Math.sin(this.step)
+        boot.rotation.y=lift*.0016*this.gait.x
         continue
       }
       thigh.rotation.x = Math.atan2(z, 409) - a

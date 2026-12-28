@@ -61,6 +61,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
     count = 1,
     note = '',
     day = shopDay(),
+    spinFrame = 0,
     timer = 0,
     lockerPage = 0
   let fromArsenal = false
@@ -74,6 +75,8 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
   const reduced = () => h.instant() || window.matchMedia('(prefers-reduced-motion: reduce)').matches
   function stop() {
     rolling=false;clearTimeout(timer)
+    cancelAnimationFrame(spinFrame)
+    spinFrame=0
     timer = 0
   }
   function show(locker = false, message = '', returnToArsenal = false) {
@@ -170,6 +173,50 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
   }
   const rowCount = () => count
   const spinDuration = (i: number) => 2800 + i * (count >= 5 ? 130 : 310)
+  // Local animation only. The saved reward and success roll are resolved
+  // before the first frame. Skipping or hiding a tab never rerolls a prize.
+  function animateWheel(duration:number,turns:number,draw:(degrees:number,done:boolean)=>void,delay=0){
+    const start=performance.now()+delay
+    const tick=(now:number)=>{
+      const t=Math.min(1,Math.max(0,(now-start)/duration))
+      draw(turns*360*(1-(1-t)**3),t===1)
+      if(t<1)spinFrame=requestAnimationFrame(tick)
+    }
+    spinFrame=requestAnimationFrame(tick)
+  }
+  const segments=10
+  function caseWheel(filler:()=>Item) {
+    const stop=Math.floor(Math.random()*segments)
+    const cells=Array.from({length:segments},(_,i)=>i===stop?results[0]:filler())
+    const colors=cells.map((it,i)=>grades[rarity(it)]+' '+10*i+'% '+10*(i+1)+'%').join(',')
+    return `<div class="caseRotor">
+      <div class="orbit" data-stop-index="${stop}" style="background:conic-gradient(from -18deg,${colors})">
+       ${cells.map((it,i)=>`<div class="orbitSlot" style="--turn:${i*36}deg;--tone:${grades[rarity(it)]}" data-item="${it.id}" ${i===stop?'data-stop':''}>${art(it.id)}</div>`).join('')}
+      </div>
+      <div class="orbitHub"><small>Rolling</small><div class="itemArt"></div><strong></strong></div>
+    </div>`
+  }
+  function runCaseWheel() {
+    const rotor=root.querySelector<HTMLElement>('.orbit')!
+    const hub=root.querySelector<HTMLElement>('.orbitHub')!
+    const cells=Array.from(rotor.children) as HTMLElement[]
+    let current=-1
+    animateWheel(spinDuration(0),5-Number(rotor.dataset.stopIndex)/segments,(angle,done)=>{
+      rotor.style.transform='rotate('+angle+'deg)'
+      const i=(segments-Math.round(angle/36)%segments)%segments
+      if(current!==i){
+        current=i
+        const id=Number(cells[i].dataset.item)
+        hub.querySelector('strong')!.textContent=kits[id]
+        hub.querySelector('.itemArt')!.innerHTML=loot(id)
+        hub.style.setProperty('--tone',cells[i].style.getPropertyValue('--tone'))
+      }
+      if(done){
+        hub.querySelector('small')!.textContent='Saved'
+        hub.classList.add('landed')
+      }
+    },780)
+  }
   function reel() {
     const picks = current().drops
     // Only openBatch issues items. The center of each stopped strip reads the saved result.
@@ -193,15 +240,15 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
       })
       return `<div class="reel" style="--duration:${spinDuration(i)}ms">${label ? '<b>' + label + '</b>' : ''}<div class="strip">${cells.join('')}</div></div>`
     }
-    const rows = Array.from({ length: rowCount() }, (_, i) => row(i))
+    const rows = count===1?[]:Array.from({ length: rowCount() }, (_, i) => row(i))
     const bank = (group: string[]) => `<div class="drums">${group.join('')}</div>`
     return `<div class="spinWrap unseal">
-      <div class="slotHeader"><span>${current().name} &nbsp; ×${count}</span><b>Center line</b>${btn('skip', 'Skip animation', 'blueBtn')}</div>
+      <div class="slotHeader"><span>${current().name} &nbsp; ×${count}</span><b>${count===1?'Prize wheel':'Center line'}</b>${btn('skip', 'Skip animation', 'blueBtn')}</div>
       <div class="reels ${count === 10 ? 'double' : count === 1 ? 'soloReel' : ''}" aria-hidden="true">
         <div class="keySplash" style="--tone:${current().color}">
           <div class="keyCrate">${crate(index,current().color)}</div>
           <svg viewBox="0 0 100 44"><path fill="#f8c458" fill-rule="evenodd" d="M99 19V25L92 32H86V27H80V34H73V27H40a21 21 0 1 1 0-11H93ZM26 22a8 8 0 1 0-16 0a8 8 0 1 0 16 0Z"/></svg>
-        </div>${bank(rows.slice(0, 5))}${count === 10 ? bank(rows.slice(5)) : ''}</div>
+        </div>${count===1?caseWheel(filler):bank(rows.slice(0, 5))}${count === 10 ? bank(rows.slice(5)) : ''}</div>
       <p role="status">${count === 1 ? 'One drop · Wear and pattern revealed at the stop' : count + ' drops · One per row'} &nbsp; / &nbsp; Saved to locker</p></div>`
   }
   function outcome() {
@@ -274,7 +321,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
     const option=(it:Item,id:string,yes:boolean,disabled=false)=>btn(id,art(it.id)+'<small>'+tag(it)+'</small><strong>'+kits[it.id]+'</strong>'+coin(sellValue(it)),'pick13 '+(yes?'picked':''),disabled)
     return `<div class="caseRow">${btn('upgradeMode','Upgrader',!contract?'current':'')}${btn('tradeMode','Trade-up contract',contract?'current':'')}<span class="spacer"></span>Inventory ${coin(tally(w.items))}</div>
     <section class="forge"><div><small>YOUR ITEMS · ${items.length}</small>${items.length?art(w.items[items[0]].id):'<strong>Choose spare items</strong>'}${coin(amount)} ${btn('clearForge','Clear')}</div>
-    <div><div id="dial" style="--start:${zone*360}deg;--odds:${odds*360}deg"><i></i><b>${(odds*100).toFixed(2)}%</b></div>
+    <div><div id="dial" style="--start:${zone*360}deg;--odds:${odds*360}deg"><i></i><b><span>${(odds*100).toFixed(2)}%</span><small>Win chance</small><output>Ready</output></b></div>
     ${contract?'':'<label>Win zone <input id="zone" type="range" min="0" max="99" value="'+Math.round(zone*100)+'"></label>'}
     ${btn('roll13',contract?'Exchange':'Upgrade','mainBtn',!odds)}</div>
     <div><small>TARGET · MINTLINE</small>${chosen?art(chosen.id)+'<strong>'+kits[chosen.id]+'</strong>'+coin(sellValue(chosen)):'<strong>Choose a target</strong>'}
@@ -302,8 +349,18 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
       const text=result.won?(contract?'Exchanged for ':'Won ')+result.title+' · Saved in locker':'Miss · Selected copies consumed'
       if(reduced()||contract)return render('forge',text)
       rolling=true
-      root.querySelector<HTMLElement>('#dial i')!.style.transform='rotate('+(1080+result.roll*360)+'deg)'
-      timer=window.setTimeout(()=>{rolling=false;render('forge',text)},1750)
+      const dial=root.querySelector<HTMLElement>('#dial')!
+      const pointer=dial.querySelector('i')!, label=dial.querySelector('output')!
+      root.querySelector<HTMLInputElement>('#zone')!.disabled=true
+      root.querySelector<HTMLButtonElement>('#roll13')!.disabled=true
+      animateWheel(2260,4+result.roll,(angle,done)=>{
+        pointer.style.transform='rotate('+angle+'deg)'
+        const value=done?result.roll:(angle%360)/360
+        const inside=done?result.won:((value-zone+1)%1)<result.odds
+        dial.classList.toggle('inZone',inside)
+        label.textContent=(done?(inside?'Won ':'Miss '):'Roll ')+(value*100).toFixed(2)
+        if(done)timer=window.setTimeout(()=>render('forge',text),780)
+      })
       return
     }
     const scrolls=Array.from(root.querySelectorAll('.forgeLists section>div'),a=>a.scrollTop)
@@ -341,6 +398,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
     h.save()
     if (reduced()) return render('results')
     render('spin')
+    if(count===1)runCaseWheel()
     const duration = spinDuration(rowCount() - 1) + 1430
     if (results.some((it) => it.exclusive)) {
       timer = window.setTimeout(() => {
@@ -515,7 +573,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
       results = []
     },
     refresh() {
-      if (day !== shopDay() && view !== 'spin') render(view, '', true)
+      if (!rolling && day !== shopDay() && view !== 'spin') render(view, '', true)
     },
   }
 }

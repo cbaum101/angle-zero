@@ -1,4 +1,5 @@
 import {maps} from './field'
+import {survivalSites} from './depot'
 const arenas=maps.map((name,i)=>`<option value="${i}">${name}</option>`).join('')
 import { dedicated, linkDedicated } from './dedicated'
 import { validPicture } from './avatar'
@@ -35,13 +36,15 @@ function stop() {
   pc = undefined
 }
 rooms.onclose = stop
-type MatchInfo = Pick<Room, 'rival' | 'side' | 'coop' | 'map'>
+type MatchInfo = Pick<Room, 'rival' | 'side' | 'coop' | 'map' | 'rule'>
 let previous: MatchInfo | undefined
 let show: (coop: boolean, again?: MatchInfo) => void
-export function openCoop() {
+export function openCoop(site = 0) {
   show(true)
+  if (document.getElementById('duelMap')) by('duelMap').value = String(site)
 }
-export function rematch() {
+export function rematch(map?: number, rule?: number) {
+  if (previous && !previous.coop && map !== undefined) return show(false, { ...previous, map, rule })
   show(!!previous?.coop, previous)
 }
 const valid = (name: string) => /^[a-z0-9_]{3,18}$/.test(name) && name !== playerName()
@@ -76,7 +79,7 @@ export function lobby(deploy: (r: Room) => void) {
       return
     }
     s.innerHTML = `<div id="roomInvites"></div>
-      <div class="roomCols"><label>Mode<select id="duelMode"><option value="duel">1v1 · First to 13</option><option value="coop">Zombies · Co-op</option></select></label>
+      <div class="roomCols"><label>Mode<select id="duelMode"><option value="duel">1v1 · First to 13</option><option value="awp">1v1 · AWP only</option><option value="deagle">1v1 · Deagle only</option><option value="coop">Zombies · Co-op</option></select></label>
       <label>Map<select id="duelMap"><option value="0">Crossline</option><option value="1">Relay Yard</option></select></label></div>
       <button id="hostRoom">Create room</button>
       <details id="friends"><summary>Friends &amp; invites</summary>
@@ -85,13 +88,13 @@ export function lobby(deploy: (r: Room) => void) {
       <div id="friendRows"></div></details>
       <div class="roomCols"><label>Join by code<input id="roomKey" maxlength="8" placeholder="8 characters"></label><button id="joinRoom">Join room</button></div>`
     attachServer()
-    by('duelMode').value = coop ? 'coop' : 'duel'
+    by('duelMode').value = coop ? 'coop' : ['duel','awp','deagle'][again?.rule??0]
     const updateMap = () => {
       const selected = by('duelMode').value === 'coop'
       by('duelMap').innerHTML = selected
-        ? '<option value="0">Depot 17</option>'
+        ? survivalSites.map((name,i)=>`<option value="${i}">${name}</option>`).join('')
         : arenas
-      by('duelMap').disabled = selected
+      by('duelMap').disabled = false
     }
     by('duelMode').onchange = updateMap
     updateMap()
@@ -161,7 +164,8 @@ export function lobby(deploy: (r: Room) => void) {
             again.side &&
             info.host === again.rival &&
             info.coop === !!again.coop &&
-            info.map === again.map
+            info.map === again.map &&
+            (info.rule ?? 0) === (again.rule ?? 0)
           ) {
             by('roomKey').value = info.code
             return void connect(false)
@@ -171,9 +175,9 @@ export function lobby(deploy: (r: Room) => void) {
             'Join ' +
             info.host +
             ' · ' +
-            (info.coop ? 'Zombies' : '1v1') +
+            (info.coop ? 'Zombies' : ['1v1', 'AWP only', 'Deagle only'][info.rule ?? 0]) +
             ' · ' +
-            (info.coop ? 'Depot 17' : maps[info.map])
+            (info.coop ? survivalSites[info.map] : maps[info.map])
           accept.onclick = () => {
             by('roomKey').value = info.code
             void connect(false)
@@ -194,12 +198,12 @@ export function lobby(deploy: (r: Room) => void) {
         out.textContent = 'Enter the eight characters from your friend.'
         return
       }
-      let map = Number(by('duelMap').value),
+      let rule = Math.max(0,['duel','awp','deagle'].indexOf(by('duelMode').value)), region='', map = Number(by('duelMap').value),
         rival = ''
       clearTimeout(timer)
       function start(room: Room) {
-        previous = { rival, side: room.side, map, coop }
-        deploy({ ...room, coop, portrait })
+        previous = { rival, side: room.side, map, coop, rule }
+        deploy({ ...room, coop, portrait, rule, region })
       }
       const current = ++attempt
       const conn = (pc = direct())
@@ -281,8 +285,9 @@ export function lobby(deploy: (r: Room) => void) {
               conn.close()
             }
           }
-          const answer = await api('host', { map, coop, invite, sdp: offer })
+          const answer = await api('host', { map, coop, rule, invite, sdp: offer })
           if (!active()) return
+          region=answer.region||''
           code = answer.code
           s.innerHTML =
             '<p>Share this code with one friend. Valid for 3 minutes.</p><strong>' +
@@ -322,7 +327,8 @@ export function lobby(deploy: (r: Room) => void) {
           const r = await api('offer', { code: key })
           if (!active()) return
           coop = !!r.coop
-          if(!Number.isInteger(r.map)||!maps[r.map])return fail(Error('Update the game to join this map.'))
+          if(!Number.isInteger(r.map)||!(coop?survivalSites:maps)[r.map])return fail(Error('Update the game to join this map.'))
+          rule=r.rule??0; region=r.region||''
           map = r.map
           rival = r.host
           let answer = 'relay'

@@ -218,3 +218,17 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.crPassProgress {
+  margin:.75rem 0 .35rem;
+  padding:.85rem 1rem;
+  background:linear-gradient(105deg,#163445,#142534 60%,#242935);
+  border-left:3px solid var(--crBlue);
+  font-variant-numeric:tabular-nums;
+}
+.crPassProgress .crMeter {height:.52rem;overflow:hidden}
+.crPassProgress .crMeter i {
+  background:linear-gradient(90deg,#42afde,#84eaff);
+  box-shadow:0 0 .7rem #72f7ff;
+}
+#crPanel .crPassProgress small {color:#c5dae6}

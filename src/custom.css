@@ -134,3 +134,13 @@
 .azCustom.showSwat [role=group],.azCustom:not(.showSwat) #swatInfo{display:none}
 #swatInfo b{font:italic 900 2rem var(--type);color:var(--look)}
 .azCustom .azLookTools{gap:.85rem}
+.azCustom:not(.showSwat) .azUniformControls { display:none }
+.azUniformPortrait { display:block; position:absolute; inset:0 }
+.azUniformPortrait:not(.azHomeUniform)::after {
+  content:""; position:absolute; top:.8rem; left:1rem;
+  width:2.7rem; height:.4rem; background:var(--trim);
+  transform:skewX(-28deg); box-shadow:0 0 .65rem #0008
+}
+.azUniformControls .azLookChoices button { min-width:1.7rem; height:2.65rem }
+.azUniformControls .azLookChoices button[aria-pressed=true] { box-shadow:inset 0 -.17rem var(--look) }
+.azCustom.showSwat #swatInfo p { margin:.25rem 0; font-size:.92rem; line-height:1.25 }

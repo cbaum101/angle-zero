@@ -153,3 +153,11 @@
     height: 11vh;
   }
 }
+.survivalMap {
+  display:flex; align-items:center; justify-content:space-between;
+  gap: 1rem; margin-top: .8rem; font:700 1rem 'Barlow'; text-transform:uppercase;
+}
+.survivalMap select {
+  padding:.58rem; color:#e6f6fc; border:1px solid #7a9676;
+  background:#101d21; font:600 1rem 'Barlow';
+}

@@ -796,3 +796,88 @@
     margin: 1.5vh auto;
   }
 }
+
+/* Each radial seat shares its centre angle with the result pointer. */
+#caseDesk .soloReel {
+  align-items:center;
+  justify-content:center;
+  background:radial-gradient(ellipse at center,#253954,#09131f 67%);
+  overflow:hidden;
+}
+.caseRotor {
+  position:relative;
+  aspect-ratio:1;
+  height:min(90%,74vw);
+  font-size:min(1.6vh,2.6vw);
+  isolation:isolate;
+}
+.caseRotor:after {
+  content:'';
+  position:absolute;
+  left:45.5%;
+  top:-4%;
+  width:9%;
+  height:12%;
+  background:linear-gradient(#fff,#ffb04a);
+  clip-path:polygon(0 0,100% 0,50% 100%);
+  filter:drop-shadow(0 0 3px #fb4);
+}
+.orbit {
+  position:absolute;
+  inset:0;
+  box-shadow:0 0 0 4px #172130,0 0 0 6px #809bb2,0 0 30px #112952;
+  border-radius:50%;
+  overflow:hidden;
+}
+.orbit:before {
+  content:'';
+  position:absolute;
+  inset:1.7%;
+  border-radius:50%;
+  background:repeating-conic-gradient(from -18deg,#8cacc844 0deg .55deg,#081628cc .55deg 36deg);
+}
+.orbitSlot {
+  position:absolute;
+  inset:0;
+  transform:rotate(var(--turn));
+  pointer-events:none;
+}
+#caseDesk .orbitSlot .itemArt {
+  position:absolute;
+  width:20%;
+  height:17%;
+  top:4.8%;
+  left:40%;
+  display:grid;
+  place-items:center;
+}
+.orbitHub {
+  position:absolute;
+  inset:25%;
+  border-radius:50%;
+  border:2px solid var(--tone,#b9c4eb);
+  background:radial-gradient(circle,#243648,#0b1825 78%);
+  box-shadow:0 0 0 6px #08121b,0 0 2rem #000a;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  line-height:1.05;
+}
+#caseDesk .orbitHub .itemArt {height:42%;width:83%}
+#caseDesk .caseRotor .itemArt svg {width:100%;height:100%}
+#caseDesk .orbitHub small {font-size:.8em;letter-spacing:.17em;color:var(--tone)}
+.orbitHub strong {width:81%;font-size:1em}
+.orbitHub.landed {box-shadow:0 0 2rem var(--tone)}
+#caseDesk #dial {
+  width:clamp(8rem,21vh,15rem);
+  box-shadow:0 0 0 4px #07101d,0 0 0 5px #4c6981,inset 0 0 0 1px #c2d7e444;
+}
+#caseDesk #dial i {transition:none;inset:-.54rem}
+#caseDesk #dial i:before {clip-path:polygon(0 0,100% 0,50% 100%);width:1rem;height:1.8rem;background:#fff}
+#caseDesk #dial:before {content:'';position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(#07152577 0 1deg,transparent 1deg 9deg)}
+#caseDesk #dial b {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:77%;height:77%;line-height:1.07}
+#caseDesk #dial b small {font:600 .75rem var(--type);color:#98b3c9;letter-spacing:.08em}
+#caseDesk #dial output {font:700 1rem var(--type);font-variant-numeric:tabular-nums;color:#ffbc83}
+#caseDesk #dial.inZone output {color:#5bffc0}

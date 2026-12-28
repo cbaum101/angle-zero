@@ -82,6 +82,10 @@ const credits =
 function pass(p: Profile) {
   const unlocked = tier(p.passXP)
   const days = Math.max(0, Math.ceil((p.season + duration - Date.now()) / 86400000))
+  const nextTier = Math.min(100, unlocked+1)
+  const tokenCount = Math.min(19, Math.floor(unlocked/5))
+  const creditsEarned = (Math.min(99, unlocked)-tokenCount)*25
+  const upcoming = nextTier===100?'Gilt Abyss gloves':nextTier%5?'$25':'Case token'
   const cards = Array.from({ length: 100 }, (_, i) => {
     const n = i + 1,
       final = n === 100,
@@ -92,17 +96,23 @@ function pass(p: Profile) {
  <span>${earned ? '✓ Earned' : final ? 'Gloves · #777' : next && days ? 'Up next' : number(n * 100) + ' XP'}</span></article>`
   }).join('')
   return `<div class="crLine"><b>Season 01 · Free</b><span>${days ? days + ' days left' : 'Ended'}</span><b>Tier ${unlocked} / 100</b></div>
- ${meter(p.passXP, 10000)}
+ <div class="crPassProgress">
+   <div class="crLine"><b>${unlocked===100?'All rewards earned':days?'Next · '+upcoming:'Season closed'}</b>
+     <span>${unlocked<100&&days?(nextTier*100-p.passXP)+' XP to tier '+nextTier:number(p.passXP)+' XP'}</span>
+   </div>
+   <div role="progressbar" aria-label="Current battle pass tier" aria-valuenow="${unlocked===100?100:p.passXP%100}" aria-valuemin="0" aria-valuemax="100">${meter(unlocked===100?100:p.passXP%100,100)}</div>
+   <small>Delivered · $${number(creditsEarned)} · ${tokenCount} case token${tokenCount===1?'':'s'}${unlocked===100?' · Gilt Abyss gloves':''}</small>
+ </div>
  <div class="crJump"><button data-jump="1">Start</button><button data-jump="${Math.min(100, unlocked + 1)}">${number(p.passXP)} XP · Current tier</button><button data-jump="100">Final reward</button></div>
  <section class="crTrack" aria-label="All 100 free rewards" tabindex="0">${cards}</section>
- <p>Finish a match for 100 pass XP, plus 5 per kill and 40 for a win. Rewards unlock automatically every 100 XP. Warm-up and early exits give no rewards.</p>
+ <p>Finish a scored match for 100 pass XP, plus 5 per kill and 40 for a win. Every 100 XP delivers a reward automatically. Training, bunny hop and early exits give no pass XP.</p>
  <div class="crLine"><b>Daily contracts</b><span>Refresh at 7 PM ET</span></div>
  <div class="jobs">${jobs.map((job, i) => `<div><span>${job}</span><b>${p.wallet.counts[i]} / ${goals[i]}</b><small>${p.wallet.counts[i] === goals[i] ? 'Paid' : '$' + bounty[i]}</small></div>`).join('')}</div>
  <button id="wallet" class="primary">Shop & cases · ${balance(p.wallet.credits)}</button>`
 }
 
 export function career(p: Profile, panel: Panel, shop: () => void, view: View = 'stats') {
-  const pages = { stats: 'Career stats', awards: 'Achievements', pass: 'Free pass' }
+  const pages = { stats: 'Career stats', awards: 'Achievements', pass: 'Battle pass' }
   if (view === 'pass') refresh(p.wallet)
   panel(
     view === 'pass' ? 'pass' : 'career',

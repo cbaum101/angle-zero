@@ -2,6 +2,8 @@
 
 This optional Node server runs a private 1v1 match on the host computer. Both players open the **same server URL** in desktop browsers. The game uses local nicknames. It does not need an account, a paid hosting plan, Cloudflare or a database.
 
+The LAN host keeps up to 150 ms of opponent positions to check delayed shots. Health and match rules always use the current tick. This rewind applies to the optional Node server only.
+
 Use Node.js 24 and run these commands in the Angle Zero project root.
 
 ```sh

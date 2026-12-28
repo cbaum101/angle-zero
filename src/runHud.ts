@@ -21,7 +21,7 @@ export function runInfo(thumbnail: string, best: number) {
   <b>Personal best &nbsp; ${record(best)}</b></div>`
 }
 export function runSummary(run: HopRun) {
-  return `<div class="runSheet"><div><b>Highline</b><span>Level time</span><span>Split</span></div>${runs
+  return `<div class="runSheet"><div><b>Stage</b><span>Stage time</span><span>Split</span></div>${runs
     .map((stage, i) => {
       const end = run.splits[i]
       return `<div class="${i === run.level ? 'here' : ''}"><b>${digits(i + 1)} &nbsp; ${stage.name}</b><span>${end ? formatTime(end - (run.splits[i - 1] || 0)) : '—'}</span><span>${record(end)}</span></div>`

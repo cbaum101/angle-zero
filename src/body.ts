@@ -181,7 +181,7 @@ export class FirstPersonBody {
       segment(thigh, hx, hy, hz, kx - hx, ky - hy, kz - hz, side, true)
       segment(shin, kx, ky, kz, ax - kx, ay - ky, az - kz, side, false)
       boot.position.set(ax, ay, az)
-      boot.rotation.set(lift * 0.001, side * 0.035, 0)
+      boot.rotation.set(lift * .003 * swing, side * .035 + .002 * lift * this.gait.x, 0)
       patch.visible = p.ground && p.pitch < -0.32
       patch.position.set(ax, 1.6, az + 48)
       patch.material.opacity = 1 - lift * 0.008

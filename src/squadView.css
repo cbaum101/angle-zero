@@ -1,0 +1,57 @@
+#hud.watching
+  :is(
+    #banner,
+    #hp,
+    #kitName,
+    #weapon,
+    #hint,
+    #tip,
+    #radar,
+    #recap,
+    #salvage,
+    #rack,
+    #velocity,
+    #cash,
+    #spawnGuard,
+    #chain,
+    #emblem,
+    #mission
+  ) {
+  display: none;
+}
+#hud #board:not([hidden]) ~ #squadView {
+  display: none;
+}
+#squadView {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  transform: translateX(-50%);
+  background: #09151eeb;
+  border-top: 2px solid #ff8345;
+  padding: 0.75em 1.3em;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25em 1.6em;
+  text-transform: uppercase;
+  font-size: clamp(11px, 2.05vmin, 22px);
+  letter-spacing: 0.05em;
+  color: #f6faff;
+}
+#squadView small {
+  grid-column: span 2;
+  color: #ff9964;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+}
+#squadView b {
+  color: #99ebc8;
+}
+#squadView span {
+  grid-column: span 2;
+  font-size: 0.78em;
+  color: #cce3ee;
+  border-top: 1px solid #5874887a;
+  padding-top: 0.55em;
+  margin-top: 0.38em;
+}

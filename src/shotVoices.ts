@@ -1,0 +1,32 @@
+// Attack cutoff, chamber resonance, mechanical tail in seconds, action click, output gain.
+// The seven recorded weapons keep their own samples. All other guns use these
+// individually voiced noise + pitch envelopes, triggered by committed shots.
+export const shotVoices: Record<string,[number,number,number,number,number]> = {
+  rif_galilar:[6750,157,.245,1850,.94],
+  rif_famas:[9030,174,.181,3100,.87],
+  rif_aug:[4140,147,.206,2270,.83],
+  rif_sg556:[7590,119,.272,1900,.97],
+  snip_ssg08:[9400,166,.382,3700,1.08],
+  snip_scar20:[7000,128,.354,2650,1.04],
+  snip_g3sg1:[5600,109,.41,2100,1.08],
+  mach_m249:[8420,129,.204,3300,.87],
+  mach_negev:[5400,104,.233,1840,.93],
+  shot_nova:[5160,97,.39,1820,1.18],
+  shot_xm1014:[7330,114,.28,2750,1.02],
+  shot_mag7:[6270,96,.32,3410,1.1],
+  shot_sawedoff:[4820,87,.45,1500,1.19],
+  smg_mac10:[6480,217,.125,2360,.78],
+  smg_mp9:[9220,245,.113,3270,.76],
+  smg_mp5sd:[1500,180,.131,2100,.54],
+  smg_mp7:[4930,256,.136,3140,.71],
+  smg_ump45:[4240,145,.17,1730,.85],
+  smg_p90:[8270,294,.112,4150,.69],
+  smg_bizon:[5980,191,.155,2230,.74],
+  pist_hkp2000:[5070,196,.181,3260,.84],
+  pist_p250:[6410,173,.212,2630,.91],
+  pist_elite:[7430,209,.154,3030,.79],
+  pist_tec9:[9010,205,.168,3200,.86],
+  pist_fiveseven:[7920,238,.14,3970,.8],
+  pist_cz_75:[5860,221,.125,3460,.79],
+  pist_revolver:[8100,106,.451,1650,1.2],
+}

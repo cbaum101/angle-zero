@@ -31,6 +31,9 @@ try {
   assert.equal(await p.locator('.crAwards article').count(), 15)
   assert.equal(await p.locator('.crAwards .crWon').count(), 3)
   await p.click('[data-page=pass]')
+  assert.match(await p.innerText('.crPassProgress'),/33 XP to tier 46/)
+  assert.match(await p.innerText('.crPassProgress'),/900 · 9 case tokens/i)
+  assert.equal(await p.locator('.crPassProgress [role=progressbar]').getAttribute('aria-valuenow'),'67')
   assert.equal(await p.locator('.crTier').count(), 100)
   assert.equal(await p.locator('.crTier.crWon').count(), 45)
   for (const [width, height] of [

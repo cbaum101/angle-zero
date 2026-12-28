@@ -1,0 +1,14 @@
+#duelReplay {
+  position: absolute;
+  top: 39%;
+  left: 1.45%;
+  width: min(32vw, 38vh, 430px);
+  height: auto;
+  z-index: 2;
+  pointer-events: none;
+  box-shadow: 0 0.35em 1.6em #0005;
+  border-top: 2px solid #ff975b;
+}
+#hud #board:not([hidden]) ~ #duelReplay {
+  display: none;
+}

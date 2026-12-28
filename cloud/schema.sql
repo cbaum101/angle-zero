@@ -10,3 +10,9 @@ CREATE TABLE IF NOT EXISTS az_invites(code TEXT PRIMARY KEY, recipient TEXT, exp
 CREATE INDEX IF NOT EXISTS az_recipient ON az_invites(recipient,expires);
 CREATE TABLE IF NOT EXISTS az_highline2(name TEXT PRIMARY KEY,ms INTEGER NOT NULL,record INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS az_highline_time ON az_highline2(ms);
+CREATE TABLE IF NOT EXISTS az_range(drill TEXT NOT NULL,name TEXT NOT NULL,points INTEGER NOT NULL,PRIMARY KEY(drill,name));
+CREATE INDEX IF NOT EXISTS az_range_rank ON az_range(drill,points DESC,name);
+CREATE TABLE IF NOT EXISTS az_reports(id INTEGER PRIMARY KEY AUTOINCREMENT,code TEXT NOT NULL,reporter TEXT NOT NULL,opponent TEXT NOT NULL,reason TEXT NOT NULL,arena INTEGER NOT NULL,created INTEGER NOT NULL,reviewed INTEGER,UNIQUE(code,reporter),CHECK(reporter<>opponent));
+CREATE INDEX IF NOT EXISTS az_reports_queue ON az_reports(reviewed,created DESC);
+CREATE TABLE IF NOT EXISTS az_ballots(code TEXT PRIMARY KEY,host TEXT NOT NULL,guest TEXT NOT NULL,a INTEGER,b INTEGER,tiebreak INTEGER NOT NULL,expires INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS az_ballot_expiry ON az_ballots(expires);

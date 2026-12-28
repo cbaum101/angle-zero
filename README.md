@@ -2,11 +2,17 @@
 
 <img src="docs/home.jpg" alt="ANGLE ZERO • NOVA versus ROGUE • Tactical browser FPS" width="100%">
 
-**PUBLIC ALPHA  0.19.0** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
+**PUBLIC ALPHA  0.20.0** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
 
 [**Play online**](https://angle-zero.pages.dev)　 ·　 [Controls](#controls)　 ·　 [Run the server](cloud/README.md)　 ·　 [Report a bug](https://github.com/cbaum101/angle-zero/issues/new)
 
 </div>
+
+## 0.20.0 Showdown
+
+Try **Showdown** with AWP-only or Desert Eagle-only rules, or pick **Firing Range** for three timed aim drills. For a ranked Bunny Hop time, sign in, finish Highline II and choose **Submit time**. The top ten show each account's fastest submitted run. Finishing earns a level and beating a standing server record earns another, up to the level cap.
+
+Local WebGL matches prepare shaders during deployment. The graphics preset, texture resolution and shadow settings are unchanged. See the [release notes and validation limits](docs/showdown.md).
 
 ## 0.19.0 Surface detail
 
@@ -50,11 +56,12 @@ Save **AngleZero.html** and open the downloaded file in Chrome or Edge with grap
 
 | Mode | Objective |
 | --- | --- |
-| **Team deathmatch** | Race to 25, 50, 75 or 100 kills on any of seven arenas. Review squad stats and replay the last elimination. |
-| **Competitive C4** | Plant or defuse the bomb. The first team to win three rounds takes the match. |
+| **Team deathmatch** | Race to 25, 50, 75 or 100 kills on a combat map. Review squad stats and replay the last elimination. |
+| **Search & Destroy** | Plant or defuse the bomb. The first team to win three rounds takes the match. |
 | **Warm-up** | Practice tracking, reaction time and recoil with no score pressure. |
-| **Zombies** | Defend the green generator for five waves at Depot 17 solo or with a friend for profile XP. |
-| **Highline** | Chain jumps through ten stages and improve your split times. |
+| **Zombies** | Defend Depot 17 for five waves or survive endless waves on Last Broadcast and Signal Vault. Play solo or with a friend. |
+| **Highline II** | Chain jumps through ten stages and improve your split times. |
+| **Firing Range** | Play Bullseye, Tile Frenzy and Moving plates. Each drill has a separate leaderboard. |
 
 <img src="docs/crossline.jpg" alt="A first-person view of a bot match on Crossline" width="100%">
 
@@ -62,12 +69,12 @@ Save **AngleZero.html** and open the downloaded file in Chrome or Edge with grap
 
 | Movement | Combat | Equipment |
 | --- | --- | --- |
-| **W A S D** Move | **Left mouse** Fire | **B** Weapon wheel |
+| **W A S D** Move | **Left mouse** Fire | **B** Buy menu |
 | **Space** Jump | **R** Reload | **E** Pick up a weapon |
 | **C** Crouch | **Tab** Scoreboard | **F** Inspect |
 | **P** Pause | **T** Cycle training drills | **H** Switch hands |
 
-Hold **C** when crouch-walking. Some browsers reserve **Ctrl + W** for closing the tab.
+Use **4** for HE, **5** for smoke and **6** for flash where grenades are enabled. Hold **C** when crouch-walking. Some browsers reserve **Ctrl + W** for closing the tab.
 
 ## Arsenal
 

@@ -1,5 +1,5 @@
 import { crossCover, gallery } from './crossline.ts'
-import { shops } from './depot'
+import { perks } from './depot'
 import { peers } from './transport'
 import { mirageRadar } from './mirageRadar'
 import { balance } from './cash'
@@ -36,6 +36,7 @@ const paths = [
   'M19 5h31v7H34l-3 5h-5l-1 4h-8l4-11h-2Z M34 12h-6l-1 3h4Z',
   'M8 10h17V7h3v2h34q-4 6-14 6H28v3h-3v-3H8Z',
   'M1 11h18V9h7V6h-5V3h19v4h-7v2h12v2h24v2H45v2H34v4h-6v-4h-5l-3 5h-4l2-6L1 18Z',
+  'M28 7h5V4h-3V1h12l6 6-2 2-5-5h-3v3h3q7 13-1 16h-11q-7-3-1-16Z',
 ]
 const icon = (i: number, label: string) =>
   `<svg viewBox="0 0 70 24" aria-label="${label}"><title>${label}</title><path fill-rule="evenodd" d="${paths[i]}"/></svg>`
@@ -144,8 +145,8 @@ function radar(m: Match) {
     c.restore()
   }
   if (m.horde) {
-    for (const shop of shops) {
-      c.fillStyle = shop.id === 'forge' ? '#ed9eff' : '#6bffff'
+    for (const shop of m.horde.shops) {
+      c.fillStyle = shop.id === 'forge' ? '#ed9eff' : shop.id === 'box' ? '#ffc851' : perks.some(p=>p.id===shop.id) ? '#9dff84' : '#6bffff'
       c.fillRect(shop.x - 0.65, shop.z - 0.65, 1.3, 1.3)
     }
     const q = m.horde.station
@@ -269,13 +270,13 @@ export function scoreboard(m?: Match) {
     return `<section style="--team:${hues[n] || '#f6f6ef'}"><h3>${title}</h3><div class="line"><span>Player</span><span>Status</span><span>K</span><span>D</span><span>K/D</span></div>${players.map((a) => `<div class="line ${a.id ? '' : 'self'}"><b>${face(a)}${a.id ? (a.alias ? '' : 'BOT · ') + a.name : pin + 'YOU · ' + a.name}${latency(a)}</b><span>${a.hp ? 'Active' : m.horde ? 'Down' : m.mode ? 'Respawn' : 'Down'}</span><b>${a.kills}</b><b>${a.deaths}</b><span>${(a.kills / Math.max(1, a.deaths)).toFixed(2)}</span></div>`).join('')}</section>`
   }
   const rules = m.horde
-    ? 'Zombies · Wave ' + m.horde.wave + ' / 5'
+    ? 'Zombies · Wave ' + m.horde.wave + (m.horde.endless ? '' : ' / 5')
     : m.objective
       ? 'Competitive C4 · First to 3'
       : m.mode === 3
         ? '5v5 · First to ' + m.killTarget + ' team kills'
         : modes[m.mode]
-  const html = `<div class="boardTitle"><b>${m.horde ? 'Depot 17' : maps[m.map]}</b> ${rules} &nbsp; / &nbsp; ${m.online ? (peer?.reconnecting ? 'Reconnecting…' : m.relay ? 'Relay' : !peer ? 'Dedicated' : 'Direct · ' + (peer?.loss ?? 0) + '% movement loss') : 'LOCAL'}</div><div class="sides"${m.online && !m.horde ? ' style="grid-template-columns:minmax(0,1fr)"' : ''}>${m.mode === 1 ? group(-1) : group(m.side) + group(1 - m.side)}</div><div class="boardFoot">${m.hits} hits &nbsp; / &nbsp; ${m.headKills} headshot kills &nbsp; / &nbsp; ${m.bestStreak} best streak</div>`
+  const html = `<div class="boardTitle"><b>${m.horde ? m.horde.title : maps[m.map]}</b> ${rules} &nbsp; / &nbsp; ${m.online ? (peer?.reconnecting ? 'Reconnecting…' : m.relay ? 'Relay' : !peer ? 'Dedicated' : 'Direct · ' + (peer?.loss ?? 0) + '% movement loss') : 'LOCAL'}</div><div class="sides"${m.online && !m.horde ? ' style="grid-template-columns:minmax(0,1fr)"' : ''}>${m.mode === 1 ? group(-1) : group(m.side) + group(1 - m.side)}</div><div class="boardFoot">${m.hits} hits &nbsp; / &nbsp; ${m.headKills} headshot kills &nbsp; / &nbsp; ${m.bestStreak} best streak${peer?.region ? '　·　Edge POP ' + peer.region : ''}${peer?.duelCode && !m.horde ? '　·　P · Report opponent' : ''}</div>`
   if (board.dataset.snapshot !== html || !board.firstElementChild?.classList.contains('boardTitle')) {
     board.innerHTML = html
     board.dataset.snapshot = html
