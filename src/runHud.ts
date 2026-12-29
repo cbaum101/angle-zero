@@ -1,4 +1,4 @@
-import { runs, pads } from './course'
+import { runs as dayRuns, nightRuns } from './course'
 import type { HopRun } from './bhop'
 import type { Match } from './sim'
 const el = (id: string) => document.getElementById(id)!
@@ -12,8 +12,8 @@ export function formatTime(t: number) {
   return Math.floor(ms / 60000) + ':' + digits(Math.floor(ms / 1000) % 60) + '.' + digits(ms % 1000, 3)
 }
 const record = (t: number) => (t ? formatTime(t) : '—')
-export function runInfo(thumbnail: string, best: number) {
-  return `<div class="location selected" style="background-image:${thumbnail}"><span><b>Highline</b><small>10 stages · +1 level per finish · +2 total for beating the server record</small></span></div>
+export function runInfo(thumbnail: string, best: number, name="Highline II") {
+  return `<div class="location selected" style="background-image:${thumbnail}"><span><b>${name}</b><small>10 stages · +1 level per finish · +2 total for beating the server record</small></span></div>
   <div class="runGuide"><b>Chain your jumps</b>
   <p>Hold <kbd>W</kbd> + <kbd>Space</kbd> to go. Steer with the mouse. Match a turn with <kbd>A</kbd> or <kbd>D</kbd> for speed.</p>
   <p>Hold <kbd>C</kbd> as you jump to clear high walls. Move off each tile within 3 seconds. Checkpoints are safe.</p>
@@ -21,6 +21,7 @@ export function runInfo(thumbnail: string, best: number) {
   <b>Personal best &nbsp; ${record(best)}</b></div>`
 }
 export function runSummary(run: HopRun) {
+  const runs=run.night?nightRuns:dayRuns
   return `<div class="runSheet"><div><b>Stage</b><span>Stage time</span><span>Split</span></div>${runs
     .map((stage, i) => {
       const end = run.splits[i]
@@ -32,9 +33,11 @@ export function runHUD(m: Match, best: number, unlocked: boolean, openBoard = fa
   const run = m.hop!,
     hud = el('runHud'),
     board = el('board')
+  const runs=run.night?nightRuns:dayRuns,pads=run.track
   const index = Math.min(run.level, runs.length - 1),
     stage = runs[index]
-  if (hud.dataset.level !== String(index + 1)) {
+  if (hud.dataset.level !== String(index + 1) || hud.dataset.track!==stage.name) {
+    hud.dataset.track=stage.name
     hud.dataset.level = String(index + 1)
     hud.style.setProperty('--tile', '#' + stage.color.toString(16).padStart(6, '0'))
     write('runLevel', 'Level ' + digits(index + 1) + ' / 10')

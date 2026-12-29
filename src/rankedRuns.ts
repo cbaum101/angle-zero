@@ -4,7 +4,7 @@ import { formatTime } from './runHud'
 type Rank = { rank: number; name: string; score: number }
 export const drills = { bullseye: 'Bullseye', tiles: 'Tile Frenzy', sweep: 'Moving plates' }
 export type Drill = keyof typeof drills
-export const runBoards = { highline: 'Bunny Hop · Highline II', ...drills }
+export const runBoards = { highline: 'Bunny Hop · Highline II', neon:'Bunny Hop · Neon Drift', ...drills }
 export type RunBoard = keyof typeof runBoards
 
 export async function showRanks(box: HTMLElement, metric: RunBoard) {
@@ -40,12 +40,12 @@ export async function showRanks(box: HTMLElement, metric: RunBoard) {
       el.append(place, handle, score)
       box.append(el)
     }
-    entry('Rank', 'Player', metric === 'highline' ? 'Best time' : 'Best score')
+    entry('Rank', 'Player', metric === 'highline' || metric === 'neon' ? 'Best time' : 'Best score')
     for (const { rank, name, score } of rows.slice(0, 10))
       entry(
         rank + (['', 'st', 'nd', 'rd'][rank] || 'th'),
         name,
-        metric === 'highline' ? formatTime(score) : score.toLocaleString(),
+        metric === 'highline' || metric === 'neon' ? formatTime(score) : score.toLocaleString(),
         rank,
       )
   } catch (error) {

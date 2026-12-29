@@ -224,6 +224,10 @@ test('relay only updates the signed-in player’s seat in a live room', async (t
   assert.deepEqual(await (await call('dev','highline',{...run(70000),account:'dev'})).json(),
     {record:true,improved:true})
   assert.deepEqual(await (await call('dev','highline',run(72000))).json(),{record:false,improved:false})
+  assert.deepEqual((await (await call('dev','boards',{metric:'neon'})).json()).rows,[])
+  assert.equal((await call('dev','neon',{...run(60000),account:'bob'})).status,401)
+  for(const ms of [61000,60000,63000])assert.equal((await call('dev','neon',run(ms))).status,200)
+  assert.deepEqual((await (await call('dev','boards',{metric:'neon'})).json()).rows,[{name:'dev',score:60,rank:1}])
   db.exec("INSERT INTO az_highline2 VALUES('orphan',31000,1)")
   for(let i=0;i<13;i++){
     const player='player'+i

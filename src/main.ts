@@ -103,6 +103,8 @@ const defaults = {
   devCash: false,
   bestRun: 0, // Preserve legacy course times outside the new standings.
   highlineBest: 0,
+  nightBest: 0,
+  nightCourse:false,
   combatMode: 3,
   side: 0,
   glove: 1,
@@ -202,6 +204,7 @@ for (const [key, lo, hi] of [
   ['gap', 0, 8],
   ['passXP', 0, 10000],
   ['season', 0, Number.MAX_SAFE_INTEGER],
+  ['nightBest',0,Number.MAX_SAFE_INTEGER],
   ['highlineBest', 0, Number.MAX_SAFE_INTEGER],
   ['prestige',0,10],['banked',0,Number.MAX_SAFE_INTEGER],['points', 0, Number.MAX_SAFE_INTEGER],
 ] as const) {
@@ -243,7 +246,7 @@ const diagnostics = new Diagnostics(() => {
       ? tour
         ? titles[tour.id]
         : game.hop
-          ? 'Highline'
+          ? courseName()
           : game.horde
             ? game.horde.title
             : maps[game.map]
@@ -369,11 +372,14 @@ function audio() {
     (o.mute || !o.volume ? 'M16 9L22 15M16 15L22 9' : 'M16 8Q20 12 16 16M19 5Q26 12 19 19') +
     '"/></svg>'
 }
+const courseName=()=>o.nightCourse?'Neon Drift':'Highline II'
+const courseMetric=()=>o.nightCourse?'neon':'highline'
+const courseBest=()=>o.nightCourse?'nightBest':'highlineBest'
 function configure() {
   const course = o.mode === HOP
   if (o.mode !== 3) o.competitive = false
   if (!course) o.combatMode = o.mode
-  const scene = course ? 2 : combatScene(o.map)
+  const scene = course ? (o.nightCourse?16:2) : combatScene(o.map)
   $('combat').setAttribute('aria-pressed', String(!course))
   $('bhop').setAttribute('aria-pressed', String(course))
   if (ready) label('start', course ? 'Start run' : 'Play local')
@@ -389,7 +395,7 @@ function configure() {
         ? m.horde.title
         : maps[m.map]
       : course
-        ? 'Highline'
+        ? courseName()
         : maps[o.map],
   )
   label('ally', page === 'game' && (m.online || m.practiceFill) ? m.player.name : teams[o.side])
@@ -403,7 +409,7 @@ function configure() {
   label(
     'chosenSub',
     course
-      ? 'Highline  ·  Solo time trial'
+      ? courseName()+'  ·  Solo time trial'
       : maps[o.map] +
           '  ·  ' +
           (o.mode === 2
@@ -748,7 +754,7 @@ function setup() {
     'Local match',
     '<div class="config-grid"><div><div class="label">01 &nbsp; / &nbsp; ARENA</div>' +
       (course
-        ? runInfo(thumbnails[2], o.highlineBest) + button('topRuns','Highline · Top 10')
+        ? '<div class="duelRule20">'+button('hopDay','Highline II',!o.nightCourse)+button('hopNight','Neon Drift',o.nightCourse)+'</div>'+runInfo(thumbnails[o.nightCourse?16:2], o[courseBest()],courseName()) + button('topRuns',courseName()+' · Top 10')
         : '<div class="azMaps">'+maps
             .map(
               (name, i) =>
@@ -835,7 +841,14 @@ function setup() {
       setup()
     })
   })
-  if(course)click('topRuns',()=>void boards('highline'))
+  if(course){
+    click('topRuns',()=>void boards(courseMetric()))
+    for(const id of ['hopDay','hopNight']) click(id,()=>{
+      o.nightCourse=id==='hopNight'
+      configure()
+      setup()
+    })
+  }
   modes.forEach((_, i) =>
     click('mode' + i, () => {
       o.competitive = false
@@ -1157,7 +1170,7 @@ click('notes', () =>
   panel(
     'notes',
     'Patch notes',
-    '<b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
+    '<b>0.21 / NEON DRIFT</b><p>Choose Bunny Hop → Neon Drift for ten new stages and a separate top ten. Improved camera stability and course collision checks.</p><b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
   ),
 )
 function progressPage(){
@@ -1168,7 +1181,7 @@ function progressPage(){
  click('ranks',()=>void boards())
 }
 const metrics={...runBoards,highestLevel:'Highest level',bestKills:'Best match · kills',bestRifle:'Best rifle match · kills',rifleKills:'Career rifle kills',kd:'K/D',bestStreak:'Best streak',winRate:'Win rate',assists:'Assists',headshots:'Headshots',kills:'Kills',wins:'Wins',credits:'Credits',opened:'Cases opened'}
-async function boards(metric:keyof typeof metrics=o.mode===HOP?'highline':'highestLevel'){
+async function boards(metric:keyof typeof metrics=o.mode===HOP?courseMetric():'highestLevel'){
  panel('boards','Leaderboards','<div class="rankGrid"><section>'+Object.entries(metrics).map(([k,v])=>button('by_'+k,v,k===metric)).join('')+'</section><section><div class="label">'+metrics[metric]+'</div><div id="rankData"></div><p>Registered players only · Synced scores are unverified</p>'+button('toXp','My progression')+'</section></div>',true)
  for(const key of Object.keys(metrics))click('by_'+key,()=>void boards(key as keyof typeof metrics))
  click('toXp',progressPage)
@@ -1458,7 +1471,7 @@ function pause() {
   panel(
     'pause',
     m.online ? (m.horde ? 'Co-op still live' : 'Duel still live') : 'Paused',
-    `<div class="pauseScene" style="background-image:${thumbnails[m.sceneId] ?? 'none'}"><b>${tour ? titles[tour.id] : m.hop ? 'Highline' : m.horde ? m.horde.title : maps[m.map]}</b><small>${m.horde ? 'Zombies' : modes[m.mode]} · ${m.online ? 'Online' : 'Local'}</small></div>
+    `<div class="pauseScene" style="background-image:${thumbnails[m.sceneId] ?? 'none'}"><b>${tour ? titles[tour.id] : m.hop ? courseName() : m.horde ? m.horde.title : maps[m.map]}</b><small>${m.horde ? 'Zombies' : modes[m.mode]} · ${m.online ? 'Online' : 'Local'}</small></div>
     <div class="actions">${button('resume', 'Resume', true)}${button('options', 'Settings')}${button('help', 'Controls')}${m.hop ? button('restartRun', 'Restart run') : ''}${button('quit', m.hop ? 'Leave course' : 'Leave match')}</div>
     <p>${m.hop ? 'R resets this stage. Hold Tab for split times.' : 'Hold Tab during play to see the scoreboard.'}</p>`,
   )
@@ -1471,6 +1484,7 @@ function pause() {
 }
 function resume() {
   lookPending = false
+  spikeTravel=0
   dismiss()
   paused = false
   unlocked = false
@@ -1624,7 +1638,7 @@ function deploy(level?: Expedition, room?: Room, survival?: number) {
     survival !== undefined ? 0 : (room?.map ?? o.map),
     room?.side ?? o.side,
     survival !== undefined ? false : scopeFor(room?.side??o.side),
-    survival !== undefined ? 100 : o.killTarget,survival===undefined&&o.silenced,
+    survival !== undefined ? 100 : o.killTarget,survival===undefined&&o.silenced, o.nightCourse,
   )
   m.restrictDuel(room ? room.rule??0 : o.duelRule)
   if(room){room.swat=o.swat;room.style=o.operatorStyle||Number(o.swat);room.uniform=o.operatorUniform;room.trim=o.operatorTrim}
@@ -1678,7 +1692,7 @@ function deploy(level?: Expedition, room?: Room, survival?: number) {
   $('runHud').hidden = !m.hop
   $('scope').hidden = true
   $('cross').hidden = m.slot===0&&m.sniper
-  if (m.hop) runHUD(m, o.highlineBest, false)
+  if (m.hop) runHUD(m, o[courseBest()], false)
   go('game')
   diagnostics.begin(performance.now())
   if (room || m.horde) label('arenaName', m.horde ? m.horde.title : maps[m.map])
@@ -1763,6 +1777,8 @@ document.onpointerlockerror = () => {
   unlocked = true
 }
 document.onpointerlockchange = () => {
+  lookPending=false
+  spikeTravel=0
   if (document.pointerLockElement === canvas) {
     if (playing()) unlocked = false
     else document.exitPointerLock?.()
@@ -1842,7 +1858,7 @@ window.onkeydown = (e) => {
   }
   if (e.code === 'Tab') {
     if (tour) return
-    if (m.hop) return runHUD(m, o.highlineBest, unlocked && !captureRetry, true)
+    if (m.hop) return runHUD(m, o[courseBest()], unlocked && !captureRetry, true)
     return scoreboard(m)
   }
   if (e.code === 'KeyH') {
@@ -1882,6 +1898,7 @@ window.onkeyup = (e) => {
 // Use a single pending view per frame. Clamp pitch in event order so the
 // first movement away from a vertical limit is never lost. Shots and actions
 // consume the pending view immediately. Network timers read live angles.
+let spikeTravel = 0
 let lookPending = false, lookX = 0, lookPitch = 0, lookScale = 0
 function flushLook() {
   if (!lookPending) return
@@ -1907,6 +1924,15 @@ window.onmousemove = (e) => {
   // Reject a single extreme vertical packet before batching. Never cap the
   // frame total, so sustained movement and high polling rates keep full travel.
   if (Math.abs(dy) >= Math.min(240, 0.4 / scale)) return
+  // A cursor recenter can be split across packets smaller than the single
+  // warp limit. Bound only unusually large vertical samples in one frame.
+  // Leave ordinary motion, even many small packets, and yaw unchanged.
+  const angle = Math.abs(dy * scale)
+  let vertical = dy
+  if (angle > .12 && Math.abs(dy) > 32) {
+    if(spikeTravel + angle > .42) vertical = 0
+    else spikeTravel += angle
+  }
   if (!lookPending) {
     lookScale = scale
     lookX = 0
@@ -1914,7 +1940,7 @@ window.onmousemove = (e) => {
     lookPending = true
   }
   lookX += e.movementX
-  lookPitch = clamp(lookPitch - e.movementY * lookScale * (o.invert ? -1 : 1), -1.49, 1.49)
+  lookPitch = clamp(lookPitch - vertical * lookScale * (o.invert ? -1 : 1), -1.49, 1.49)
   if (m.online) flushLook()
 }
 canvas.onmousedown = (e) => {
@@ -1957,7 +1983,7 @@ function hud() {
   const flash=$('dazzled')
   flash.hidden=!(m.player.hp&&m.player.blind)
   if(!flash.hidden)flash.style.opacity=String(Math.min(.96,m.player.blind*1.5))
-  if (m.hop) return runHUD(m, o.highlineBest, unlocked && !captureRetry)
+  if (m.hop) return runHUD(m, o[courseBest()], unlocked && !captureRetry)
   const a = m.player,
     other = m.actors.slice(1).sort((a, b) => b.kills - a.kills)[0]
   label(
@@ -2091,6 +2117,7 @@ const survivalXP=new WeakMap<Match,number>()
 let checkpointSeconds=0
 function frame(now: number) {
   if (playing()) flushLook()
+  spikeTravel=0
   const frameMs = Math.max(0, now - frameTime)
   const dt = clamp(frameMs / 1000, 0, 0.1)
   frameTime = now
@@ -2233,8 +2260,8 @@ function frame(now: number) {
         })
         click('exitWave', () => go('home'))
       } else if (m.hop) {
-        const best = !o.highlineBest || m.hop.time < o.highlineBest
-        if(best)o.highlineBest=m.hop.time
+        const best = !o[courseBest()] || m.hop.time < o[courseBest()]
+        if(best)o[courseBest()]=m.hop.time
         const earned=highlineAwards.get(m) ?? hopLevel(o)
         highlineAwards.set(m,earned)
         save()
@@ -2252,7 +2279,7 @@ function frame(now: number) {
             runSummary(m.hop) +
             button('again', 'Run again') +
             button('back', 'Main menu') +
-            '</section><section><div class="label">Highline II　/　Top 10</div>' +
+            '</section><section><div class="label">'+courseName()+'　/　Top 10</div>' +
             '<div id="finishTop"></div>' +
             (runner ? button('sendRun','Submit time',true) +
               '<p id="submitState" role="status"></p>' : '') +
@@ -2260,7 +2287,7 @@ function frame(now: number) {
           true,
         )
         const top=$('finishTop')
-        const firstRead=showRanks(top,'highline')
+        const firstRead=showRanks(top,courseMetric())
         if(runner){
           const status=$('submitState')
           status.textContent='Playing as '+runner+' · Only a faster time replaces your best.'
@@ -2271,7 +2298,7 @@ function frame(now: number) {
             submit.disabled=true
             submit.textContent='Submitting…'
             try{
-              const result=await api('highline',{account:runner,ms:splits[9],splits})
+              const result=await api(courseMetric(),{account:runner,ms:splits[9],splits})
               if(playerName()!==runner)return
               if(result.record){
                 const bonus=hopLevel(o)
@@ -2282,7 +2309,7 @@ function frame(now: number) {
               submit.textContent=result.improved?'Time posted':'Best time kept'
               status.textContent=result.improved?'Saved for '+runner+'.':'Your previous best is equal or faster.'
               await firstRead
-              if(top.isConnected)await showRanks(top,'highline')
+              if(top.isConnected)await showRanks(top,courseMetric())
             }catch(error){
               submit.disabled=false
               submit.textContent='Retry submission'
@@ -2321,7 +2348,7 @@ function recover(error: unknown, deviceLost = false) {
       ? [
           m.online ? 'online' : 'local',
           m.horde ? 'Zombies' : m.objective ? 'C4' : modes[m.mode],
-          tour ? titles[tour.id] : m.hop ? 'Highline' : m.horde ? m.horde.title : maps[m.map],
+          tour ? titles[tour.id] : m.hop ? courseName() : m.horde ? m.horde.title : maps[m.map],
           m.horde ? 'wave ' + m.horde.wave : 'round ' + m.round,
           Math.floor(m.elapsed) + 's',
         ].join(' · ')

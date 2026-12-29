@@ -95,13 +95,18 @@ try {
     flushLook()
     const continuous = [a.yaw, a.pitch]
     a.pitch = a.yaw = 0
+    for(let i=0;i<9;i++) move(2,110)
+    flushLook()
+    const burst=[a.yaw,a.pitch]
+    a.pitch=a.yaw=0
     move(450, 0)
     for (let i = 0; i < 40; i++) move(0, 30)
     move(0, -5)
     flushLook()
-    return { spike, continuous, fast: [a.yaw, a.pitch] }
+    return { burst, spike, continuous, fast: [a.yaw, a.pitch] }
   })
   console.log(result)
+  assert.deepEqual(result.burst,[-.036000000000000004,-.22])
   assert.deepEqual(result.fast, [-0.9, -1.48])
   assert.equal(result.spike[0], -0.014)
   assert.ok(Math.abs(result.spike[1] + 0.006) < 1e-8, 'Downward spike changed pitch')

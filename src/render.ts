@@ -308,7 +308,7 @@ export function prepareMap(map: number) {
   if (thumbnails[map]) return
   const world = (worlds[map] = new T.Scene())
   if (map === 0) buildCrossline(world)
-  else if (map === 2) buildCourse(world)
+  else if (map === 2 || map === 16) buildCourse(world,map===16)
   else if (map === 4) buildWarehouse(world)
   else if(map===14||map===15)buildWarehouse(world,map-13)
   else if(map===11)western(world)
@@ -340,11 +340,11 @@ export function prepareMap(map: number) {
     camera.position.set(3.4, 2.6, 4)
     camera.lookAt(-2, 1.8, -10)
   }
-  if (map === 2) {
+  if (map === 2 || map === 16) {
     camera.position.copy(previewCamera)
     camera.lookAt(previewTarget)
   }
-  if(map>=5){camera.position.set(11,14,19);camera.lookAt(0,0,0)}
+  if(map>=5&&map!==16){camera.position.set(11,14,19);camera.lookAt(0,0,0)}
   // A 480px thumbnail does not need its own full-size shadow atlas.
   const previousShadows = renderer.shadowMap.enabled
   try {

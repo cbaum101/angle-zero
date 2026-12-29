@@ -2,7 +2,7 @@
 
 <img src="docs/home.jpg" alt="ANGLE ZERO • NOVA versus ROGUE • Tactical browser FPS" width="100%">
 
-**PUBLIC ALPHA  0.20.1** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
+**PUBLIC ALPHA  0.21.0** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
 
 [**Play online**](https://angle-zero.pages.dev)　 ·　 [Controls](#controls)　 ·　 [Run the server](cloud/README.md)　 ·　 [Report a bug](https://github.com/cbaum101/angle-zero/issues/new)
 

@@ -6,7 +6,7 @@ const bundle = await build({
   stdin: {
     contents:
       readFileSync('src/main.ts', 'utf8') +
-      "\nimport {runRoute} from '../tests/route.mjs';Object.assign(window,{finishTrial:()=>{ const tick=m.tick.bind(m);m.tick=()=>{m.tick=tick;runRoute(m)}}})",
+      "\nimport {runRoute} from '../tests/route.mjs';import {neonRoute} from '../tests/neonRoute.mjs';Object.assign(window,{finishTrial:()=>{ const tick=m.tick.bind(m);m.tick=()=>{m.tick=tick;m.hop.night?neonRoute(m):runRoute(m)}}})",
     loader: 'ts',
     resolveDir: process.cwd() + '/src',
   },
@@ -69,6 +69,12 @@ try {
         if (!ranks.length) ranks.push({ name: 'dev', rank: 1, score: 56.967 })
         json = { record: false, improved: runCalls === 1 }
       }
+      if (path === '/api/neon') {
+        assert.equal(data.account,'dev')
+        assert.equal(data.ms,71700)
+        assert.equal(data.splits.length,10)
+        json={record:false,improved:true}
+      }
       if (path === '/api/range') {
         assert.equal(data.account, 'dev')
         assert.equal(data.drill, ['tiles', 'bullseye', 'sweep'][drillCalls])
@@ -118,7 +124,19 @@ try {
     assert.equal(runCalls, i)
   }
   await p.click('#back')
-  console.log('Range')
+  await p.click('#bhop')
+  await p.click('#hopNight')
+  await p.click('#accept')
+  await p.waitForSelector('#runTimer:visible')
+  await p.waitForFunction(()=>document.querySelector('#runName').textContent==='Ignition')
+  await p.screenshot({path:'/tmp/neon-check.jpg'})
+  await p.evaluate(()=>finishTrial())
+  await p.waitForSelector('#sendRun:visible')
+  assert.match(await p.textContent('#dialog'),/Neon Drift/)
+  await p.click('#sendRun')
+  await p.waitForFunction(()=>document.querySelector('#sendRun').textContent==='Time posted')
+  await p.click('#back')
+  console.log('Neon passed. Range')
   await p.click('#rangeTab')
   for (const [index, key] of ['tiles', 'bullseye', 'sweep'].entries()) {
     await p.click('#drill_' + key)

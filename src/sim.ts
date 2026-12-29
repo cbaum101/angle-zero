@@ -210,7 +210,7 @@ export class Match {
   objective?: Objective
   hop?: HopRun
   get sceneId() {
-    return this.horde ? this.horde.scene : this.hop ? 2 : combatScene(this.map)
+    return this.horde ? this.horde.scene : this.hop ? (this.hop.night ? 16 : 2) : combatScene(this.map)
   }
   get field() {
     return this.horde?.field ?? fields[this.map]
@@ -323,6 +323,7 @@ export class Match {
     startSniper = false,
     killTarget = 100,
     public silenced = false,
+    public nightCourse = false,
   ) {
     this.killTarget = mode === 3 && killTargets.includes(killTarget) ? killTarget : 100
     this.actors = Array.from(
@@ -348,7 +349,7 @@ export class Match {
     if (this.mode === HOP) {
       this.slot = 2
       this.fresh()
-      this.hop = new HopRun(this.player)
+      this.hop = new HopRun(this.player,this.nightCourse)
       return
     }
     const sign = this.side ? -1 : 1

@@ -3,7 +3,7 @@ import { atmosphere } from './arena.ts'
 import { finish } from './surface.ts'
 
 export type Pad = { x: number; z: number; w: number; d: number; h: number; level: number; start: boolean }
-export const pads: Pad[] = []
+
 
 // Each checkpoint is both the landing for one run and the start of the next.
 // The distance to the first tile is measured from the approach centreline.
@@ -64,6 +64,8 @@ export const runs = [
     walls: [4],
   },
 ]
+function layout(runs: typeof stages) {
+const pads: Pad[] = []
 let z = 0
 for (const [level, run] of runs.entries()) {
   pads.push({ x: 0, z, w: 10, d: level === 0 ? 4 : 6, h: 0, level, start: true })
@@ -75,6 +77,29 @@ for (const [level, run] of runs.entries()) {
   z -= level === 9 ? 7 : 5.47
 }
 pads.push({ x: 0, z, w: 10, d: 9, h: 0, level: 10, start: true })
+return pads
+}
+const stages = runs
+export const pads = layout(runs)
+const arcs = [
+ [0,.8,1.6,1.6,.8,0,-.8,0],
+ [0,-1,-2,-2,-1,0,1,2,1,0],
+ [0,1.2,0,-1.2,0,1.2,0,-1.2,0],
+ [0,0,0,0,1.3,2.2,1.3,0],
+ [0,-1.3,-2.6,-2.6,-1.3,0,1.3,2.6,2.6,1.3,0],
+ [0,1.5,1.5,1.5,0,-1.5,-1.5,-1.5,0],
+ [0,-1.6,-1.6,0,1.6,1.6,0,-1.6,-1.6,0],
+ [0,1.4,2.8,1.4,0,0,0,0,-1.4,-2.8,-1.4,0],
+ [0,-1.7,0,1.7,0,-1.7,0,1.7,0],
+ [0,1.5,2.7,2.7,2.7,1.5,0,-1.5,-2.7,-2.7,-2.7,-1.5,0]
+]
+export const nightRuns = arcs.map((xs,i)=>({
+ name:['Ignition','Slipstream','Sine wave','Updraft','Orbit','Twin peaks','Echo','Skybridge','Switchblade','Afterburn'][i],
+ color:[0x00dceb,0xff4190,0x816aff,0xff8344,0x00e4aa][i%5],
+ w:3.45-.14*i,d:3.05-.05*i,pitch:3.72+.019*i,xs,
+ walls:([[],[],[],[2],[],[2,6],[],[5],[],[3,9]])[i]
+}))
+export const nightPads = layout(nightRuns)
 export const previewCamera = new THREE.Vector3(-2.45, 2.6, 1.15)
 export const previewTarget = new THREE.Vector3(0, 0.26, -6)
 
@@ -216,7 +241,7 @@ class Batch {
   }
 }
 
-function lettering() {
+function lettering(runs:typeof stages) {
   const c = canvas(1024, 2048)
   const write = (y: number, text: string) => {
     c.font = '900 98px Arial,sans-serif'
@@ -266,18 +291,26 @@ function shadow() {
   })
 }
 
-export function buildCourse(scene: THREE.Scene) {
+export function buildCourse(scene: THREE.Scene, night=false) {
+  const runs = night ? nightRuns : stages
+  const track = night ? nightPads : pads
   let seed = 2602
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   atmosphere(scene, random, false)
   scene.fog = new THREE.Fog(0xd3e6ed, 19, 80)
+  if (night) {
+    scene.fog = new THREE.Fog(0x141638,9,62)
+    scene.background = new THREE.Color(0x0b0e27)
+    scene.children.find(x=>x instanceof THREE.Mesh && x.renderOrder===5)!.visible=false
+  }
+  const glow = new Batch()
   const grain = aggregate(random)
   const floor = new Batch(),
     wall = new Batch(),
     steel = new Batch(),
     print = new Batch(),
     shade = new Batch()
-  const stations = pads.filter((p) => p.start)
+  const stations = track.filter((p) => p.start)
   const white = 0xffffff,
     ink = 0x243444,
     silver = 0xc0cbd3,
@@ -314,7 +347,7 @@ export function buildCourse(scene: THREE.Scene) {
     const mid = (near + far) * 0.5,
       length = near - far
     for (const s of [-1, 1]) {
-      wall.face(s * 5, 1.65, mid, 0, 0, s * length, 0, 7.3, 0, 0xf3f7f8, 'brick', 0.48, 1)
+      wall.face(s * 5, 1.65, mid, 0, 0, s * length, 0, 7.3, 0, night?0x172741:0xf3f7f8, 'brick', 0.48, 1)
       wall.face(s * 4.992, 4.44, mid, 0, 0, s * length, 0, 0.48, 0, color, 'brick')
       steel.box(s * 5, 5.3, mid, 0.16, 0.14, length, ink)
       steel.box(s * 4.97, -1.87, mid, 0.08, 0.26, length, ink)
@@ -338,6 +371,12 @@ export function buildCourse(scene: THREE.Scene) {
         steel.box(s * 4.85, 4.95, near - j, 0.074, 0.1, 0.103, white)
       }
     }
+    if(night) {
+      for(let at=near-2;at>far;at-=7){
+        glow.box(0,5.23,at,10,.06,.12,color)
+        for(const sign of [-1,1])glow.box(4.91*sign,1.8,at,.06,6.8,.12,color)
+      }
+    }
     const gate = p.z + (level === 10 ? -3.1 : 1.35)
     // Overhead split timing gantry and luminous leading edge.
     steel.box(0, 5.33, gate, 10.1, 0.22, 0.45, ink)
@@ -352,11 +391,12 @@ export function buildCourse(scene: THREE.Scene) {
       for (let i = 0; i < 4; i++)
         steel.box(s * (3.1 + i * 0.46), 5.32, gate + 0.227, 0.29, 0.112, 0.019, white)
     }
-    for (const tile of pads.filter((t) => t.level === level)) {
+    for (const tile of track.filter((t) => t.level === level)) {
       const { x, z, w, d, h, start } = tile
       const height = start || h > 0 ? h + 2 : 0.67
       // Checkerboard caps. A narrow ceramic rim and dark reveal separate
       // the landing surface from the pit, even at a shallow viewing angle.
+      if(night) glow.box(x,h+.004,z+d/2-.1,w-.08,.008,.12,0xd6ffff)
       tiles.box(x, h - height / 2, z, w, height, d, white, true)
       if (!start && h === 0) {
         steel.box(x, -0.714, z, w - 0.15, 0.09, d - 0.15, ink)
@@ -397,9 +437,10 @@ export function buildCourse(scene: THREE.Scene) {
     }
     tiles.emit(scene, stone(grain, color))
   }
-  floor.emit(scene, stone(grain, 0x92a3b1))
+  if(night) glow.emit(scene,new THREE.MeshBasicMaterial({vertexColors:true}))
+  floor.emit(scene, stone(grain, night?0x14213b:0x92a3b1))
   wall.emit(scene, stone(grain, white, true))
   steel.emit(scene, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.59, metalness: 0.12 }))
-  print.emit(scene, lettering())
+  print.emit(scene, lettering(runs))
   shade.emit(scene, shadow())
 }

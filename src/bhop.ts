@@ -1,13 +1,12 @@
-import { pads, type Pad } from './course.ts'
+import { nightPads, pads, type Pad } from './course.ts'
 import type { Actor } from './sim.ts'
 
 export type Input = ReadonlySet<string>
-const starts = pads.flatMap((pad, i) => (pad.start ? [i] : []))
-const last = pads[pads.length - 1]
+
 const radius = 0.15
 const wall = pads[0].w / 2 - radius
 const back = pads[0].z + pads[0].d / 2 - radius
-const end = last.z - last.d / 2 + radius
+
 const baseSpeed = 6.4,
   maxSpeed = 12,
   flight = 70 / 120
@@ -37,7 +36,14 @@ export class HopRun {
   private launchHeight = 0
   private airTime = 0
 
-  constructor(p: Actor) {
+  readonly track:Pad[]
+  private starts:number[]
+  private end:number
+  constructor(p: Actor, public readonly night=false) {
+    this.track=night?nightPads:pads
+    this.starts=this.track.flatMap((p,i)=>p.start?[i]:[])
+    const last=this.track[this.track.length-1]
+    this.end=last.z-last.d/2+radius
     this.spawn(p, '')
   }
 
@@ -46,8 +52,8 @@ export class HopRun {
   }
 
   private spawn(p: Actor, reason: HopRun['resetReason']) {
-    this.standing = starts[this.level]
-    const pad = pads[this.standing]
+    this.standing = this.starts[this.level]
+    const pad = this.track[this.standing]
     // Align the approach with the first tile on the deeper checkpoint pads.
     p.x = p.lastX = pad.x
     p.y = p.lastY = pad.h
@@ -65,6 +71,7 @@ export class HopRun {
 
   tick(p: Actor, input: Input, dt: number) {
     if (this.finished || dt <= 0) return
+    const pads=this.track, end=this.end
     this.landed = false
     this.resetAge += dt
     p.lastX = p.x
@@ -140,6 +147,7 @@ export class HopRun {
     let contact = -1
     for (let i = 0; i < pads.length; i++) {
       const tile = pads[i]
+      if (tile.z + tile.d/2 + radius < p.z) break
       if (!over(tile, p.x, p.z) || p.y > tile.h + 1e-7) continue
       if (p.lastY >= tile.h - 1e-7 && p.vy <= 0) {
         contact = i

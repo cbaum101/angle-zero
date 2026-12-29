@@ -173,7 +173,7 @@ export default {
         if(user.name!=='dev')return fail(403)
         return json(await q('SELECT (SELECT COUNT(*) FROM az_users) accounts,(SELECT COUNT(DISTINCT name) FROM az_sessions WHERE expires>?) sessions,(SELECT COUNT(*) FROM az_rooms WHERE expires>?) rooms',now,now).first())
       }
-      if ((path === 'highline' || path === 'range') && data.account !== undefined && data.account !== user.name)
+      if ((path === 'highline' || path === 'neon' || path === 'range') && data.account !== undefined && data.account !== user.name)
         return fail(401)
       const drills = ['bullseye', 'tiles', 'sweep']
       if (path === 'range') {
@@ -189,25 +189,26 @@ export default {
           WHERE excluded.points>az_range.points RETURNING points`,drill,points,user.name).first()
         return json({ improved: !!result })
       }
-      if (path === 'highline') {
+      if (path === 'highline' || path === 'neon') {
+        const times=path==='neon'?'az_neon':'az_highline2'
         const {ms,splits}=data
         if(!Number.isSafeInteger(ms) || ms<30000 ||
           !Array.isArray(splits) || splits.length!==10 || splits[9]!==ms ||
           !splits.every((v,i)=>Number.isSafeInteger(v)&&v-(splits[i-1]??0)>=2000)) return fail()
         // Compare and update in one write so concurrent finishes cannot both beat the same time.
-        const result=await q(`INSERT INTO az_highline2(name,ms,record)
-          SELECT name,?,COALESCE(? < (SELECT min(ms) FROM az_highline2 JOIN az_users USING(name) WHERE temporary=0),0)
+        const result=await q(`INSERT INTO ${times}(name,ms,record)
+          SELECT name,?,COALESCE(? < (SELECT min(ms) FROM ${times} JOIN az_users USING(name) WHERE temporary=0),0)
           FROM az_users WHERE name=? AND temporary=0
           ON CONFLICT(name) DO UPDATE SET ms=excluded.ms,record=excluded.record
-          WHERE excluded.ms<az_highline2.ms RETURNING record`,ms,ms,user.name).first()
+          WHERE excluded.ms<${times}.ms RETURNING record`,ms,ms,user.name).first()
         return json({record:!!result?.record, improved:!!result})
       }
       if (path === 'boards') {
-        if (data.metric === 'highline' || drills.includes(data.metric)) {
+        if (data.metric === 'highline' || data.metric === 'neon' || drills.includes(data.metric)) {
           // Only explicit submissions tied to active accounts. Equal results
           // use a deterministic tiebreak and never expand the table past ten.
-          const highline = data.metric === 'highline'
-          const source = highline ? 'az_highline2' : 'az_range'
+          const highline = data.metric === 'highline' || data.metric === 'neon'
+          const source = data.metric==='neon'?'az_neon':highline ? 'az_highline2' : 'az_range'
           const order = highline ? 'ms ASC' : 'points DESC'
           const {results} = await q(`SELECT name,${highline ? 'ms/1000.0' : 'points'} score,
             row_number() OVER(ORDER BY ${order},name) rank

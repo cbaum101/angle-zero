@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0 Neon Drift
+
+- Choose Bunny Hop → Neon Drift for a new 109-jump night course with its own checkpoints, personal best and top ten. Submit your time after finishing.
+- Clear stale look input on pointer lock changes and guard against repeated large vertical mouse spikes within one frame.
+- Skip distant platforms during bunny hop collision checks.
+
 ## 0.20.1 Duel recovery
 
 - Rotate protected spawn pairs in private duels when both players have updated. Check both shoulders at standing and crouching height.
