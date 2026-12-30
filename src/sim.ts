@@ -61,7 +61,7 @@ export class Actor {
   vy = 0
   eye = 1.61
   ground = true
-  jumpTap: 'stand' | 'crouch' | undefined = undefined
+  jumpTap: 'stand' | 'crouch' | 'drop' | undefined = undefined
   ladder = -1
   ladderSign = 1
   hp = 100
@@ -172,7 +172,7 @@ export class Match {
   netReady = true
   // Dedicated duels sample held keys separately from local simulation ticks.
   netJump?: Actor['jumpTap']
-  netPress?: { tap: boolean; altTap: boolean }
+  netPress?: { tap: boolean; altTap: boolean; reload: boolean }
   netHit?: (head: boolean, n: number, slot: number) => void
   netRound?: () => void
   // Only the dedicated host supplies a bounded historical target pose.
@@ -190,7 +190,6 @@ export class Match {
   primary = false
   tap = false
   private queuedTap = false
-  private tapUntil = 0
   pressView?: [number, number]
   secondary = false
   slot = 0
@@ -433,9 +432,6 @@ export class Match {
     this.fresh()
   }
   press() {
-    // Keep a deliberate late pistol click for up to four simulation ticks.
-    // Release, switching and reload clear it, so no shot fires after letting go.
-    this.tapUntil = this.elapsed + 4 * step
     this.primary = this.tap = true
     if (this.netPress) this.netPress.tap = true
     this.pressView = [this.player.yaw + this.kickX, this.player.pitch + this.recoil]
@@ -456,7 +452,7 @@ export class Match {
   private clearTaps() {
     // Cancel unsent LAN clicks too, so pausing or swapping before the next
     // packet cannot fire a discarded click on the server.
-    if (this.netPress) this.netPress.tap = this.netPress.altTap = false
+    if (this.netPress) this.netPress.tap = this.netPress.altTap = this.netPress.reload = false
     this.tap = this.altTap = this.queuedTap = false
     this.pressView = undefined
   }
@@ -523,9 +519,9 @@ export class Match {
   action(code: string) {
     const a = this.player
     if (a.hp <= 0 || this.wait) return
-    if (code === 'Space' && a.ground && this.netReady && !this.over) {
-      a.jumpTap = this.keys.has('KeyC') || this.keys.has('ControlLeft') || this.keys.has('ControlRight')
-        ? 'crouch' : 'stand'
+    if (code === 'Space' && (a.ground || a.ladder >= 0) && this.netReady && !this.over) {
+      const duck = this.keys.has('KeyC') || this.keys.has('ControlLeft') || this.keys.has('ControlRight')
+      a.jumpTap = a.ladder >= 0 ? 'drop' : duck ? 'crouch' : 'stand'
       if (this.online) this.netJump = a.jumpTap
     }
     if (/^Digit[456]$/.test(code) && !this.swing && !this.reload && this.objective?.using!==a)
@@ -549,6 +545,7 @@ export class Match {
     ) {
       this.inspect = 0
       this.reload = 0.001
+      if (this.netPress) this.netPress.reload = true
       this.emit('reload', a)
     }
     if (code === 'KeyF' && !this.reload && !this.swing && !this.primary && !this.inspect) {
@@ -649,7 +646,9 @@ export class Match {
     this.training.strafe?.sample(this)
     // Exact tick boundaries (e.g. 600 or 800 RPM) can leave a tiny positive residue.
     if (a.cool > 0 && a.cool < 1e-9) a.cool = 0
-    const drawing = this.draw > 0 && a.cool > 0
+    // The draw animation can outlast the first legal shot, notably on spawn.
+    // A follow-up click must respect the normal buffer even during that animation.
+    const drawing = !this.burst && this.draw > 0 && a.cool > 0
     const semi = this.loadout[this.slot]?.automatic === false
     // A fresh press can fit entirely between ticks. A delayed press still
     // requires the trigger to be held when the gun becomes ready.
@@ -694,9 +693,12 @@ export class Match {
       }
     }
     this.altTap = false
-    // A semi-auto press held through the draw should fire once when ready.
+    // The cooldown was already decremented this tick. Test its length at the
+    // press, avoiding floating-point drift and network corrections to elapsed.
+    // Retain only a held semi-auto press during draw or the last four ticks.
+    const late = a.cool > 0 && a.cool + t <= 4 * step + 1e-9
     this.queuedTap =
-      trigger && this.primary && semi && !this.reload && (drawing || (a.cool > 0 && this.elapsed < this.tapUntil))
+      trigger && this.primary && semi && !this.reload && (drawing || late)
     this.tap = false
     this.pressView = undefined
   }
@@ -1098,17 +1100,21 @@ export class Match {
     if (!a.jumpTap) return this.simulate(t)
     const tap = a.jumpTap
     a.jumpTap = undefined
-    // One down/up pair between renders gets exactly one physics step. Never
-    // retain a tap until landing, or release a key the player is still holding.
+    // A correction can move the player onto or off a ladder before the tick.
+    // A released drop tap must never turn into a jump on the floor.
+    const valid = tap === 'drop' ? a.ladder >= 0 && !a.ground : a.ground && a.ladder < 0
+    if (!valid || !a.hp || this.wait) return this.simulate(t)
+    // Preserve the takeoff modifier even if only crouch was released. Supply
+    // missing keys for one step without deleting any continuing physical hold.
     const keys = this.keys
-    if (!a.ground || !a.hp || this.wait || keys.has('Space')) return this.simulate(t)
+    const space = !keys.has('Space')
     const duck = tap === 'crouch' && !keys.has('KeyC')
-    keys.add('Space')
+    if (space) keys.add('Space')
     if (duck) keys.add('KeyC')
     try {
       this.simulate(t)
     } finally {
-      keys.delete('Space')
+      if (space) keys.delete('Space')
       if (duck) keys.delete('KeyC')
     }
   }

@@ -2,11 +2,17 @@
 
 <img src="docs/home.jpg" alt="ANGLE ZERO • NOVA versus ROGUE • Tactical browser FPS" width="100%">
 
-**PUBLIC ALPHA  0.25.0** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
+**PUBLIC ALPHA  0.25.1** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
 
 [**Play online**](https://angle-zero.pages.dev)　 ·　 [Controls](#controls)　 ·　 [Run the server](cloud/README.md)　 ·　 [Report a bug](https://github.com/cbaum101/angle-zero/issues/new)
 
 </div>
+
+## 0.25.1 Footwork timing fixes
+
+Movement and firing follow input timestamps even when several presses arrive in a single frame. Short directional taps get at least one physics step. Crouch jumps preserve the takeoff boost and a quick Space tap now lets go of a ladder.
+
+Dedicated LAN hosts should restart with the updated code for ladder taps and compatibility with clients that repeat reload requests. Run `node tests/frame-input.mjs` with `CHROMIUM` pointing to Chromium to replay the low-FPS input test in a temporary guest profile.
 
 ## 0.25.0 Footwork
 

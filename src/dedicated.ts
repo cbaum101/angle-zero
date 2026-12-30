@@ -101,7 +101,8 @@ export function linkDedicated(m: Match, r: Room, quit: () => void) {
   let seq = 0,
     closed = false,
     last = performance.now()
-  const pending = { tap: false, altTap: false }
+  const pending = { tap: false, altTap: false, reload: false }
+  let reloadSeq = 0
   m.netPress = pending
   function send() {
     if (!m.netReady || m.over || ws.readyState !== 1 || ws.bufferedAmount > 8192) return
@@ -116,14 +117,16 @@ export function linkDedicated(m: Match, r: Room, quit: () => void) {
         pitch: a.pitch,
         slot: m.slot,
         weapon: m.loadout[m.slot]?.id,
-        reload: !!m.reload,
+        // A request is distinct from the progress of the reload animation.
+        reload: pending.reload,
         primary: m.primary,
         secondary: m.secondary,
         tap: pending.tap,
         altTap: pending.altTap,
       }),
     )
-    pending.tap = pending.altTap = false
+    if (pending.reload) reloadSeq = seq
+    pending.tap = pending.altTap = pending.reload = false
     m.netJump = undefined
   }
   const timer = setInterval(() => {
@@ -182,6 +185,7 @@ export function linkDedicated(m: Match, r: Room, quit: () => void) {
     const fresh = tick === -1 || m.round !== d.round
     tick = d.tick
     if (fresh) {
+      reloadSeq = 0
       m.round = d.round
       m.reset()
     }
@@ -272,7 +276,8 @@ export function linkDedicated(m: Match, r: Room, quit: () => void) {
     if (own.slot === m.slot && Array.isArray(own.ammo) && Array.isArray(own.reserve)) {
       m.ammo = own.ammo
       m.reserve = own.reserve
-      if (own.reload) m.reload = own.reload
+      // Zero is authoritative too, once the server has consumed our request.
+      if (!pending.reload && own.seq >= reloadSeq) m.reload = own.reload
     }
     m.netReady = true
     if (d.over) {

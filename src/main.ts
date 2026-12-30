@@ -1,3 +1,4 @@
+import { InputClock } from './inputClock'
 import { bladeNames, bladeSlot, bladeKind } from './blades'
 import {craftOwner,cancelCraft} from './craft'
 import {customize as customizeGun} from './render'
@@ -233,8 +234,8 @@ let page = 'home',
   paused = false,
   selection = bladeSlot(o.knife),
   m: Match,
-  lag = 0,
   frameTime = 0
+const inputClock = new InputClock()
 let captureRetry = false
 let unlocked = false,
   drag = false
@@ -1282,6 +1283,7 @@ click('notes', () =>
   panel(
     'notes',
     'Patch notes',
+    '<b>0.25.1 / TIMING FIXES</b><p>Quick strafes, bursts and crouch jumps register more consistently between frames. Tap Space to drop from a ladder. Fixed repeat reloads in LAN duels.</p>' +
     '<b>0.25 / FOOTWORK</b><p>Press X in Warm-up to practice counter-strafing. Move sideways, brake and land a shot as the meter turns green. Gold hit markers mean headshots and double marks confirm eliminations. Faster sidearm swaps, consistent strafing and more reliable jumps. Improved bot routes on Jungle and Winter.</p><b>0.24.1 / REELS</b><p>Horizontal reels now include milestone cases. Turn animations on in Cases, drag the win zone in Upgrader and replay either result for free.</p><b>0.24 / PULSE</b><p>Flux and Overdrive cases bring four animated weapon finishes with distinct shot sounds, sport gloves and polished blades. Select Inspect 3D on a drop to try it for free.</p><b>0.23.1 / CASES</b><p>One horizontal reel per drop. New weapon art shows each finish on a different gun. Wear and pattern appear on your result card.</p><b>0.23 / AFTERGLOW</b><p>Double XP every weekend. New HUD feedback, spatial effects, smoother edges and contact shadows.</p><b>0.22 / OVERDRIVE</b><p>Try Gun Run and Headshots Only in Deathmatch, practice any hop stage, claim solo Zombie bonuses and race three new range boards.</p><b>0.21 / NEON DRIFT</b><p>Choose Bunny Hop → Neon Drift for ten new stages and a separate top ten. Improved camera stability and course collision checks.</p><b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
   ),
 )
@@ -1320,7 +1322,11 @@ $('sideName').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();
 function news(weapons=false){
  panel('news',"What's new",weapons?
  '<div class="newsGuns">'+[['rif_ak47','AK-47','Rebuilt receiver'],['snip_awp','AWP','Bolt action'],['mach_m249','M249','Belt-fed heavy'],['pist_deagle','Desert Eagle','New sidearm model']].map(([id,n,d])=>'<article><img alt="" src="'+silhouette(id)+'"><b>'+n+'</b><small>'+d+'</small></article>').join('')+'</div><p>20 new firearm models. Open B in local combat and select Model for alternate looks. Damage and ammo stay the same. Press F to inspect your loadout.</p>':
- '<div class="feature"><small>FIELD UPDATE　 /　 0.24</small><strong>Pulse</strong><span>Two cases. Four animated finishes. Four new pairs of sport gloves.</span></div><div class="highlights"><article><b>Flux</b>Trace electric blue currents with Ion Cascade or switch to the violet waves of Phase Shift.</article><article><b>Overdrive</b>Go molten with Solar Flare or light up the barrel with Reactor Bloom.</article><article><b>Try it first</b>Choose Inspect 3D on a case item. Rotate it, switch guns and hear the shot for free.</article><article><b>Hands on</b>Match your gloves to your weapon. Press F in a match to catch the light on a polished blade.</article></div>',
+ '<div class="feature"><small>FIELD UPDATE　 /　 '+pkg.version+'</small><strong>Footwork</strong><span>Quicker taps and more consistent bursts between frames.</span></div>'+
+ '<div class="highlights"><article><b>Counter-strafe</b>Press X in Warm-up. Move with A or D, tap the opposite key and shoot on green.</article>'+
+ '<article><b>Movement</b>Quick crouch jumps keep their boost. Tap Space to drop from a ladder.</article>'+
+ '<article><b>Gunplay</b>Short bursts respect trigger timing. Sidearms share the same four-tick input window across rounds.</article>'+
+ '<article><b>LAN duels</b>Fixed repeated reloads after firing the first shot of a new magazine.</article></div>',
  true)
  dialog.insertAdjacentHTML('beforeend','<div class="newsActions">'+button('newsNext',weapons?'‹ Overview':'New weapons ›')+button('newsDone','Continue',true)+'</div>')
  click('newsNext',()=>news(!weapons));click('newsDone',dismiss)
@@ -1606,7 +1612,7 @@ function resume() {
   captureRetry = false
   frameTime = performance.now()
   diagnostics.resume(frameTime)
-  lag = 0
+  inputClock.reset(frameTime)
   last = frameTime
   stableWindows = 0
   adjustAt = last
@@ -1970,7 +1976,7 @@ window.onkeydown = (e) => {
   }
   if (e.ctrlKey || ['Space', 'Tab', 'AltLeft'].includes(e.code)) e.preventDefault()
   if (e.repeat) return
-  flushLook()
+  if (!syncInput(e)) return
   if(tour && /^Digit[456]$/.test(e.code))return
   if (tour && (e.code === 'KeyV' || e.code === 'KeyN')) {
     if (e.code === 'KeyN') tour.reset(m.player, m.side)
@@ -2012,12 +2018,14 @@ window.onkeydown = (e) => {
     m.switch(2)
     save()
   }
+  if (m.player.hp && !m.wait && m.netReady) inputClock.down(e.code)
   m.keys.add(e.code)
   m.action(e.code)
 }
 window.onkeyup = (e) => {
   if (e.code === 'Tab') scoreboard()
-  m?.keys.delete(e.code)
+  if (playing() && m.keys.has(e.code) && syncInput(e)) inputClock.up(m.keys, e.code)
+  else m?.keys.delete(e.code)
 }
 // Use a single pending view per frame. Clamp pitch in event order so the
 // first movement away from a vertical limit is never lost. Shots and actions
@@ -2068,8 +2076,7 @@ window.onmousemove = (e) => {
   if (m.online) flushLook()
 }
 canvas.onmousedown = (e) => {
-  if (!playing() || !m.player.hp || m.wait) return
-  flushLook()
+  if (!playing() || !syncInput(e) || !m.player.hp || m.wait) return
   if (unlocked && e.isTrusted && e.button === 0 && !captureRetry && canvas.requestPointerLock) {
     captureRetry = true
     try {
@@ -2081,6 +2088,7 @@ canvas.onmousedown = (e) => {
   if (e.button === 2) m.rightPress()
 }
 window.onmouseup = (e) => {
+  if (playing() && (e.button === 0 || e.button === 2)) syncInput(e)
   if (m) {
     if (e.button === 0) m.primary = false
     if (e.button === 2) m.secondary = false
@@ -2090,7 +2098,7 @@ canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onwheel = (e) => {
   if (playing()) {
     e.preventDefault()
-    flushLook()
+    if (!syncInput(e)) return
     m.switch((m.slot + (e.deltaY > 0 ? 1 : 2)) % 3)
   }
 }
@@ -2249,6 +2257,35 @@ let frames = 0,
 const highlineAwards=new WeakMap<Match,boolean>()
 const survivalXP=new WeakMap<Match,ReturnType<typeof survivalGrant>>()
 let checkpointSeconds=0
+function simulateStep() {
+  if (m.over) return false
+  m.tick()
+  if (!paused) {
+    if (!document.hidden && !m.over && !m.practiceFill && !(m.hop && m.hop.practice >= 0) && m.netReady) {
+      o.wallet.playSeconds += step
+      checkpointSeconds += step
+      if (checkpointSeconds >= 30) {
+        checkpointSeconds = 0
+        save()
+      }
+    }
+    if (!m.horde && !m.hop && m.mode !== 2) tape.sample(m)
+  }
+  return !m.over
+}
+function syncInput(e: Event) {
+  flushLook()
+  try {
+    // Some older browsers use epoch milliseconds for events instead of
+    // the performance timeline used by requestAnimationFrame.
+    const time = e.timeStamp > 1e12 ? e.timeStamp - performance.timeOrigin : e.timeStamp
+    inputClock.advance(time, m.keys, simulateStep)
+    return playing()
+  } catch (error) {
+    recover(error)
+    return false
+  }
+}
 function frame(now: number) {
   if (playing()) flushLook()
   spikeTravel=0
@@ -2256,32 +2293,15 @@ function frame(now: number) {
   const dt = clamp(frameMs / 1000, 0, 0.1)
   frameTime = now
   if (page === 'armory' && !modal) drawStudio(now * 0.001)
-  if (page === 'game' && paused && m.online && !m.over) {
-    lag += dt
-    while (lag >= step && !m.over) {
-      m.tick()
-      lag -= step
-    }
-    if (m.over) {
+  if (page === 'game' && (!paused || m.online) && modal !== 'results') {
+    inputClock.advance(now, m.keys, simulateStep, true)
+    if (paused) {
+      if (!m.over) return
       paused = false
       dismiss()
     }
-  }
-  if (playing() || (page === 'game' && m.online && m.over && modal !== 'results')) {
-    lag += dt
-    while (lag >= step) {
-      m.tick()
-      if(!document.hidden && !m.over && !paused && !m.practiceFill && !(m.hop && m.hop.practice>=0) && m.netReady){
-        o.wallet.playSeconds+=step
-        if((checkpointSeconds+=step)>=30){checkpointSeconds=0;save()}
-      }
-      if (!m.horde && !m.hop && m.mode !== 2) tape.sample(m)
-      if (m.over) {
-        lag = step
-        break
-      }
-      lag -= step
-    }
+    // A final elimination can also occur in an input callback between frames.
+    // Present the result and award progress here, exactly once.
     if(!m.reload||!m.player.hp||m.wait||m.over)stopReload()
     if (m.wait || m.over) announce(m,o.commentator===1)
     if (m.over && !m.hop && !m.horde && !m.practiceFill) {
@@ -2300,7 +2320,7 @@ function frame(now: number) {
     draw(
       m,
       dt,
-      lag / step,
+      m.over ? 1 : inputClock.alpha,
       o.knife,
       o.finish,
       o.fov,

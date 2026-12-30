@@ -17,6 +17,7 @@ const controls = new Set([
 export class Duel {
   tick = 0
   sequence = [0, 0]
+  reloadHeld = [undefined, undefined]
   last = [0, 0]
   ping = [0, 0]
   // Last 150 ms at 120 Hz. Store positions only, never health or permissions.
@@ -40,6 +41,7 @@ export class Duel {
   }
   sync() {
     const [a, b] = this.games
+    this.reloadHeld.fill(undefined)
     for(const history of this.poses)history.length=0
     b.player.spawn(a.actors[1])
     for (const m of this.games) m.clear()
@@ -73,9 +75,15 @@ export class Duel {
     m.keys = new Set(d.keys.filter((k) => controls.has(k)))
     if (m.player.hp && m.player.ground && (d.jump === 'stand' || d.jump === 'crouch'))
       m.player.jumpTap = d.jump
+    else if (m.player.hp && m.player.ladder >= 0 && d.jump === 'drop')
+      m.player.jumpTap = 'drop'
     m.player.yaw = d.yaw % (2 * Math.PI)
     m.player.pitch = Math.max(-1.49, Math.min(1.49, d.pitch))
-    if (d.reload === true) m.action('KeyR')
+    // Older clients send reload throughout the animation. Once the server
+    // finishes, a delayed true must not reload an almost full magazine.
+    const reloading = d.reload === true ? m.loadout[m.slot]?.id : undefined
+    if (reloading && reloading !== this.reloadHeld[side]) m.action('KeyR')
+    this.reloadHeld[side] = reloading
     if (d.tap === true) m.press()
     if (d.altTap === true) m.rightPress()
     m.primary = d.primary === true

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.1 Footwork timing fixes
+
+- Strafe taps and bursts now use the time of each press and release within a frame. Rendering and simulation share the same 100 ms catch-up limit.
+- Fixed lost crouch jumps and ladder dismounts between frames.
+- Made the four-tick semi-auto input buffer consistent across match lengths and fixed early shots during the draw animation.
+- Stopped repeated reload requests from interrupting fire after a fresh magazine in dedicated LAN matches.
+
 ## 0.25.0 Footwork
 
 - Added a counter-strafe drill in Warm-up on both sides of all nine arenas. Press X to start or exit. Practice timing and streaks stay separate from match rewards.
