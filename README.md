@@ -2,11 +2,17 @@
 
 <img src="docs/home.jpg" alt="ANGLE ZERO • NOVA versus ROGUE • Tactical browser FPS" width="100%">
 
-**PUBLIC ALPHA  0.24.0** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
+**PUBLIC ALPHA  0.24.1** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
 
 [**Play online**](https://angle-zero.pages.dev)　 ·　 [Controls](#controls)　 ·　 [Run the server](cloud/README.md)　 ·　 [Report a bug](https://github.com/cbaum101/angle-zero/issues/new)
 
 </div>
+
+## 0.24.1 Reels
+
+Open **Cases** and choose **Enable animations** if results appear instantly. This turns on horizontal case reels and the live upgrader wheel, even on devices with reduced motion. To follow your device again, choose **Settings → Audio & cases → Case animations → Follow device**.
+
+The gold marker lands on your saved item. In **Upgrader**, drag **Win zone** before spinning to position the green arc. Your odds stay the same. **Replay reel** and **Replay spin** show the same result again for free.
 
 ## 0.24.0 Pulse
 

@@ -1,4 +1,4 @@
-import { caseCatalog, kits, openBatch, shopDay, type Wallet } from './vault.ts'
+import { caseCatalog, kits, openBatch, shopDay, type Item, type Wallet } from './vault.ts'
 import { crate } from './caseArt.ts'
 import { giftTime } from './rank.ts'
 
@@ -9,13 +9,13 @@ const landing = new WeakMap<Wallet, number>()
 
 // Roll against an isolated balance to reuse the real collection rules
 // without ever granting credits or deducting from the player's wallet.
-export function claimCase(w: Wallet, level: number, career: boolean, random = Math.random) {
+function awardCase(w: Wallet, level: number, career: boolean, random = Math.random) {
   const n = career ? w.levelGift : w.gifts
-  if (career ? level < (n + 1) * 10 || n >= 10 : w.playSeconds < giftTime(n) * 60) return ''
+  if (career ? level < (n + 1) * 10 || n >= 10 : w.playSeconds < giftTime(n) * 60) return
   const id = caseId(n)
   const holder = { ...w, credits: caseCatalog[id].price, items: [] }
   const [item] = openBatch(holder, id, 1, false, random)
-  if (!item) return ''
+  if (!item) return
   w.opened = holder.opened
   w.history = holder.history
   w.items.push(item)
@@ -23,7 +23,11 @@ export function claimCase(w: Wallet, level: number, career: boolean, random = Ma
   else w.gifts++
   const bonus = career || w.gifts % 3 === 0
   if (bonus) w.spins++
-  return caseCatalog[id].name + ' · ' + kits[item.id] + ' added to Locker' + (bonus ? ' · +1 bonus spin' : '')
+  const message = caseCatalog[id].name + ' · ' + kits[item.id] + ' added to Locker' + (bonus ? ' · +1 bonus spin' : '')
+  return { id, item, message }
+}
+export function claimCase(w: Wallet, level: number, career: boolean, random = Math.random) {
+  return awardCase(w, level, career, random)?.message ?? ''
 }
 export function spinGift(w: Wallet, daily: boolean, random = Math.random) {
   const today = shopDay()
@@ -37,9 +41,17 @@ export function spinGift(w: Wallet, daily: boolean, random = Math.random) {
 }
 
 type Refresh = (message: string) => void
-export function giftsClick(id: string, w: Wallet, level: number, refresh: Refresh) {
+export function giftsClick(
+  id: string,
+  w: Wallet,
+  level: number,
+  refresh: Refresh,
+  reveal?: (collection: number, item: Item, message: string) => void,
+) {
   if (id === 'gift13Time' || id === 'gift13Level') {
-    refresh(claimCase(w, level, id === 'gift13Level') || 'Milestone locked.')
+    const award = awardCase(w, level, id === 'gift13Level')
+    if (award && reveal) reveal(award.id, award.item, award.message)
+    else refresh(award?.message ?? 'Milestone locked.')
   } else if (id === 'gift13Daily' || id === 'gift13Bonus') {
     const i = spinGift(w, id === 'gift13Daily')
     if (i === -1) return

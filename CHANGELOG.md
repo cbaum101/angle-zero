@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.1 Reels
+
+- Restored the horizontal reveal for milestone gifts and kept the marker on the awarded item. Replays preserve the strip and the saved result.
+- Fixed a hidden wheel and covered slider in narrow windows. The win zone shows its position as you drag and locks once the upgrade starts. Replaying the spin uses no extra items.
+- Kept Cases and Settings in sync. Existing instant reveals stay enabled until changed. Choose Always animate to override device motion preferences for cases and upgrades.
+
 ## 0.24.0 Pulse
 
 - Flux and Overdrive each contain two animated firearm finishes, two sport glove variants and a returning knife finish. Inspect individual drops and play gun sounds before opening.

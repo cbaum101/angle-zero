@@ -14,6 +14,7 @@ export function slotBank(
   pool: Drop[],
   colors: Record<string, string>,
   kind: (id: number) => string,
+  phases: number[],
 ) {
   const count = prizes.length
   const cards = new Map(
@@ -32,7 +33,7 @@ export function slotBank(
     const stop = 32 + (i % 3)
     // Space previews across the weighted pool to avoid long runs of identical art.
     // The random starting phase is independent of the actual prize.
-    const phase = Math.random()
+    const phase = phases[i]
     const cells = Array.from({ length: stop + 6 }, (_, j) => {
       const id = j === stop ? prize.id : preview((phase + j * 0.38196601125) % 1)
       const card = cards.get(id)!

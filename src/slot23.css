@@ -226,13 +226,8 @@
     display: block;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .band23 {
-    animation: none;
-    transform: translateX(var(--target));
-  }
-}
-
+/* Cases creates the reel only for enabled motion or a deliberate replay.
+   Device preferences and saved overrides are resolved together in caseDesk. */
 @media (max-height: 580px) {
   #caseDesk .casePage:has(.unseal) {
     padding-block: 0.6vh;
@@ -257,5 +252,109 @@
   }
   .slot23Machine {
     padding-block: 0.65vh;
+  }
+}
+
+#caseDesk #animToggle {
+  background: #122736;
+  color: #9de6ff;
+  border: 1px solid #335269;
+  font-size: 1rem;
+}
+#caseDesk #animToggle::before {
+  content: '';
+  width: 0.46rem;
+  height: 0.46rem;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 0.5rem currentColor;
+}
+#caseDesk #animToggle[aria-pressed='false'],
+#caseDesk #enableReel {
+  background: #382c21;
+  border: 1px solid #a86a36;
+  color: #ffcd86;
+}
+#caseDesk #enableReel,
+#caseDesk #replayCase,
+#caseDesk #replayUpgrade {
+  font-size: 1rem;
+  min-width: 0;
+  padding-inline: 0.85rem;
+}
+#caseDesk :is(.outcome, .detailHero) .caseRow {
+  flex-wrap: wrap;
+}
+#caseDesk .outcome .caseRow {
+  gap: 0.5rem;
+}
+@media (max-width: 620px) {
+  #caseDesk .caseBar {
+    flex-wrap: wrap;
+    justify-content: center;
+    min-height: 0;
+    flex-shrink: 0;
+    margin-bottom: 0.25rem;
+    padding-block: 0.35rem;
+    overflow: visible;
+  }
+  #caseDesk .caseBar button {
+    font-size: 11px;
+    padding: 0.35rem 0.45rem;
+  }
+  #caseDesk .caseBar .azCoin {
+    font-size: 12px;
+    padding-inline: 0.3rem;
+  }
+  #caseDesk .caseBar #animToggle {
+    font-size: 11px;
+  }
+  #caseDesk .unseal .slotHeader {
+    grid-template-columns: 1fr auto;
+    gap: 0.35rem;
+  }
+  #caseDesk .unseal .slotHeader b {
+    display: none;
+  }
+  #caseDesk .unseal .slotHeader button {
+    min-width: 0;
+    font-size: 11px;
+  }
+  #caseDesk .slot23Row .band23 {
+    width: 34%;
+  }
+  #caseDesk .twin23 .band23 {
+    width: 60%;
+  }
+  #caseDesk .slot23Row .symbol23 .itemArt {
+    height: 49%;
+  }
+  #caseDesk .dense23 .label23 {
+    display: none;
+  }
+  #caseDesk .dense23 .symbol23 .itemArt {
+    height: 92%;
+    width: 95%;
+  }
+  #caseDesk .pool23 > div {
+    min-width: 0;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+  #caseDesk .pool23 .itemArt {
+    height: 5vh;
+  }
+  #caseDesk .detailHero .amounts {
+    flex-wrap: wrap;
+  }
+  #caseDesk .amounts button {
+    padding: 0.4rem 0.55rem;
+  }
+  #caseDesk .chooseCase {
+    min-width: 0;
+  }
+  #caseDesk .caseGrid,
+  #caseDesk .dropGrid:not(.outcome .dropGrid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

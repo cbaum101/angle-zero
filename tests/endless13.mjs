@@ -25,7 +25,7 @@ try {
     const { caseDesk } = await import('/src/cases.ts')
     const { makeWallet, caseCatalog, kits, wear } = await import('/src/vault.ts')
     const w = (window.wallet = makeWallet())
-    caseDesk(document.querySelector('#caseDesk'), w, { level: () => 1, instant: () => false, save: () => {} }).show()
+    caseDesk(document.querySelector('#caseDesk'), w, { level: () => 1, motion: () => 0, save: () => {} }).show()
     return { caseCatalog, kits, wear }
   })
 
