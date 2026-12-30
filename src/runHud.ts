@@ -22,6 +22,7 @@ export function runInfo(thumbnail: string, best: number, name="Highline II") {
 }
 export function runSummary(run: HopRun) {
   const runs=run.night?nightRuns:dayRuns
+  if(run.practice>=0) return `<div class="runSheet"><b>Practice · ${runs[run.practice].name}</b><p>${run.falls} retries · Unranked</p></div>`
   return `<div class="runSheet"><div><b>Stage</b><span>Stage time</span><span>Split</span></div>${runs
     .map((stage, i) => {
       const end = run.splits[i]
@@ -40,7 +41,7 @@ export function runHUD(m: Match, best: number, unlocked: boolean, openBoard = fa
     hud.dataset.track=stage.name
     hud.dataset.level = String(index + 1)
     hud.style.setProperty('--tile', '#' + stage.color.toString(16).padStart(6, '0'))
-    write('runLevel', 'Level ' + digits(index + 1) + ' / 10')
+    write('runLevel', (run.practice>=0?'Practice ':'Level ') + digits(index + 1) + ' / 10')
     write('runName', stage.name)
     el('runSteps').innerHTML = runs
       .map((_, i) => '<i class="' + (i < index ? 'done' : i === index ? 'live' : '') + '"></i>')
@@ -48,7 +49,7 @@ export function runHUD(m: Match, best: number, unlocked: boolean, openBoard = fa
   }
   write('runTimer', formatTime(run.time))
   write('runSpeed', String(Math.round(m.player.speed / 0.01905)))
-  write('runRecord', record(best))
+  write('runRecord', run.practice >= 0 ? '—' : record(best))
   write('runResets', run.falls + ' fails')
   write(
     'runToast',

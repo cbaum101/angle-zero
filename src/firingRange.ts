@@ -5,6 +5,9 @@ import { unlock, volume, sound } from './sound'
 import './firingRange.css'
 
 const instructions: Record<Drill, string> = {
+  micro: 'Hit the small plates. Precision beats speed.',
+  pulse: 'The ring expands and contracts. Time your shot.',
+  signal: 'Shoot only the bright plate. Gray decoys count as misses.',
   bullseye: 'Hit the circular plates. A center hit earns 50 bonus points.',
   tiles: 'Clear the three lit squares as they move to new positions.',
   sweep: 'Lead the moving plates and click when your crosshair turns green.',
@@ -165,13 +168,11 @@ function play(drill: Drill, prefs: Preferences, done: (end?: Result) => void) {
     for (let n = 0; n < 32; n++) if (!slots.includes(n)) free.push(n)
     slots[i] = free[Math.floor(Math.random() * free.length)]
   }
-  for (let i = 0; i < (tile ? 3 : 2); i++) replace(i)
+  const signal = drill === 'signal'
+  for (let i = 0; i < (signal ? 6 : tile ? 3 : 2); i++) replace(i)
   const position = (n: number, elapsed: number, i: number) => {
     if (moving)
-      return [
-        800 + 610 * Math.sin(elapsed * 0.0015 + n),
-        290 + i * 286 + Math.sin(elapsed * 0.003 + n) * 70,
-      ]
+      return [800 + 610 * Math.sin(elapsed * 0.0015 + n), 290 + i * 286 + Math.sin(elapsed * 0.003 + n) * 70]
     return [240 + (n % 8) * 160, 216 + Math.floor(n / 8) * 154]
   }
   let elapsed = 0
@@ -179,7 +180,8 @@ function play(drill: Drill, prefs: Preferences, done: (end?: Result) => void) {
     const [a, b] = position(slots[i], elapsed, i)
     return tile ? Math.max(Math.abs(a - x), Math.abs(b - y)) : Math.hypot(a - x, b - y)
   }
-  const radius = tile ? 55 : 47
+  const radius = () =>
+    tile ? 55 : drill === 'micro' ? 20 : drill === 'pulse' ? 34 + 18 * Math.cos(elapsed * 0.006) : 47
   target.onmousedown = (e) => {
     if (e.button !== 0 || elapsed < 0 || started < 0 || score.shots >= 300) return
     const now = performance.now()
@@ -187,13 +189,14 @@ function play(drill: Drill, prefs: Preferences, done: (end?: Result) => void) {
     lastShot = now
     score.shots++
     sound('fire', shooter, shooter, 1, 0, false, 'metal', true, false, 0, 0, 'pist_223')
-    const i = slots.findIndex((_, i) => distance(i) <= radius)
+    const i = slots.findIndex((_, i) => (!signal || i === 0) && distance(i) <= radius())
     if (i < 0) return
     if (drill === 'bullseye' && distance(i) <= 15) score.centers++
     score.hits++
     lastHit = now
     sound('impact', shooter, shooter, 1, 0, false, 'metal')
-    replace(i)
+    if (signal) slots.forEach((_, j) => replace(j))
+    else replace(i)
   }
   const backdrop = document.createElement('canvas')
   backdrop.width = 1600
@@ -238,13 +241,7 @@ function play(drill: Drill, prefs: Preferences, done: (end?: Result) => void) {
     c.drawImage(backdrop, 0, 0)
     c.textAlign = 'left'
     label('AZ   /   ' + drills[drill].toUpperCase(), 160, 82, 40)
-    label(
-      'HITS   ' + score.hits + '      MISSES   ' + (score.shots - score.hits),
-      160,
-      830,
-      28,
-      '#b2d6e9',
-    )
+    label('HITS   ' + score.hits + '      MISSES   ' + (score.shots - score.hits), 160, 830, 28, '#b2d6e9')
     c.textAlign = 'right'
     label(points(score).toLocaleString() + ' PTS', 1440, 82, 40, '#ffad72')
     label('LMB   FIRE       ESC   EXIT', 1440, 830, 28, '#b2d6e9')
@@ -256,7 +253,14 @@ function play(drill: Drill, prefs: Preferences, done: (end?: Result) => void) {
     } else {
       slots.forEach((n, i) => {
         const [a, b] = position(n, elapsed, i)
-        const fill = distance(i) <= radius ? '#57f3b9' : '#ff7435'
+        const r = radius()
+        if (signal && i > 0) {
+          ring(a, b, r, '#668193')
+          ring(a, b, r - 4, '#152637')
+          ring(a, b, 6, '#668193')
+          return
+        }
+        const fill = distance(i) <= r ? '#57f3b9' : '#ff7435'
         if (tile) {
           c.fillStyle = fill
           c.fillRect(a - 55, b - 55, 110, 110)
@@ -264,11 +268,11 @@ function play(drill: Drill, prefs: Preferences, done: (end?: Result) => void) {
           c.lineWidth = 2
           c.strokeRect(a - 48, b - 48, 96, 96)
         } else {
-          ring(a, b, 47, '#effaff')
-          ring(a, b, 40, fill)
-          ring(a, b, 31, '#effaff')
-          ring(a, b, 24, fill)
-          ring(a, b, 15, '#152333')
+          ring(a, b, r, '#effaff')
+          ring(a, b, r * 0.85, fill)
+          ring(a, b, r * 0.66, '#effaff')
+          ring(a, b, r * 0.51, fill)
+          ring(a, b, r * 0.32, '#152333')
         }
       })
     }

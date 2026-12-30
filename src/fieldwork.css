@@ -150,3 +150,17 @@
   color: #e3efff;
   text-shadow: 0 1px 4px black;
 }
+
+#gunProgress:not([hidden]) {
+  position:absolute; left:50%; top:18%; transform:translateX(-50%);
+  display:flex; align-items:center; justify-content:center; gap:.7em;
+  padding:.55em 1em .25em; background:#091521e8; color:#e8f8ff;
+  font:700 max(12px,1.65vmin) Barlow,sans-serif; letter-spacing:.07em;
+  min-width:24vmin; pointer-events:none;
+}
+#gunProgress div {position:absolute; inset:0 0 auto; height:3px; display:flex; gap:2px}
+#gunProgress i {background:#546471; flex:1}
+#gunProgress .won {background:#73f6cf}
+#gunProgress .current {background:#ff8047}
+#gunProgress small {color:#ffaf7e}
+#gunProgress img {width:4.8em; height:1.7em; object-fit:contain}

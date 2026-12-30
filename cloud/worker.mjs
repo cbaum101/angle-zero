@@ -175,7 +175,7 @@ export default {
       }
       if ((path === 'highline' || path === 'neon' || path === 'range') && data.account !== undefined && data.account !== user.name)
         return fail(401)
-      const drills = ['bullseye', 'tiles', 'sweep']
+      const drills = ['bullseye', 'tiles', 'sweep', 'micro','signal','pulse']
       if (path === 'range') {
         const { drill, shots, hits, centers } = data
         if (!drills.includes(drill) || ![shots,hits,centers].every(Number.isSafeInteger) ||

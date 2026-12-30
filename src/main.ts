@@ -15,7 +15,7 @@ import goldPin from '../assets/gold-special.webp'
 import { connectHorde } from './coop'
 import { playerName } from './account'
 import { openCoop } from './duel'
-import { pistols } from './firearms'
+import { guns, pistols } from './firearms'
 import { developer, verify } from './account'
 import { rematch, lobby, linkMatch, type Room } from './duel'
 let unlink: (() => void) | undefined
@@ -71,7 +71,8 @@ import './match.css'
 import './run.css'
 import './preferences.css'
 import './cases.css'
-import { HOP, killTargets } from './sim'
+import {runs, nightRuns} from './course'
+import { HOP, killTargets, deathRules, ladderGuns } from './sim'
 import './target.css'
 import { Tape, report, readReport, type Report } from './report'
 import { showDebrief } from './debrief'
@@ -100,6 +101,7 @@ const defaults = {
   kit: true,
   competitive: false,
   duelRule: 0,
+  deathRule: 0,
   devCash: false,
   bestRun: 0, // Preserve legacy course times outside the new standings.
   highlineBest: 0,
@@ -170,6 +172,7 @@ try {
   options.wallet = makeWallet()
 }
 const o = options
+if (![0,1,2].includes(o.deathRule)) o.deathRule=0
 craftOwner(playerName())
 function picture(url: string) {
   o.avatar = validPicture(url)
@@ -385,7 +388,7 @@ function configure() {
   if (ready) label('start', course ? 'Start run' : 'Play local')
   label(
     'chosen',
-    o.mode===0 && o.duelRule ? (o.duelRule===1?'AWP only':'Deagle only') : o.competitive ? 'Search & Destroy' : o.mode === 3 ? '5v5 · First to ' + o.killTarget : modes[o.mode],
+    o.mode===1 && o.deathRule ? deathRules[o.deathRule] : o.mode===0 && o.duelRule ? (o.duelRule===1?'AWP only':'Deagle only') : o.competitive ? 'Search & Destroy' : o.mode === 3 ? '5v5 · First to ' + o.killTarget : modes[o.mode],
   )
   label('sideName', playerName() || teams[o.side])
   label(
@@ -745,16 +748,27 @@ function targetControl() {
     <div aria-hidden="true"><span>25</span><span>50</span><span>75</span><span>100</span></div>
   </div>`
 }
+import arenaCard0 from '../assets/previews/arena0.webp'
+import arenaCard1 from '../assets/previews/arena1.webp'
+import arenaCard2 from '../assets/previews/arena2.webp'
+import arenaCard3 from '../assets/previews/arena3.webp'
+import arenaCard4 from '../assets/previews/arena4.webp'
+import arenaCard5 from '../assets/previews/arena5.webp'
+import arenaCard6 from '../assets/previews/arena6.webp'
+import arenaCard7 from '../assets/previews/arena7.webp'
+import arenaCard8 from '../assets/previews/arena8.webp'
+const arenaCards = [arenaCard0, arenaCard1, arenaCard2, arenaCard3, arenaCard4, arenaCard5, arenaCard6, arenaCard7, arenaCard8]
 function setup() {
   if (!ready) return
   const course = o.mode === HOP
-  if (!course) maps.forEach((_,i)=>prepareMap(combatScene(i)))
+
   panel(
     'setup',
     'Local match',
     '<div class="config-grid"><div><div class="label">01 &nbsp; / &nbsp; ARENA</div>' +
       (course
-        ? '<div class="duelRule20">'+button('hopDay','Highline II',!o.nightCourse)+button('hopNight','Neon Drift',o.nightCourse)+'</div>'+runInfo(thumbnails[o.nightCourse?16:2], o[courseBest()],courseName()) + button('topRuns',courseName()+' · Top 10')
+        ? '<div class="duelRule20">'+button('hopDay','Highline II',!o.nightCourse)+button('hopNight','Neon Drift',o.nightCourse)+'</div>'+runInfo(thumbnails[o.nightCourse?16:2], o[courseBest()],courseName()) + button('topRuns',courseName()+' · Top 10') +
+        '<label class="row"><span>Stage practice</span><select id="stagePick">'+(o.nightCourse?nightRuns:runs).map((s,i)=>'<option value="'+i+'">'+(i+1)+' · '+s.name+'</option>').join('')+'</select></label>'+button('trainStage','Practice stage · No XP')
         : '<div class="azMaps">'+maps
             .map(
               (name, i) =>
@@ -796,6 +810,7 @@ function setup() {
             '</small></button>',
         )
         .join('') +
+      (o.mode===1?setting('deathRule','Deathmatch rules',deathRules)+'<p>Gun Run changes your weapon every kill against rifle bots. Headshots only applies to everyone.</p>':'') +
       (o.mode===0?'<div class="duelRule20">'+['Standard','AWP only','Deagle only'].map((v,i)=>'<button id="rule20_'+i+'" class="pick '+(o.duelRule===i?'active':'')+'">'+v+'</button>').join('')+'</div>':'') +
       '<button id="bombMode" class="pick ' +
       (o.competitive ? 'active' : '') +
@@ -828,7 +843,7 @@ function setup() {
   )
   maps.forEach((_, i) => {
     if (!course) {
-      $('map' + i).style.backgroundImage = thumbnails[combatScene(i)]
+      $('map' + i).style.backgroundImage = thumbnails[combatScene(i)] ?? 'url('+arenaCards[i]+')'
       click('map' + i, () => {
         o.map = i
         configure()
@@ -842,6 +857,7 @@ function setup() {
     })
   })
   if(course){
+    click('trainStage',()=>deploy(undefined,undefined,undefined,Number(($('stagePick') as HTMLSelectElement).value)))
     click('topRuns',()=>void boards(courseMetric()))
     for(const id of ['hopDay','hopNight']) click(id,()=>{
       o.nightCourse=id==='hopNight'
@@ -1170,7 +1186,7 @@ click('notes', () =>
   panel(
     'notes',
     'Patch notes',
-    '<b>0.21 / NEON DRIFT</b><p>Choose Bunny Hop → Neon Drift for ten new stages and a separate top ten. Improved camera stability and course collision checks.</p><b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
+    '<b>0.22 / OVERDRIVE</b><p>Try Gun Run and Headshots Only in Deathmatch, practice any hop stage, claim solo Zombie bonuses and race three new range boards.</p><b>0.21 / NEON DRIFT</b><p>Choose Bunny Hop → Neon Drift for ten new stages and a separate top ten. Improved camera stability and course collision checks.</p><b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
   ),
 )
 function progressPage(){
@@ -1208,7 +1224,7 @@ $('sideName').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();
 function news(weapons=false){
  panel('news',"What's new",weapons?
  '<div class="newsGuns">'+[['rif_ak47','AK-47','Rebuilt receiver'],['snip_awp','AWP','Bolt action'],['mach_m249','M249','Belt-fed heavy'],['pist_deagle','Desert Eagle','New sidearm model']].map(([id,n,d])=>'<article><img alt="" src="'+silhouette(id)+'"><b>'+n+'</b><small>'+d+'</small></article>').join('')+'</div><p>20 new firearm models. Open B in local combat and select Model for alternate looks. Damage and ammo stay the same. Press F to inspect your loadout.</p>':
- '<div class="feature"><small>FIELD UPDATE　 /　 0.20</small><strong>Showdown</strong><span>Face your rival at sunset. Try AWP only or Deagle only in a private duel or against a bot.</span></div><div class="highlights"><article><b>Beat the clock</b>Submit your best Highline run and compete in three firing range drills.</article><article><b>Break cover</b>Press 4, 5 or 6 for HE, smoke or flash. Fire through smoke to open a brief window.</article><article><b>Survive the pack</b>Find the Mystery Box and perk machines. Watch for hounds every fifth wave.</article></div>',
+ '<div class="feature"><small>FIELD UPDATE　 /　 0.22</small><strong>Overdrive</strong><span>Choose Deathmatch and try Gun Run. Fifteen kills, fifteen weapons. Finish with the Glock.</span></div><div class="highlights"><article><b>Beat the clock</b>Practice any stage on either course, then take on six ranked firing range drills.</article><article><b>Break cover</b>Press 4, 5 or 6 for HE, smoke or flash. Fire through smoke to open a brief window.</article><article><b>Survive the pack</b>Every eight solo kills grant double cash, ammo, double damage or recovery.</article></div>',
  true)
  dialog.insertAdjacentHTML('beforeend','<div class="newsActions">'+button('newsNext',weapons?'‹ Overview':'New weapons ›')+button('newsDone','Continue',true)+'</div>')
  click('newsNext',()=>news(!weapons));click('newsDone',dismiss)
@@ -1453,7 +1469,7 @@ function equipPrimary(sniper: boolean) {
   resume()
 }
 function buy() {
-  if(m.duelRule)return
+  if(m.duelRule || m.deathRule===1)return
   if (m.wait || !m.player.hp || m.swing) return
   paused = true
   scoreboard()
@@ -1472,11 +1488,11 @@ function pause() {
     'pause',
     m.online ? (m.horde ? 'Co-op still live' : 'Duel still live') : 'Paused',
     `<div class="pauseScene" style="background-image:${thumbnails[m.sceneId] ?? 'none'}"><b>${tour ? titles[tour.id] : m.hop ? courseName() : m.horde ? m.horde.title : maps[m.map]}</b><small>${m.horde ? 'Zombies' : modes[m.mode]} · ${m.online ? 'Online' : 'Local'}</small></div>
-    <div class="actions">${button('resume', 'Resume', true)}${button('options', 'Settings')}${button('help', 'Controls')}${m.hop ? button('restartRun', 'Restart run') : ''}${button('quit', m.hop ? 'Leave course' : 'Leave match')}</div>
+    <div class="actions">${button('resume', 'Resume', true)}${button('options', 'Settings')}${button('help', 'Controls')}${m.hop ? button('restartRun', m.hop.practice>=0?'Restart stage':'Restart run') : ''}${button('quit', m.hop ? 'Leave course' : 'Leave match')}</div>
     <p>${m.hop ? 'R resets this stage. Hold Tab for split times.' : 'Hold Tab during play to see the scoreboard.'}</p>`,
   )
   if (m.online && !m.horde) reportOpponent(dialog, m)
-  if (m.hop) click('restartRun', start)
+  if (m.hop) click('restartRun', () => deploy(undefined,undefined,undefined,m.hop!.practice))
   click('resume', resume)
   click('quit', () => go('home'))
   click('options', settings)
@@ -1533,6 +1549,7 @@ function choose(picking: boolean) {
     o.killTarget,o.silenced,
   )
   lobby.restrictDuel(o.duelRule)
+  lobby.setDeathRule(o.deathRule)
   if (!picking) {
     for (const gun of lobby.loadout)
       if (gun && (o.wallet.finishes[o.side+':'+gun.id] ?? o.wallet.gun) === -1)
@@ -1579,7 +1596,7 @@ click('zombies', () => {
       '"><b>Hold the line</b><small>Hounds every fifth wave</small></div>' +
       '<label class="survivalMap">Map<select id="survivalSite">' +
       survivalSites.map((name,i)=>'<option value="'+i+'">'+name+(i?' · Endless':' · 5 waves')+'</option>').join('') +
-      '</select></label><p>Protect the generator. Press E at glowing weapon outlines, soda machines, the $950 Mystery Box or the $2,000 Overdrive forge. Hold E to revive a teammate or rebuild generator defenses.</p>' +
+      '</select></label><p>Solo bonus every 8 kills. Protect the generator. Press E at glowing weapon outlines, soda machines, the $950 Mystery Box or the $2,000 Overdrive forge. Hold E to revive a teammate or rebuild generator defenses.</p>' +
       button('survive0', 'Play solo', true) +
       (location.protocol === 'file:'
         ? '<p>Co-op requires the online build.</p>'
@@ -1602,7 +1619,7 @@ click('zombies', () => {
       openCoop(site)
     })
 })
-function deploy(level?: Expedition, room?: Room, survival?: number) {
+function deploy(level?: Expedition, room?: Room, survival?: number, practice = -1) {
   if (survival !== undefined) {
     dismiss()
     prepareMap(survivalScenes[survival])
@@ -1640,6 +1657,8 @@ function deploy(level?: Expedition, room?: Room, survival?: number) {
     survival !== undefined ? false : scopeFor(room?.side??o.side),
     survival !== undefined ? 100 : o.killTarget,survival===undefined&&o.silenced, o.nightCourse,
   )
+  m.hop?.train(m.player, practice)
+  m.setDeathRule(o.deathRule)
   m.restrictDuel(room ? room.rule??0 : o.duelRule)
   if(room){room.swat=o.swat;room.style=o.operatorStyle||Number(o.swat);room.uniform=o.operatorUniform;room.trim=o.operatorTrim}
   tour = level
@@ -1688,6 +1707,7 @@ function deploy(level?: Expedition, room?: Room, survival?: number) {
   m.blood = (a, b, head, y) => {
     if (o.blood) blood.hit(m, a, b, head, y)
   }
+  $('gunProgress').hidden=true
   $('hud').classList.toggle('running', !!m.hop)
   $('runHud').hidden = !m.hop
   $('scope').hidden = true
@@ -1985,7 +2005,15 @@ function hud() {
   if(!flash.hidden)flash.style.opacity=String(Math.min(.96,m.player.blind*1.5))
   if (m.hop) return runHUD(m, o[courseBest()], unlocked && !captureRetry)
   const a = m.player,
-    other = m.actors.slice(1).sort((a, b) => b.kills - a.kills)[0]
+    other = m.actors.reduce((leader, actor) => actor.id && actor.kills > leader.kills ? actor : leader, m.actors[1])
+  const ladder=$('gunProgress')
+  ladder.hidden=m.deathRule!==1
+  if(!ladder.hidden && ladder.dataset.step!==String(a.kills)){
+    ladder.dataset.step=String(a.kills)
+    const next=guns.find(g=>g.id===ladderGuns[a.kills+1])
+    ladder.innerHTML='<div>'+ladderGuns.map((_,i)=>'<i class="'+(i<a.kills?'won':i===a.kills?'current':'')+'"></i>').join('')+'</div>'+
+      (next?'<small>NEXT</small><img alt="" src="'+silhouette(next.id)+'"><b>'+next.name+'</b>':'<b>FINAL WEAPON</b>')
+  }
   label(
     'mission',
     m.horde
@@ -1999,7 +2027,7 @@ function hud() {
           ' infected'
       : tour
         ? titles[tour.id] + '   /   ' + Math.round(a.speed / 0.0254) + ' u/s   ·   V reset   ·   N start'
-        : (m.objective?.hud() ?? ''),
+        : m.deathRule===1 ? 'GUN RUN · '+(Math.min(15,a.kills+1))+' / 15 · Kill to switch' : m.deathRule===2 ? 'HEADSHOTS ONLY' : (m.objective?.hud() ?? ''),
   )
   label(
     'mode',
@@ -2055,6 +2083,7 @@ function hud() {
   telemetry(m, o.knife, o.wallet.credits, ownScore, rivalScore)
   if (m.horde) {
     label('cash', '$' + m.horde.cash.toLocaleString('en-US'))
+    if (!m.horde.coop) label('mode','ZOMBIES · '+m.horde.supplyStatus)
     if (m.horde.perks.size) label('kitName',m.horde.activePerks)
     if (m.horde.upgraded && m.slot === 0) label('gun', m.primaryLabel + ' / OVERDRIVE ×2')
     const boss = m.actors[m.horde.boss]
@@ -2137,7 +2166,7 @@ function frame(now: number) {
     lag += dt
     while (lag >= step) {
       m.tick()
-      if(!document.hidden && !m.over && !paused && !m.practiceFill && m.netReady){
+      if(!document.hidden && !m.over && !paused && !m.practiceFill && !(m.hop && m.hop.practice>=0) && m.netReady){
         o.wallet.playSeconds+=step
         if((checkpointSeconds+=step)>=30){checkpointSeconds=0;save()}
       }
@@ -2259,6 +2288,17 @@ function frame(now: number) {
           } else deploy(undefined, undefined, m.horde?.site ?? 0)
         })
         click('exitWave', () => go('home'))
+      } else if (m.hop && m.hop.practice >= 0) {
+        const stage = m.hop.practice
+        document.exitPointerLock?.()
+        panel('results','Stage cleared',
+          '<div class="finalTime">'+formatTime(m.hop.time)+'</div>'+runSummary(m.hop)+
+          button('repeatStage','Retry stage',true)+(stage<9?button('nextStage','Next stage'):'')+
+          button('fullRun','Full timed run')+button('exitStage','Main menu'))
+        click('repeatStage',()=>deploy(undefined,undefined,undefined,stage))
+        if(stage<9) click('nextStage',()=>deploy(undefined,undefined,undefined,stage+1))
+        click('fullRun',start)
+        click('exitStage',()=>go('home'))
       } else if (m.hop) {
         const best = !o[courseBest()] || m.hop.time < o[courseBest()]
         if(best)o[courseBest()]=m.hop.time
@@ -2326,7 +2366,7 @@ function frame(now: number) {
       } else {
         debrief(true)
       }
-      if (m.hop) {
+      if (m.hop && m.hop.practice<0) {
         click('again', start)
         click('back', () => go('home'))
       }

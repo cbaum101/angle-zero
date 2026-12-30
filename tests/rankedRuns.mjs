@@ -77,7 +77,7 @@ try {
       }
       if (path === '/api/range') {
         assert.equal(data.account, 'dev')
-        assert.equal(data.drill, ['tiles', 'bullseye', 'sweep'][drillCalls])
+        assert.equal(data.drill, ['tiles', 'bullseye', 'sweep', 'micro','signal','pulse'][drillCalls])
         assert.ok(data.hits > 0)
         drillCalls++
         json = { improved: true }
@@ -138,7 +138,7 @@ try {
   await p.click('#back')
   console.log('Neon passed. Range')
   await p.click('#rangeTab')
-  for (const [index, key] of ['tiles', 'bullseye', 'sweep'].entries()) {
+  for (const [index, key] of ['tiles', 'bullseye', 'sweep', 'micro','signal','pulse'].entries()) {
     await p.click('#drill_' + key)
     await p.click('#startDrill')
     await p.waitForSelector('#rangeStage')
@@ -173,10 +173,10 @@ try {
   await p.click('#startDrill')
   await p.keyboard.press('Escape')
   await p.waitForSelector('#startDrill')
-  assert.equal(drillCalls, 3)
+  assert.equal(drillCalls, 6)
   assert.deepEqual(errors, [])
   console.log(
-    'Two complete 98-jump Highline runs, explicit dev submissions and all three aim drills passed',
+    'Two complete 98-jump Highline runs, explicit dev submissions and all six aim drills passed',
   )
 } finally {
   await b.close()

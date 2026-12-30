@@ -167,8 +167,37 @@ export class Horde {
   refill() {
     for (const i of [0, 1]) this.game.reserve[i] = this.game.spec(i).reserve
   }
+  supplyKills = 0
+  overdriveUntil = 0
+  bountyUntil = 0
+  get supplyStatus() {
+    if (this.coop) return ''
+    const left = Math.ceil(Math.max(this.overdriveUntil, this.bountyUntil) - this.game.elapsed)
+    return left > 0 ? (this.overdriveUntil > this.game.elapsed ? '2× damage' : '2× cash') + ' · ' + left + 's'
+      : (8 - this.supplyKills % 8) + ' to bonus'
+  }
   reward(head: boolean, kill: boolean, boss: boolean) {
-    this.cash += 10 + (kill ? (boss ? 500 : head ? 160 : 100) : 0)
+    const points = 10 + (kill ? (boss ? 500 : head ? 160 : 100) : 0)
+    this.cash += points * (this.bountyUntil > this.game.elapsed ? 2 : 1)
+    if (this.coop || !kill || ++this.supplyKills % 8) return
+    switch ((this.supplyKills / 8) % 4) {
+      case 1:
+        this.bountyUntil = this.game.elapsed + 20
+        this.say('Bounty · Double cash for 20s')
+        break
+      case 2:
+        this.refill()
+        this.say('Supply drop · Reserves full')
+        break
+      case 3:
+        this.overdriveUntil = this.game.elapsed + 15
+        this.say('Surge · Double damage for 15s')
+        break
+      default:
+        this.power = Math.min(100, this.power + 25)
+        this.game.player.hp = this.maxHp
+        this.say('Recovery · Health restored and generator repaired')
+    }
   }
   say(text: string) {
     this.notice = text

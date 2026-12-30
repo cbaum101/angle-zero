@@ -49,6 +49,7 @@ export class Utility {
       !m.horde &&
       !m.hop &&
       !m.duelRule &&
+      !m.deathRule &&
       !m.training.mode &&
       (!m.online || this.peer)
     );

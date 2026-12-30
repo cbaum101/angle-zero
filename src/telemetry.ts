@@ -7,7 +7,7 @@ import { drillHud } from './drillHud'
 import './recap.css'
 import { nearby } from './combat'
 import { maps, teams } from './field'
-import { type Actor, type Match, modes, names } from './sim'
+import { type Actor, type Match, modes, deathRules, names } from './sim'
 const el = (id: string) => document.getElementById(id)!
 const board = el('board')
 const card = document.createElement('aside')
@@ -275,7 +275,7 @@ export function scoreboard(m?: Match) {
       ? 'Competitive C4 · First to 3'
       : m.mode === 3
         ? '5v5 · First to ' + m.killTarget + ' team kills'
-        : modes[m.mode]
+        : m.deathRule ? deathRules[m.deathRule] : modes[m.mode]
   const html = `<div class="boardTitle"><b>${m.horde ? m.horde.title : maps[m.map]}</b> ${rules} &nbsp; / &nbsp; ${m.online ? (peer?.reconnecting ? 'Reconnecting…' : m.relay ? 'Relay' : !peer ? 'Dedicated' : 'Direct · ' + (peer?.loss ?? 0) + '% movement loss') : 'LOCAL'}</div><div class="sides"${m.online && !m.horde ? ' style="grid-template-columns:minmax(0,1fr)"' : ''}>${m.mode === 1 ? group(-1) : group(m.side) + group(1 - m.side)}</div><div class="boardFoot">${m.hits} hits &nbsp; / &nbsp; ${m.headKills} headshot kills &nbsp; / &nbsp; ${m.bestStreak} best streak${peer?.region ? '　·　Edge POP ' + peer.region : ''}${peer?.duelCode && !m.horde ? '　·　P · Report opponent' : ''}</div>`
   if (board.dataset.snapshot !== html || !board.firstElementChild?.classList.contains('boardTitle')) {
     board.innerHTML = html
@@ -319,7 +319,9 @@ export function telemetry(m: Match, knife: number, credits: number, ownScore: nu
     if (!board.hidden) scoreboard(m)
   }
   const side = m.side
-  write('roster', revision + ':' + m.side + ':' + actors.map((a) => +!!a.hp).join(''), () =>
+  let aliveMask = 0
+  for (const actor of actors) if (actor.hp) aliveMask |= 1 << actor.id
+  write('roster', revision + ':' + m.side + ':' + aliveMask, () =>
     [side, 1 - side]
       .map(
         (n) =>

@@ -2,9 +2,16 @@ import { api, playerName } from './account'
 import { formatTime } from './runHud'
 
 type Rank = { rank: number; name: string; score: number }
-export const drills = { bullseye: 'Bullseye', tiles: 'Tile Frenzy', sweep: 'Moving plates' }
+export const drills = {
+  bullseye: 'Bullseye',
+  tiles: 'Tile Frenzy',
+  sweep: 'Moving plates',
+  micro: 'Micro Flick',
+  pulse: 'Pulse',
+  signal: 'Signal Lock',
+}
 export type Drill = keyof typeof drills
-export const runBoards = { highline: 'Bunny Hop · Highline II', neon:'Bunny Hop · Neon Drift', ...drills }
+export const runBoards = { highline: 'Bunny Hop · Highline II', neon: 'Bunny Hop · Neon Drift', ...drills }
 export type RunBoard = keyof typeof runBoards
 
 export async function showRanks(box: HTMLElement, metric: RunBoard) {

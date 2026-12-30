@@ -240,7 +240,7 @@ test('relay only updates the signed-in player’s seat in a live room', async (t
   assert.equal(board.rows.filter(r=>r.name==='dev').length,1)
   assert.equal(board.rows.some(r=>r.name==='orphan'),false)
   assert.deepEqual(await (await call('dev','highline',run(68000))).json(),{record:true,improved:true})
-  for(const drill of ['bullseye','tiles','sweep']){
+  for(const drill of ['bullseye','tiles','sweep','micro','signal','pulse']){
     const shot={drill,account:'dev',hits:3,shots:4,centers:0}
     assert.equal((await call('missing','range',shot)).status,401)
     assert.equal((await call('bob','range',shot)).status,401)

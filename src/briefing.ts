@@ -1,7 +1,7 @@
 import { Guard } from './guard'
 import * as T from 'three'
 import { teams, maps, primaryNames, primaryId } from './field'
-import { modes, Match } from './sim'
+import { deathRules, modes, Match } from './sim'
 
 const panel = document.getElementById('briefing')!
 const camera = new T.PerspectiveCamera(40, 1, 0.04, 80)
@@ -66,14 +66,14 @@ export function briefing(
       g.root.visible=false
     }
     cards += picking
-      ? `<button class="faction side${n}" id="join${n}"><b>${teams[n]}</b><small>${n ? 'Raiders' : 'Response'} &nbsp; / &nbsp; ${!n&&m.silenced&&!scopeFor(n)?"M4A1-S":primaryNames[primaryId(n, scopeFor(n))]}</small><span>Join ${teams[n]} &nbsp; ›</span></button>`
+      ? `<button class="faction side${n}" id="join${n}"><b>${teams[n]}</b><small>${n ? 'Raiders' : 'Response'} &nbsp; / &nbsp; ${m.deathRule===1?"M249":!n&&m.silenced&&!scopeFor(n)?"M4A1-S":primaryNames[primaryId(n, scopeFor(n))]}</small><span>Join ${teams[n]} &nbsp; ›</span></button>`
       : `<div class="callsign side${n} ${!id ? 'local' : ''}" style="left:${50 + (100 * x) / ((camera.position.z - g.root.position.z) * aspect * 0.728)}%">${id ? 'BOT · ' + m.actors[id].name : style?'YOU · '+names[style]:'YOU'}</div>`
   })
   const rules = m.duelRule ? (m.duelRule===1?'AWP only':'Deagle only') : m.objective
     ? 'Search & Destroy · First to 3'
     : m.mode === 3
       ? '5v5 · First to ' + m.killTarget + ' team kills'
-      : modes[m.mode]
+      : m.deathRule ? deathRules[m.deathRule] : modes[m.mode]
   panel.innerHTML = `<div class="stageHead">LOCAL &nbsp; / &nbsp; ${maps[m.map]} &nbsp; / &nbsp; ${rules}<b>${picking ? 'Choose your side' : teams[side]}</b></div>
     ${cards}<button id="stageBack">‹ &nbsp; ${picking ? 'Back' : 'Change side'}</button>
     ${picking ? '' : '<button id="deploy" class="primary">Deploy</button>'}`

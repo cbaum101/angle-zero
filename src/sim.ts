@@ -21,6 +21,12 @@ import { HopRun } from './bhop.ts'
 // receive both the 4x headshot and 2x forge multiplier.
 const maxPartnerDamage = 8 * Math.max(...guns.map(g => g.damage))
 export const HOP = 4
+export const deathRules = ['Standard', 'Gun Run', 'Headshots only']
+export const ladderGuns = [
+  'mach_m249', 'rif_ak47', 'rif_m4a1_s', 'rif_famas', 'smg_p90',
+  'smg_mp5sd', 'smg_mac10', 'shot_xm1014', 'shot_nova', 'snip_awp',
+  'snip_ssg08', 'pist_deagle', 'pist_p250', 'pist_223', 'pist_glock18',
+]
 // Scene slots 2–4 belong to Highline, the expedition and Depot 17.
 // Saved combat map IDs stay compact and independent of those special scenes.
 export const combatScene = (map: number) => (map < 2 ? map : map + 3)
@@ -128,6 +134,23 @@ export class Match {
   utility=new Utility()
   applyBlast(a:Actor,b:Actor,n:number){
     this.damage(a,b,false,n,4,undefined,true,false)
+  }
+  deathRule = 0
+  setDeathRule(rule: number) {
+    if (this.mode !== 1 || this.online || (rule !== 1 && rule !== 2)) return
+    this.deathRule = rule
+    if (rule === 1) this.advanceGun()
+  }
+  private advanceGun() {
+    const next = guns.find(g => g.id === ladderGuns[this.player.kills])
+    if (!next) return
+    this.loadout[next.slot] = next
+    this.sniper = next.category === 'Precision'
+    this.ammo[next.slot] = next.mag
+    this.reserve[next.slot] = next.reserve
+    this.recoil = this.kickX = 0
+    this.clearAttacks()
+    this.equip(next.slot)
   }
   duelRule = 0
   restrictDuel(rule:number) {
@@ -243,7 +266,7 @@ export class Match {
   }
   private selectGun(slot: number, sniper: boolean, next: Gun) {
     if (this.hop || this.wait || this.over || !this.player.hp || this.swing) return false
-    if (this.duelRule) return false
+    if (this.duelRule || this.deathRule === 1) return false
     const prev = this.loadout[slot]!
     if (!slot) this.scavenged = undefined
     if (prev === next) {
@@ -438,7 +461,7 @@ export class Match {
         0
   }
   switch(n: number) {
-    if(this.duelRule)return
+    if(this.duelRule || this.deathRule === 1)return
     if (
       (this.horde && !this.horde.hasPrimary && n === 0) ||
       this.hop ||
@@ -465,7 +488,7 @@ export class Match {
       return this.utility.throw(this,Number(code.slice(-1))-4)
     if (this.hop && code === 'KeyR') this.hop.reset(a)
     if (code === 'KeyE' && this.horde) return this.horde.use()
-    if (code === 'KeyE' && !this.duelRule && !this.objective?.canUse(a)) salvage(this)
+    if (code === 'KeyE' && !this.duelRule && this.deathRule !== 1 && !this.objective?.canUse(a)) salvage(this)
     if (code === 'KeyT') this.training.cycle(this)
     if (code === 'KeyQ') this.switch(1)
     if (/^Digit[123]$/.test(code)) this.switch(Number(code.slice(-1)) - 1)
@@ -645,7 +668,7 @@ export class Match {
       const d = distance(a, target),
         error = [2.3, 1.35, 0.88, 0.54, 0.33][this.difficulty] * (0.68 + d * 0.026)
       yaw = Math.atan2(a.x - target.x, a.z - target.z) + Math.atan2((Math.random() * 2 - 1) * error, d)
-      pitch = Math.atan2(target.y + target.eye * 0.77 - a.view + (Math.random() * 2 - 1) * error, d)
+      pitch = Math.atan2(target.y + target.eye * (this.deathRule === 2 ? 1 : 0.77) - a.view + (Math.random() * 2 - 1) * error, d)
       a.cool = this.duelRule ? s.interval : [0.68, 0.46, 0.32, 0.23, 0.17][this.difficulty] + Math.random() * 0.09
     }
     a.flash = 1
@@ -762,7 +785,9 @@ export class Match {
     confirmed = false,
     rifle = this.loadout[0]?.category === 'Rifles',
   ) {
+    if (this.deathRule === 2 && !head) return
     if (this.horde && !a.id && b.id >= this.horde.first) {
+      if (this.horde.overdriveUntil > this.elapsed) amount *= 2
       if (slot === 0 && this.horde.upgraded) amount *= 2
       if (this.horde.remoteShot) return this.horde.remoteShot(b.id, head, amount, slot)
       this.horde.reward(head, amount >= b.hp, b.id === this.horde.boss)
@@ -790,7 +815,7 @@ export class Match {
       this.emit('hurt', b)
     }
     if (!b.hp) {
-      if (!this.horde && this.mode !== 0) {
+      if (!this.horde && this.mode !== 0 && this.deathRule !== 1) {
         const model = b.id ? primaryId(b.side, false) : this.primaryModel
         leaveGun(this, b, b.id ? primaryNames[model] : this.primaryLabel, model)
       }
@@ -844,6 +869,7 @@ export class Match {
         this.emit('down', a)
       }
       if (this.mode === 0) this.endRound(teams[a.side] + ' wins')
+      if (user && this.deathRule === 1 && a.kills < ladderGuns.length) this.advanceGun()
       if (this.mode === 1 && a.kills >= 15) this.finish()
       if (!this.horde && !this.objective && this.mode === 3 && this.total(a.side) >= this.killTarget)
         this.finish()

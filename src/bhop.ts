@@ -47,6 +47,12 @@ export class HopRun {
     this.spawn(p, '')
   }
 
+  practice = -1
+  train(p: Actor, stage: number) {
+    if (this.started || !Number.isInteger(stage) || stage < 0 || stage >= this.starts.length - 1) return
+    this.level = this.practice = stage
+    this.spawn(p, '')
+  }
   reset(p: Actor) {
     if (!this.finished) this.spawn(p, 'restart')
   }
@@ -145,7 +151,15 @@ export class HopRun {
     if (Math.abs(p.x) === wall) p.vx = 0
     if (p.z === back || p.z === end) p.vz = 0
     let contact = -1
-    for (let i = 0; i < pads.length; i++) {
+    // Pad edges are sorted along -Z. Find the first possible contact,
+    // including when returning to an earlier tile or resetting far ahead.
+    let lo = 0, hi = pads.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1, pad = pads[mid]
+      if (pad.z - pad.d / 2 - radius > p.z) lo = mid + 1
+      else hi = mid
+    }
+    for (let i = lo; i < pads.length; i++) {
       const tile = pads[i]
       if (tile.z + tile.d/2 + radius < p.z) break
       if (!over(tile, p.x, p.z) || p.y > tile.h + 1e-7) continue
@@ -175,7 +189,7 @@ export class HopRun {
       if (tile.start && tile.level === this.level + 1) {
         this.level = tile.level
         this.splits.push(this.time)
-        this.finished = contact === pads.length - 1
+        this.finished = this.practice >= 0 || contact === pads.length - 1
         if (this.finished) p.vx = p.vz = 0
       }
       if (this.dwell > 3 + 1e-7) this.spawn(p, 'timeout')

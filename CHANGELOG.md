@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.0 Overdrive
+
+- Local Deathmatch adds Gun Run, a 15-weapon player challenge against three rifle bots, and Headshots Only for all combatants. Both disable utility.
+- Firing Range adds Micro Flick, Pulse and Signal Lock with individual top tens and manual submissions.
+- Practice any of 20 stages on Highline II and Neon Drift. Retry or advance without changing your best, earning XP or posting a score.
+- Solo Zombies rotates double cash, reserve refills, double damage and recovery every eight kills. Co-op rules are unchanged.
+- Load preview images in the map picker without constructing all nine 3D worlds.
+- Limit platform searches to nearby pads and remove per-frame sorting of the opposing scoreboard.
+
 ## 0.21.0 Neon Drift
 
 - Choose Bunny Hop → Neon Drift for a new 109-jump night course with its own checkpoints, personal best and top ten. Submit your time after finishing.
