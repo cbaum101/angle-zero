@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {fitSun, sandContacts} from './surface.ts'
 import {atmosphere} from './arena.ts'
 export const street=[{x:0,z:0,w:12,d:1.4,h:3.1}]
 for(const s of [-1,1])for(const t of [-1,1]){
@@ -8,7 +9,12 @@ for(const s of [-1,1])for(const t of [-1,1]){
 export function western(world:T.Scene){
  let seed=120
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
- atmosphere(world,random,true,true)
+ atmosphere(world,random,false,true)
+ const sun=world.children.find((o)=>o instanceof T.DirectionalLight)!
+ sun.position.set(-31,18,12)
+ sun.color.setHex(0xffc58c)
+ fitSun(sun,14,20,8,1792,1.4)
+ sandContacts(world,street,28,40)
  world.fog=new T.FogExp2(0xffd69b,.016)
  const bins:T.BufferGeometry[]=[]
  function block(x:number,y:number,z:number,w:number,h:number,d:number,color:number){

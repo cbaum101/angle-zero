@@ -1,9 +1,10 @@
+const weekday = Date.parse('2026-12-30T16:00:00Z')
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Match, HOP, killTargets } from '../src/sim.ts'
 import { makeWallet, payout, profileProgress, levelAZ } from '../src/vault.ts'
 function profile(points = 0) {
-  return { points, passXP: 0, season: Date.now(), wallet: makeWallet() }
+  return { points, passXP: 0, season: weekday, wallet: makeWallet() }
 }
 
 test('Kill target defaults to 100, rejects arbitrary values, and only affects teams', () => {
@@ -32,7 +33,7 @@ for (const target of killTargets)
         m.damage(shooter, victim, false, 100, 0)
         assert.equal(m.total(winner), target - 1)
         assert.equal(m.over, false)
-        assert.equal(payout(m, p).xp, 0)
+        assert.equal(payout(m, p, weekday).xp, 0)
         assert.equal(p.points, 0)
         victim.spawn({ x: 1, z: 8 })
         victim.shield = 0
@@ -48,11 +49,11 @@ for (const target of killTargets)
         assert.equal(m.shots, shots)
         assert.equal(m.total(winner), target)
         assert.equal(m.total(1 - winner), target - 1)
-        const receipt = payout(m, p)
+        const receipt = payout(m, p, weekday)
         assert.equal(receipt.xp, 10 + (winner === side ? 5 : 0))
         assert.equal(p.wallet.pins[3], winner === side)
         const saved = structuredClone(p)
-        assert.equal(payout(m, p).xp, 0)
+        assert.equal(payout(m, p, weekday).xp, 0)
         assert.deepEqual(p, saved)
       }
     })
@@ -66,7 +67,7 @@ test('Practice, Highline and aborted team matches never cross XP or pass thresho
     const p = profile(29)
     p.passXP = 499
     const original = structuredClone(p)
-    const r = payout(m, p)
+    const r = payout(m, p, weekday)
     assert.deepEqual(r, { xp: 0, pass: 0, credits: 0, cases: 0, bonus: 0, levelBonus: 0 })
     assert.deepEqual(p, original)
   }
@@ -78,7 +79,7 @@ test('A long team match can earn multiple levels and pass tiers, each exactly on
   p.passXP = 490
   m.player.kills = 99
   m.damage(m.player, m.actors[5], true, 104, 0)
-  const receipt = payout(m, p)
+  const receipt = payout(m, p, weekday)
   assert.equal(receipt.xp, 115)
   assert.equal(receipt.pass, 640)
   assert.deepEqual(profileProgress(p.points), { lv: 4, xp: 39 })
@@ -86,7 +87,7 @@ test('A long team match can earn multiple levels and pass tiers, each exactly on
   assert.equal(receipt.cases, 3)
   assert.equal(receipt.credits, 2 * 115 + receipt.bonus + 3 * levelAZ + 5 * 25)
   const settled = structuredClone(p)
-  assert.equal(payout(m, p).levelBonus, 0)
+  assert.equal(payout(m, p, weekday).levelBonus, 0)
   assert.deepEqual(p, settled)
 })
 

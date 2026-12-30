@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { atmosphere } from './arena.ts'
-import { finish } from './surface.ts'
+import { finish, fitSun } from './surface.ts'
 
 export type Pad = { x: number; z: number; w: number; d: number; h: number; level: number; start: boolean }
 
@@ -230,14 +230,17 @@ class Batch {
       this.face(x + (side * w) / 2, y, z, 0, 0, -side * d, 0, h, 0, color, style, 0.46, 0.83)
     }
   }
-  emit(scene: THREE.Scene, material: THREE.Material) {
+  emit(scene: THREE.Scene, material: THREE.Material, cast = false) {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.points, 3))
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2))
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3))
     g.setIndex(this.indices)
     g.computeVertexNormals()
-    scene.add(new THREE.Mesh(g, material))
+    const mesh = new THREE.Mesh(g, material)
+    mesh.receiveShadow = material instanceof THREE.MeshStandardMaterial
+    mesh.castShadow = cast
+    scene.add(mesh)
   }
 }
 
@@ -297,6 +300,20 @@ export function buildCourse(scene: THREE.Scene, night=false) {
   let seed = 2602
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   atmosphere(scene, random, false)
+  const key = scene.children.find((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight)!
+  key.position.set(-9, 23, 8)
+  fitSun(key, 5.1, 15, 5.5, 1024, 1.2, -2)
+  key.shadow.intensity = 0.72
+  scene.userData.courseLight = key
+  scene.add(key.target)
+  if (night) {
+    key.color.setHex(0xa2dcff)
+    key.intensity = 2.65
+    const fill = scene.children.find((o) => o instanceof THREE.HemisphereLight)!
+    fill.color.setHex(0xc7c1ff)
+    fill.groundColor.setHex(0x8c5bc2)
+    fill.intensity = 1.48
+  }
   scene.fog = new THREE.Fog(0xd3e6ed, 19, 80)
   if (night) {
     scene.fog = new THREE.Fog(0x141638,9,62)
@@ -435,12 +452,12 @@ export function buildCourse(scene: THREE.Scene, night=false) {
       }
       shade.face(x + 0.89, -1.988, z - 0.5, w + 0.55, 0, 0, 0, 0, -d - 0.48, white)
     }
-    tiles.emit(scene, stone(grain, color))
+    tiles.emit(scene, stone(grain, color), true)
   }
   if(night) glow.emit(scene,new THREE.MeshBasicMaterial({vertexColors:true}))
   floor.emit(scene, stone(grain, night?0x14213b:0x92a3b1))
   wall.emit(scene, stone(grain, white, true))
-  steel.emit(scene, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.59, metalness: 0.12 }))
+  steel.emit(scene, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.59, metalness: 0.12 }), true)
   print.emit(scene, lettering(runs))
   shade.emit(scene, shadow())
 }

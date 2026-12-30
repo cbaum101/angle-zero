@@ -1,0 +1,319 @@
+/* Combat instruments. Solid edges preserve contrast on snow and dark maps.
+   No backdrop filters, layout reads or screen-sized animated layers. */
+#hud {
+  --glass: linear-gradient(110deg, #07131ff2, #102233df);
+  --notch: calc(1.05 * var(--unit));
+}
+#hud #radar {
+  border: 2px solid #081523eb;
+  outline: 1px solid var(--side);
+  outline-offset: 2px;
+  box-shadow: 0 2px 12px #0008;
+}
+#hud .arena {
+  background: linear-gradient(90deg, transparent, #05101dd9 22% 78%, transparent);
+  font-weight: 900;
+  padding-block: 0.4em;
+  color: var(--side);
+}
+#hud .arena small {
+  margin-top: 0.2em;
+  font-size: max(10px, calc(1.45 * var(--unit)));
+  letter-spacing: 0.06em;
+}
+#hud #clock {
+  color: #fff;
+  background: var(--glass);
+  box-shadow: inset 0 2px #d5ebff55;
+  font-weight: 900;
+  letter-spacing: 0.045em;
+}
+#hud #clock.urgent {
+  color: #ffad96;
+  box-shadow: inset 0 2px #ff7359;
+  background: #441c1cf5;
+}
+#hud .score b {
+  background: #091524f2;
+  box-shadow: inset 0 -2px currentColor;
+  font-weight: 900;
+}
+#hud #roster span {
+  border-color: #bddfff40;
+  border-bottom-color: var(--team);
+  background: linear-gradient(145deg, var(--base), #071521);
+}
+#hud #hp,
+#hud #weapon {
+  --tone: var(--side);
+  --meter: var(--tone);
+  bottom: 2.5%;
+  background: var(--glass);
+  padding: 0.16em 0.5em 0.23em;
+  min-width: calc(18 * var(--unit));
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px #02060aa8;
+  border-block-start: 1px solid #daefff44;
+}
+#hud #hp {
+  left: 28%;
+  border-left: 3px solid var(--tone);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%);
+}
+#hud #hp.protected {
+  --tone: #7bffd2;
+}
+#hud #hp.critical,
+#hud #weapon.low {
+  --tone: #ff8468;
+}
+#hud #weapon.loading {
+  --tone: #ffce79;
+}
+#hud #hp b {
+  display: inline-block;
+  font-size: 0.92em;
+  color: var(--tone);
+  margin-right: 0.06em;
+}
+#hud #hp #life,
+#hud #ammo {
+  display: inline-block;
+  color: #fff;
+}
+#hud #hp.critical #life,
+#hud #weapon.low #ammo {
+  color: var(--tone);
+}
+#hud #weapon {
+  border-right: 3px solid var(--tone);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, var(--notch) 100%, 0 calc(100% - var(--notch)));
+}
+#hud #weapon #heldName,
+#hud #healthLabel {
+  display: block;
+  font: 700 max(10px, calc(1.53 * var(--unit)))/1.22 var(--type);
+  letter-spacing: 0.17em;
+  color: var(--tone);
+  white-space: nowrap;
+}
+#hud #weapon #ammo i {
+  color: #b5c8d9;
+  font-size: 0.54em;
+  font-weight: 700;
+}
+#hud #weapon.melee #ammo {
+  font-size: 0.58em;
+  line-height: 1.72;
+  white-space: nowrap;
+  max-width: 21vw;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  vertical-align: top;
+}
+#hud #hp div,
+#hud #weapon .magTrack,
+#hud #runHud .momentum {
+  height: max(3px, calc(0.49 * var(--unit)));
+  margin-top: calc(0.42 * var(--unit));
+  background: #b8def232;
+  mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 1.5px), transparent calc(10% - 1.5px) 10%);
+}
+#hud #hp i,
+#hud #magLevel,
+#hud #speedBar {
+  display: block;
+  height: 100%;
+  background: var(--meter);
+  transform-origin: left;
+}
+#hud #magLevel {
+  transform-origin: right;
+}
+#hud #weapon.melee .magTrack {
+  visibility: hidden;
+}
+#hud #rack div.current {
+  color: var(--side);
+  border-right: 2px solid var(--side);
+  padding: 0.18em 0.55em 0.18em 1.15em;
+  background: linear-gradient(90deg, transparent, #07141fed 35%);
+}
+#hud #rack div.current small {
+  color: white;
+  margin: 0;
+  letter-spacing: 0.055em;
+}
+#hud #feed div {
+  background: var(--glass);
+  border-radius: 0;
+  border-right: 3px solid #b9d6e044;
+}
+#hud #feed div.own {
+  border-color: #ff986962;
+  border-right-color: #ff9869;
+}
+#hud #utility span {
+  background: var(--glass);
+  border-color: var(--side);
+}
+#hud #utility span.spent {
+  border-color: #8b989f;
+}
+#hud #runHud :is(.runStage, .runTime, .runBest) {
+  background: var(--glass);
+  border-radius: 0;
+  border-top: 2px solid var(--tile);
+}
+#hud #runHud .runTime {
+  width: 25vmin;
+}
+#hud #runTimer {
+  letter-spacing: 0.03em;
+}
+#hud #speedBar {
+  --meter: #8eeeff;
+}
+#hud #runName {
+  line-height: 1.08;
+  margin-top: 0.12em;
+}
+#hud #runSteps i {
+  height: max(3px, 0.58vmin);
+}
+#hud #runSteps .live {
+  box-shadow: 0 0 0.5em var(--tile);
+}
+#hud #runToast:not(:empty) {
+  border-bottom: 2px solid currentColor;
+}
+#hud #banner:not(:empty) {
+  font-size: clamp(18px, 4.6vmin, 74px);
+  letter-spacing: 0.04em;
+}
+#hud #gunProgress:not([hidden]) {
+  top: 19%;
+}
+#hud:has(#gunProgress:not([hidden])) #chain {
+  top: 26%;
+}
+#hud:has(#gunProgress:not([hidden])) #roundIntro {
+  top: 25%;
+}
+#hud #hint:not(:empty) {
+  border-bottom: 2px solid var(--side);
+}
+@media (max-aspect-ratio: 3/2) {
+  #hud #weapon {
+    right: 24%;
+  }
+  #hud #hp {
+    left: 24%;
+  }
+  #hud #utility {
+    white-space: nowrap;
+  }
+  #hud #utility span {
+    padding: 0.2em 0.3em;
+  }
+}
+@media (max-height: 560px) {
+  #hud #spawnGuard {
+    top: 8.4%;
+    font-size: 10px;
+    padding: 0.17em 0.5em;
+  }
+  #hud #mission:not(:empty) {
+    font-size: 11px;
+    padding: 0.28em 0.56em;
+  }
+  #hud #gunProgress:not([hidden]) {
+    top: 18%;
+  }
+  #hud #weapon,
+  #hud #hp {
+    font-size: 4vmin;
+  }
+  #hud #tip:not(:empty) {
+    top: 84%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #hud :is(.score, #roster, #radar, .arena, #utility, #cash, .runStage, .runBest, .runTime) {
+    animation: azDeploy 0.34s cubic-bezier(0.16, 0.78, 0.28, 1) both;
+  }
+  #hud #hp i {
+    transition:
+      width 0.18s ease-out,
+      background-color 0.14s;
+  }
+  #hud #magLevel {
+    transition:
+      transform 0.075s linear,
+      background-color 0.14s;
+  }
+  #hud #speedBar {
+    transition: transform 0.08s linear;
+  }
+  #hud #clock.urgent,
+  #hud #hp.critical #healthLabel {
+    animation: azDanger 0.95s ease-in-out infinite alternate;
+  }
+  #hud #feed div:last-child,
+  #hud #rack .current {
+    animation: azSlide 0.19s ease-out;
+  }
+  #hud :is(#tip, #mission, #hint, #banner, #runToast, #runHint, #salvage):not(:empty),
+  #hud :is(#spawnGuard, #board, #recap, #squadView):not([hidden]) {
+    animation: azReveal 0.2s ease-out;
+  }
+  #hud #runSteps .live {
+    animation: azDanger 0.85s ease-in-out infinite alternate;
+  }
+  #hud #gunProgress i.current {
+    animation: azReveal 0.25s ease-out;
+  }
+  #hud #emblem.flash {
+    animation: azStamp 0.32s ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud *,
+  #hud *::before,
+  #hud *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  #hud #reward {
+    transform: translateX(-50%) !important;
+  }
+}
+@keyframes azDeploy {
+  from {
+    opacity: 0;
+    translate: 0 -0.7vmin;
+  }
+}
+@keyframes azReveal {
+  from {
+    opacity: 0;
+    translate: 0 0.6vmin;
+  }
+}
+@keyframes azSlide {
+  from {
+    opacity: 0;
+    translate: 1.9vmin 0;
+  }
+}
+@keyframes azDanger {
+  to {
+    opacity: 0.72;
+  }
+}
+@keyframes azStamp {
+  45% {
+    scale: 1.12;
+  }
+}

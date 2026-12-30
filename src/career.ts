@@ -105,7 +105,7 @@ function pass(p: Profile) {
  </div>
  <div class="crJump"><button data-jump="1">Start</button><button data-jump="${Math.min(100, unlocked + 1)}">${number(p.passXP)} XP · Current tier</button><button data-jump="100">Final reward</button></div>
  <section class="crTrack" aria-label="All 100 free rewards" tabindex="0">${cards}</section>
- <p>Finish a scored match for 100 pass XP, plus 5 per kill and 40 for a win. Every 100 XP delivers a reward automatically. Training, bunny hop and early exits give no pass XP.</p>
+ <p>Weekend bonus · Double pass XP on Saturday and Sunday Eastern. Base rewards for a scored match are 100 pass XP, plus 5 per kill and 40 for a win. Every 100 XP delivers a reward automatically. Training, bunny hop and early exits give no pass XP.</p>
  <div class="crLine"><b>Daily contracts</b><span>Refresh at 7 PM ET</span></div>
  <div class="jobs">${jobs.map((job, i) => `<div><span>${job}</span><b>${p.wallet.counts[i]} / ${goals[i]}</b><small>${p.wallet.counts[i] === goals[i] ? 'Paid' : '$' + bounty[i]}</small></div>`).join('')}</div>
  <button id="wallet" class="primary">Shop & cases · ${balance(p.wallet.credits)}</button>`

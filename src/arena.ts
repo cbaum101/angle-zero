@@ -166,10 +166,10 @@ export function atmosphere(scene: THREE.Scene, rand: () => number, yardShadow = 
   scene.add(sky)
   scene.fog = new THREE.FogExp2(0xe0edf4, 0.0095)
   scene.background = new THREE.Color(0xd1e3ed)
-  const sun = new THREE.DirectionalLight(0xffefda, 3.35)
+  const sun = new THREE.DirectionalLight(0xffefda, 3.65)
   sun.position.set(-21, 29, 13)
   if (yardShadow) fitSun(sun, yard.w, yard.d, 7.6, 1920, 1.3)
-  scene.add(sun, new THREE.HemisphereLight(0xc8e2ff, 0xc9bfb5, 1.94))
+  scene.add(sun, new THREE.HemisphereLight(0xc5deff, 0xc9bfb5, 1.54))
 }
 
 // Bake the static architecture into one indexed draw per surface class.

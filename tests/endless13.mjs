@@ -32,15 +32,22 @@ try {
   await p.click('#spend')
   await p.waitForSelector('.keySplash')
   await p.waitForSelector('.keySplash', { state: 'hidden', timeout: 3000 })
-  await p.waitForSelector('.orbitHub.landed',{timeout:5000})
+  await p.waitForSelector('.slot23Row.landed',{timeout:5000})
   const prize=await p.evaluate(()=> {
-    const winner=document.querySelector('.orbit [data-stop]')
-    const rect=winner.querySelector('.itemArt').getBoundingClientRect()
-    const rotor=document.querySelector('.orbit').getBoundingClientRect()
-    return [Number(winner.dataset.item),wallet.items.at(-1).id,Math.abs(rect.x+rect.width/2-rotor.x-rotor.width/2),rect.y<rotor.y+rotor.height*.25]
+    const result=wallet.items.at(-1)
+    const cells=Array.from(document.querySelectorAll('.slot23Reel [data-stop]'))
+    const errors=cells.map(el=>{
+      const rect=el.getBoundingClientRect()
+      const drum=el.closest('.slot23Reel').getBoundingClientRect()
+      return Math.abs(rect.y + rect.height/2 - drum.y - drum.height/2)
+    })
+    return {
+      shown:[+cells[0].dataset.wear,+cells[1].dataset.item,+cells[2].dataset.seed],
+      saved:[result.wear,result.id,result.seed],errors
+    }
   })
-  assert.equal(prize[0],prize[1])
-  assert.ok(prize[2]<1 && prize[3],JSON.stringify(prize))
+  assert.deepEqual(prize.shown,prize.saved)
+  assert.ok(prize.errors.length===3 && prize.errors.every(d=>d<1),JSON.stringify(prize))
   await p.waitForSelector('.outcome', { timeout: 6000 })
   assert.doesNotMatch(await p.innerText('.outcome'), /Infinity|NaN/)
   await p.click('#repeat')
@@ -53,6 +60,7 @@ try {
   await p.click('#auto13_1')
   await p.click('#roll13')
   await p.waitForFunction(()=>document.querySelector('#dial output')?.textContent.startsWith('Roll '))
+  assert.ok(await p.locator("#dial").evaluate(el=>{const r=el.getBoundingClientRect(), page=el.closest(".casePage").getBoundingClientRect();return r.top>=page.top && r.bottom<=page.bottom}))
   const first=await p.innerText('#dial output')
   await p.waitForTimeout(220)
   assert.notEqual(first,await p.innerText('#dial output'))

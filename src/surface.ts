@@ -85,3 +85,36 @@ export function fitSun(
   shadow.radius = softness
   sun.castShadow = true
 }
+
+// Bake a narrow ambient penumbra around architecture on flat sand maps.
+// One ground decal per map, no extra light or render target per prop.
+export function sandContacts(
+  world: T.Scene,
+  cover: { x: number; z: number; w: number; d: number; h: number }[],
+  width: number,
+  depth: number,
+) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 512
+  const c = canvas.getContext('2d')!
+  c.scale(512 / width, 512 / depth)
+  c.translate(width / 2, depth / 2)
+  c.fillStyle = '#100d1a'
+  for (const { x, z, w, h, d } of cover) {
+    for (let i = 1; i <= 12; i++) {
+      const r = (0.4 + Math.min(0.85, h * 0.18)) * (i / 12) ** 1.5
+      c.globalAlpha = 0.068 * (1 - i / 14)
+      c.beginPath()
+      c.roundRect(x - w / 2 - r, z - d / 2 - r, w + 2 * r, d + 2 * r, r)
+      c.fill()
+    }
+  }
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  const shade = new T.Mesh(
+    new T.PlaneGeometry(width, depth).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+  )
+  world.add(shade)
+}

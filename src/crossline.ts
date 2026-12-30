@@ -147,7 +147,7 @@ function floor(rand: Roll) {
   for (const x of [-7.65, 0, 7.65])
     for (const z of [-10, -5, 0, 5, 10]) {
       const glow = c.createRadialGradient(x, z, 0, x, z, 5.5)
-      glow.addColorStop(0, '#fff5de54')
+      glow.addColorStop(0, '#fff5de76')
       glow.addColorStop(1, '#fff4dd00')
       c.fillStyle = glow
       c.fillRect(x - 6, z - 6, 12, 12)
@@ -157,7 +157,7 @@ function floor(rand: Roll) {
     c.save()
     c.translate(s * 4.716, 0)
     c.transform(1, 0, 0.035, 1, 0, 0)
-    c.fillStyle = '#fff0d51f'
+    c.fillStyle = '#fff0d538'
     for (const x of [-1.27, 0.055]) for (let z = -14; z < 14; z += 1) c.fillRect(x, z + 0.059, 1.214, 0.887)
     c.restore()
   }
@@ -813,10 +813,10 @@ export function buildCrossline(scene: T.Scene) {
   }
   for (const b of [beam, wall, timber, paint, roof, pane, neon, halo]) b.emit(scene)
   for (const g of [geo, plane, reflector, bulb]) g.dispose()
-  const sun = new T.DirectionalLight(0xffecd0, 2.65)
-  sun.position.set(-9, 22, 5)
+  const sun = new T.DirectionalLight(0xffeacd, 2.95)
+  sun.position.set(-13, 22, 7)
   fitSun(sun, hall.w, hall.d, 6.65, 1536, 1.52)
-  scene.add(sun, new T.HemisphereLight(0xdce7fa, 0xf1d5b6, 1.33))
+  scene.add(sun, new T.HemisphereLight(0xc6e1ff, 0xdebfa7, 1.16))
   scene.background = new T.Color(0xc8d3d8)
   scene.fog = new T.FogExp2(0xe5d9c6, 0.0065)
 }

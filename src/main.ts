@@ -239,6 +239,22 @@ import {initCustom,customize} from './custom'
 import {silhouette} from './issuedMesh'
 import './home.css'
 import './front20.css'
+import './afterglow.css'
+import { liveHud } from './liveHud'
+import { bindMenuAudio } from './sound'
+import { xpRate, survivalGrant } from './progress'
+bindMenuAudio()
+function refreshWeekend() {
+  const badge = $('weekendXP')
+  const active = xpRate() === 2
+  badge.classList.toggle('live', active)
+  label('weekendXP',active ? '2× XP · Live now' : '2× XP · Weekends')
+  badge.title = 'Saturday and Sunday · Eastern time · View XP rules'
+}
+refreshWeekend()
+setInterval(refreshWeekend, 15000)
+document.addEventListener('visibilitychange', refreshWeekend)
+click('weekendXP',progressPage)
 const diagnostics = new Diagnostics(() => {
   const game = page === 'game' ? m : undefined
   return {
@@ -596,7 +612,7 @@ function settings() {
         setting('scale', 'Render scale', [0.5, 1.25, 0.05]) +
         setting('adaptive', 'Adaptive resolution') +
         setting('shadows', 'Dynamic shadows') +
-        setting('lean', 'Lightweight materials<small>1K gun materials · Off for 4K · Reload for anti-aliasing</small>') +
+        setting('lean', 'Lightweight materials<small>1K gun materials · Off for 4K · Edge smoothing automatic</small>') +
         button('openDiagnostics', 'Performance & crash reports'),
     },
     {
@@ -630,7 +646,7 @@ function settings() {
         setting('mute', 'Mute all audio') +
         setting('commentator','Announcer<small>Commander ↔ Anime</small>',[0,1,1]) +
         setting('music', 'Case music<small>Set to 0% to listen to game sounds only</small>', [0, 100, 1]) +
-        setting('instantCases', 'Instant reveals<small>Skip the case opening animation</small>'),
+        setting('instantCases', 'Instant reveals<small>Skip case reels and the upgrader spin</small>'),
     },
     {
       title: 'Avatar',
@@ -1186,12 +1202,12 @@ click('notes', () =>
   panel(
     'notes',
     'Patch notes',
-    '<b>0.22 / OVERDRIVE</b><p>Try Gun Run and Headshots Only in Deathmatch, practice any hop stage, claim solo Zombie bonuses and race three new range boards.</p><b>0.21 / NEON DRIFT</b><p>Choose Bunny Hop → Neon Drift for ten new stages and a separate top ten. Improved camera stability and course collision checks.</p><b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
+    '<b>0.23 / AFTERGLOW</b><p>Double XP every weekend. New HUD feedback, spatial effects, smoother edges and contact shadows.</p><b>0.22 / OVERDRIVE</b><p>Try Gun Run and Headshots Only in Deathmatch, practice any hop stage, claim solo Zombie bonuses and race three new range boards.</p><b>0.21 / NEON DRIFT</b><p>Choose Bunny Hop → Neon Drift for ten new stages and a separate top ten. Improved camera stability and course collision checks.</p><b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
   ),
 )
 function progressPage(){
  const eligible=profileProgress(o.points).lv===100&&o.prestige<10
- panel('progress','XP & Progression',button('viewStats','Career & achievements')+levelMap(o)+(eligible?button('rise','Prestige '+(o.prestige+1)+' · Restart at level 1',true):'')+button('ranks','Leaderboards'),true)
+ panel('progress','XP & Progression','<p class="xpDetails"><b>2× Weekend XP'+(xpRate()===2?' · LIVE':'')+'</b> Saturday and Sunday, midnight to midnight Eastern. Finish during the event for double combat XP, active pass XP and Zombies profile XP. Bunny Hop awards fixed levels. Practice earns no XP.</p>'+button('viewStats','Career & achievements')+levelMap(o)+(eligible?button('rise','Prestige '+(o.prestige+1)+' · Restart at level 1',true):'')+button('ranks','Leaderboards'),true)
  click('viewStats',()=>career(o,panel,()=>shop(),'stats'))
  if(eligible)click('rise',()=>{if(confirm('Restart at level 1? Unclaimed level cases expire. Equipment and credits stay.')&&advance(o)){save();score();progressPage()}})
  click('ranks',()=>void boards())
@@ -1224,7 +1240,7 @@ $('sideName').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();
 function news(weapons=false){
  panel('news',"What's new",weapons?
  '<div class="newsGuns">'+[['rif_ak47','AK-47','Rebuilt receiver'],['snip_awp','AWP','Bolt action'],['mach_m249','M249','Belt-fed heavy'],['pist_deagle','Desert Eagle','New sidearm model']].map(([id,n,d])=>'<article><img alt="" src="'+silhouette(id)+'"><b>'+n+'</b><small>'+d+'</small></article>').join('')+'</div><p>20 new firearm models. Open B in local combat and select Model for alternate looks. Damage and ammo stay the same. Press F to inspect your loadout.</p>':
- '<div class="feature"><small>FIELD UPDATE　 /　 0.22</small><strong>Overdrive</strong><span>Choose Deathmatch and try Gun Run. Fifteen kills, fifteen weapons. Finish with the Glock.</span></div><div class="highlights"><article><b>Beat the clock</b>Practice any stage on either course, then take on six ranked firing range drills.</article><article><b>Break cover</b>Press 4, 5 or 6 for HE, smoke or flash. Fire through smoke to open a brief window.</article><article><b>Survive the pack</b>Every eight solo kills grant double cash, ammo, double damage or recovery.</article></div>',
+ '<div class="feature"><small>FIELD UPDATE　 /　 0.23</small><strong>Afterglow</strong><span>Double XP every Saturday and Sunday, Eastern time.</span></div><div class="highlights"><article><b>Watch the roll</b>Three reels reveal wear, finish and seed. The upgrader holds your final roll.</article><article><b>Read the fight</b>Watch your health, ammo and score react to each play.</article><article><b>See the space</b>Contact shadows ground the scenery. Lightweight materials now support edge smoothing on compatible hardware.</article><article><b>Hear the hit</b>Directional feedback helps you locate incoming fire. Menu sounds follow your volume settings.</article></div>',
  true)
  dialog.insertAdjacentHTML('beforeend','<div class="newsActions">'+button('newsNext',weapons?'‹ Overview':'New weapons ›')+button('newsDone','Continue',true)+'</div>')
  click('newsNext',()=>news(!weapons));click('newsDone',dismiss)
@@ -1307,7 +1323,7 @@ function pass(){
 }
 const desk = caseDesk($('caseDesk'), o.wallet, {
   save,
-  level:()=>profileProgress(o.points).lv, instant: () => o.instantCases,
+  level:()=>profileProgress(o.points).lv, instant: () => o.instantCases, setInstant: (v) => { o.instantCases = v; save() },
   blade: (id: number) => {
     o.knife = Math.floor((id - 12) / 4)
     o.finish = (id - 12) % 4
@@ -1745,7 +1761,7 @@ function debug() {
       ' · Unlimited spending covers shop and case prices. Tokens stay separate.</p>' +
       setting('devCash', 'Unlimited cash') +
       setting('stats', 'Performance overlay') +
-      setting('lean', 'Lightweight materials<small>1K gun materials · Off for 4K · Reload for anti-aliasing</small>') +
+      setting('lean', 'Lightweight materials<small>1K gun materials · Off for 4K · Edge smoothing automatic</small>') +
       setting('shadows', 'Dynamic shadows') +
       button('ops','Backend & development')+button('devClose', 'Done', true),
   )
@@ -1991,6 +2007,7 @@ canvas.onwheel = (e) => {
   }
 }
 function hud() {
+  liveHud(m)
   const grenades=$('utility')
   grenades.hidden=!!(m.hop||tour||m.wait||!m.player.hp||!m.utility.enabled(m))
   if(!grenades.hidden){
@@ -2101,7 +2118,7 @@ function hud() {
       ? 'Synchronizing…'
       : m.banner || (!a.hp ? (m.horde ? 'Down' : m.objective ? 'Eliminated' : 'Respawning') : ''),
   )
-  label('reward', !m.horde && !m.practiceFill && m.xp && o.xp ? '+1' : '')
+  label('reward', !m.horde && !m.practiceFill && m.mode!==2 && m.xp && o.xp ? '+'+xpRate() : '')
   $('reward').style.opacity = String(Math.min(1, m.xp * 3))
   $('reward').style.transform = 'translate(-50%,' + (40 * m.xp - 40) + 'px)'
   $('hit').style.opacity = String(o.markers ? Math.min(1, m.marker * 13) : 0)
@@ -2142,7 +2159,7 @@ let sampleCount = 0
 let frames = 0,
   last = 0
 const highlineAwards=new WeakMap<Match,boolean>()
-const survivalXP=new WeakMap<Match,number>()
+const survivalXP=new WeakMap<Match,ReturnType<typeof survivalGrant>>()
 let checkpointSeconds=0
 function frame(now: number) {
   if (playing()) flushLook()
@@ -2250,8 +2267,9 @@ function frame(now: number) {
       scoreboard()
       if (m.horde) {
         if(!survivalXP.has(m)){
-          const amount=m.player.kills*2+5*Math.max(0,m.horde.wave-1)+(m.victory?25:0)
-          survivalXP.set(m,amount)
+          const grant=survivalGrant(m.player.kills,m.horde.wave,m.victory)
+          const amount=grant.xp
+          survivalXP.set(m,grant)
           const start=profileProgress(o.points).lv
           o.points+=amount
           o.wallet.credits+=50*(profileProgress(o.points).lv-start)
@@ -2276,7 +2294,7 @@ function frame(now: number) {
             m.headKills +
             ' headshots · ' +
             m.horde.power +
-            '% power</p><p>+'+survivalXP.get(m)+' profile XP</p>' +
+            '% power</p><p>+'+survivalXP.get(m)!.xp+' profile XP'+(survivalXP.get(m)!.weekend?' · 2× Weekend':'')+'</p>' +
             (m.horde.partner ? '<p>Team · ' + m.total(m.side) + ' kills</p>' : '') +
             button('replayWave', 'Play again', true) +
             button('exitWave', 'Main menu'),

@@ -1,6 +1,6 @@
 import { addMatch, emptyStats, readStats } from './stats.ts'
 import { unlimited } from './cash.ts'
-import { tier, settle } from './progress.ts'
+import { tier, settle, xpRate } from './progress.ts'
 import type { Match } from './sim.ts'
 
 export const wear = ['Mintline', 'Light Trace', 'Roadworn', 'Fractured']
@@ -398,7 +398,7 @@ export function payout(
   const before = tier(p.passXP)
   const startLevel = profileProgress(p.points).lv
   const grant = settle(m, p, now)
-  const receipt = { ...grant, credits: 0, cases: 0, bonus: 0, levelBonus: 0 }
+  const receipt = { ...grant, ...(grant.xp && xpRate(now) === 2 ? {weekend:true} : {}), credits: 0, cases: 0, bonus: 0, levelBonus: 0 }
   if (!grant.xp) return receipt
   addMatch(w.stats, m, profileProgress(p.points).lv)
   // Only the two launch arenas award map pins. Other indices are reserved

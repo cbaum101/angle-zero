@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0 Afterglow
+
+- Cases stop three reels in sequence on the saved wear, finish and pattern seed. The upgrader displays its roll in motion and holds the result until reset. Both support skipping and reduced motion.
+- Weekend combat XP doubles on Saturday and Sunday Eastern time. Fixed level awards remain unchanged.
+- Added reactive HUD feedback, directional sound cues, improved shadows after map previews and smoother edges on supported hardware.
+
 ## 0.22.0 Overdrive
 
 - Local Deathmatch adds Gun Run, a 15-weapon player challenge against three rifle bots, and Headshots Only for all combatants. Both disable utility.

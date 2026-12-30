@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {atmosphere} from './arena.ts'
-import {fitSun} from './surface.ts'
+import {fitSun, sandContacts} from './surface.ts'
 
 // Looking north from Rogue spawn, Long A is right and B tunnels left.
 export const dustSites=[{x:-14,z:15},{x:14,z:15}]
@@ -20,6 +20,7 @@ export function buildDust(scene:T.Scene){
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  atmosphere(scene,rand,false,true)
  for(const light of scene.children)if(light instanceof T.DirectionalLight)fitSun(light,22,26,10,2048,1)
+ sandContacts(scene,dustCover,44,52)
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=512
  const ctx=canvas.getContext('2d')!

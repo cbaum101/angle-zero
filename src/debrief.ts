@@ -34,7 +34,7 @@ export function showDebrief(
   const accent = r.outcome === 'Victory' ? '#58f2bc' : r.outcome === 'Defeat' ? '#ff9472' : '#f9cf79'
   const accuracy = r.shots ? Math.round((100 * r.hits) / r.shots) + '%' : '—'
   const parts = award.xp
-    ? `10 completion · ${me.kills} kills${r.outcome === 'Victory' ? ' · 5 victory' : ''}`
+    ? `${award.weekend ? "2× WEEKEND · " : ""}10 completion · ${me.kills} kills${r.outcome === 'Victory' ? ' · 5 victory' : ''}`
     : 'No XP awarded'
   root.style.setProperty('--outcome', accent)
   root.parentElement!.classList.toggle('closingPlay', animate && !reduced)

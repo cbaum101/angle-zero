@@ -16,13 +16,13 @@
 <button id="xpTrack" aria-label="Level progress"><i></i></button></header>
 <div id="front">
 <aside id="hub">
-<button id="news"><small>FIELD UPDATE　/　0.22</small><strong>Overdrive</strong><span>What's new　→</span></button>
+<button id="news"><small>FIELD UPDATE　/　0.23</small><strong>Afterglow</strong><span>What's new　→</span></button>
 <button id="careerTab">Career <span>›</span></button>
 <button id="customTab">Customize <span>›</span></button>
 <button id="leaderTab">Leaderboards <span>›</span></button>
 <button id="awardTab">Achievements <span>›</span></button>
 </aside><div class="hero">
-<div class="kicker"><i class="stripes"></i>TACTICAL FPS</div>
+<div class="kicker"><i class="stripes"></i>TACTICAL FPS<button id="weekendXP" type="button">2× XP · Weekends</button></div>
 <h1>ANGLE <em>ZERO</em></h1>
 <div class="launch">
 <button id="duel" hidden>Multiplayer <span>1v1 + Co-op　›</span></button><div class="queue"><button id="combat" disabled>Combat</button><button id="bhop" disabled>Bunny Hop <i>10</i></button></div>
@@ -49,7 +49,7 @@
 <aside id="gunProgress" hidden></aside><div id="dazzled" hidden></div><div id="utility" hidden></div>
 <section id="runHud" hidden>
 <div class="runStage"><small id="runLevel"></small><b id="runName"></b><div id="runSteps"></div></div>
-<div class="runTime"><b id="runTimer"></b><div><span id="runSpeed"></span> <small>U/S</small></div></div>
+<div class="runTime"><b id="runTimer"></b><div><span id="runSpeed"></span> <small>U/S</small></div><div class="momentum"><i id="speedBar"></i></div></div>
 <div class="runBest">Best <b id="runRecord"></b><small id="runResets"></small></div>
 <div id="runToast"></div>
 <div id="runHint"></div>
@@ -60,8 +60,8 @@
 <div class="score"><span class="blue" id="ally">NOVA</span><b id="aScore">0</b><div id="clock"></div><b id="bScore">0</b><span id="enemy">ROGUE · BOT</span></div>
 <div class="arena"><span id="arenaName">CROSSLINE</span> <small id="mode"></small></div>
 <div id="velocity"></div><div id="feed"></div><div id="roundIntro" hidden></div><div id="banner"></div>
-<div id="hp"><b>+</b> <span id="life"></span><div><i></i></div></div>
-<div id="weapon"><small id="kitName"></small><small id="gun"></small><span id="ammo"></span></div>
+<div id="hp"><small id="healthLabel">Health</small><b aria-hidden="true">+</b> <span id="life"></span><div><i></i></div></div>
+<div id="weapon"><small id="heldName"></small><small id="kitName"></small><small id="gun"></small><span id="ammo"></span><div class="magTrack"><i id="magLevel"></i></div></div>
 <div id="tip"></div><div id="hint"></div>
 </div>
 <div id="fps"></div><div id="overlay" hidden><div id="dialog" role="dialog" aria-modal="true"></div></div>

@@ -1,3 +1,4 @@
+const weekday = Date.parse('2026-12-30T16:00:00Z')
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Match } from '../src/sim.ts'
@@ -9,8 +10,8 @@ test('Timed FFA draw with no kills has no invented replay, and repeated settleme
   m.clock = 0
   m.tick()
   assert.ok(m.over)
-  const p = { points: 0, passXP: 0, season: Date.now(), wallet: makeWallet() }
-  const award = payout(m, p)
+  const p = { points: 0, passXP: 0, season: weekday, wallet: makeWallet() }
+  const award = payout(m, p, weekday)
   const r = report(m, new Tape(), 0, p.points, award, 1)
   assert.equal(r.outcome, 'Draw')
   assert.equal(r.clip, undefined)
@@ -18,7 +19,7 @@ test('Timed FFA draw with no kills has no invented replay, and repeated settleme
   assert.equal(lineup(r).length, 4)
   assert.equal(lineup(r)[2].id, 0)
   const snap = structuredClone(p)
-  const again = report(m, new Tape(), p.points, p.points, payout(m, p), 1)
+  const again = report(m, new Tape(), p.points, p.points, payout(m, p, weekday), 1)
   assert.equal(again.award.xp, 0)
   assert.deepEqual(p, snap)
   for (const item of [r, again]) {

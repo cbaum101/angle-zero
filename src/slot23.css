@@ -1,0 +1,208 @@
+#caseDesk .spinWrap.unseal {
+  background: linear-gradient(145deg, #243549, #101c29 45%, #182534);
+  border-radius: 6px;
+  border-block-start: 3px solid #ffb45d;
+  box-shadow:
+    inset 0 0 0 3px #101a2899,
+    0 12px 22px #0005;
+  margin-top: 1vh;
+}
+#caseDesk .reels.vault23 {
+  height: 45vh;
+  background: #030912;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 3px;
+}
+#caseDesk .slot23Machine {
+  flex: 1;
+  display: flex;
+  gap: 1.2vw;
+  padding: 0 0.75vw 1vh;
+  background: linear-gradient(100deg, #142334, #08121e);
+}
+.slot23Bank {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 4vh repeat(var(--rows), minmax(0, 1fr));
+  gap: 0.5vh;
+}
+.slot23Row,
+.titles23 {
+  display: grid;
+  grid-template-columns: 26fr 48fr 26fr;
+  gap: 0.4vw;
+  position: relative;
+}
+.titles23 {
+  align-items: center;
+  color: #cbe1ec;
+  font: 700 clamp(10px, 1.7vh, 19px) var(--type);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.titles23 span:nth-child(2) {
+  color: #ffcd8b;
+}
+.slot23Row {
+  --cell: 56%;
+  min-height: 0;
+  isolation: isolate;
+  overflow: hidden;
+}
+.slot23Reel {
+  position: relative;
+  overflow: hidden;
+  background: #08131f;
+  box-shadow: 0 0 0 1px #0009;
+}
+.band23 {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: var(--cell);
+  animation: azReel23 var(--duration) cubic-bezier(0.11, 0.39, 0.18, 1) var(--delay) both;
+}
+@keyframes azReel23 {
+  0% {
+    transform: translateY(-150%);
+  }
+  92% {
+    transform: translateY(calc(var(--target) - 5%));
+  }
+  100% {
+    transform: translateY(var(--target));
+  }
+}
+.symbol23 {
+  height: 100%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--ink) 26%, #0f1d2b), #0d1723);
+  border-block: 1px solid #7894b538;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55vh;
+  font: 700 clamp(13px, min(3vh, 2.2vw), 34px)/1 var(--type);
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 5px #000a;
+}
+.slot23Row .symbol23 .itemArt {
+  height: 70%;
+  width: 90%;
+}
+.condition23 {
+  display: flex;
+  gap: 0.4vh;
+  width: 49%;
+  height: 34%;
+  margin-bottom: 1vh;
+  transform: skew(-13deg);
+}
+.condition23 i {
+  flex: 1;
+  background: #90b3cb44;
+}
+.condition23 .on {
+  background: linear-gradient(#d3faff, #69bdd4);
+}
+.pattern23 {
+  width: 55%;
+  height: 34%;
+  margin-bottom: 1vh;
+  border: 1px solid #9addff88;
+  border-radius: 0.2em;
+  background: repeating-linear-gradient(var(--angle), #9cf6fd 0 6%, #3f81cc 6% 10%, #223456 10% 18%);
+}
+.slot23Row::before,
+.slot23Row::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  height: calc((100% - var(--cell)) / 2);
+  background: linear-gradient(#020811fa, #020b18a6);
+}
+.slot23Row::before {
+  top: 0;
+}
+.slot23Row::after {
+  bottom: 0;
+  rotate: 180deg;
+}
+.payline23 {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: var(--cell);
+  transform: translateY(-50%);
+  border-block: 2px solid #f7c284;
+  z-index: 2;
+}
+.payline23::before,
+.payline23::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 1.2vh solid transparent;
+}
+.payline23::before {
+  left: 0;
+  border-left-color: #ffd098;
+}
+.payline23::after {
+  right: 0;
+  border-right-color: #ffd098;
+}
+.slot23Row.landed .payline23 {
+  border-color: var(--winner);
+  box-shadow: inset 0 0 1.6vh color-mix(in srgb, var(--winner) 42%, transparent);
+}
+.slot23Row.landed [data-stop] strong {
+  color: var(--winner);
+}
+.multi23 .slot23Row {
+  --cell: 78%;
+}
+.multi23 .symbol23 {
+  font-size: clamp(11px, 1.88vh, 24px);
+  flex-direction: row;
+  gap: 0.7vw;
+}
+.multi23 .slot23Row .symbol23 .itemArt {
+  width: 44%;
+  height: 90%;
+}
+.multi23 :is(.condition23, .pattern23) {
+  width: 19%;
+  margin: 0;
+}
+.dense23 .symbol23 {
+  font-size: clamp(10px, 1.65vh, 22px);
+}
+.twin23 .symbol23 {
+  font-size: clamp(9px, min(1.62vh, 1.26vw), 19px);
+}
+.twin23 .payline23::before,
+.twin23 .payline23::after {
+  display: none;
+}
+@media (max-width: 950px) {
+  .multi23 :is(.condition23, .pattern23) {
+    display: none;
+  }
+  .twin23 .slot23Row .symbol23 .itemArt {
+    width: 28%;
+  }
+  .twin23 .titles23 {
+    letter-spacing: 0.04em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .band23 {
+    animation: none;
+    transform: translateY(var(--target));
+  }
+}

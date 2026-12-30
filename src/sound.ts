@@ -42,6 +42,58 @@ function master(context: AudioContext, output: GainNode) {
 }
 import type { Actor, EventKind } from './sim'
 let ctx: AudioContext, noise: AudioBuffer, bus: GainNode
+// Remember preferences set on the title screen, before the first user gesture.
+let level = 0.55
+let menuBound = false
+let hoverAfter = 0
+let clickAfter = 0
+let menuVoices = 0
+
+// A soft key travel sound on focus and a firmer mechanical latch on select.
+// No looping sources, hover-triggered context creation or per-button listeners.
+export function bindMenuAudio() {
+  if (menuBound || typeof document === 'undefined') return
+  menuBound = true
+  function cue(e: Event) {
+    if (!level || document.hidden || document.pointerLockElement || !(e.target instanceof Element)) return
+    const target = e.target.closest('button, [role="tab"], [role="button"]')
+    if (!target || target.matches(':disabled,[aria-disabled="true"],#sound')) return
+    const press = e.type === 'click'
+    if (!press) {
+      if (e instanceof MouseEvent && e.relatedTarget instanceof Node && target.contains(e.relatedTarget)) return
+      if (e.type === 'focusin' && !target.matches(':focus-visible')) return
+    } else if (e.isTrusted && ctx?.state !== 'running') unlock()
+    if (ctx?.state !== 'running' || menuVoices >= 3) return
+    const now = ctx.currentTime
+    if (now < (press ? clickAfter : hoverAfter)) return
+    hoverAfter = now + (press ? 0.125 : 0.086)
+    if (press) clickAfter = now + 0.045
+    const src = ctx.createBufferSource(), air = ctx.createBiquadFilter(), gain = ctx.createGain()
+    src.buffer = noise
+    air.type = 'bandpass'
+    air.Q.value = press ? 1.3 : 2.8
+    air.frequency.setValueAtTime(press ? 3200 : 4350, now)
+    air.frequency.exponentialRampToValueAtTime(press ? 530 : 2200, now + (press ? 0.046 : 0.024))
+    gain.gain.setValueAtTime(0, now)
+    gain.gain.linearRampToValueAtTime(press ? 0.26 : 0.095, now + 0.0015)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.022)
+    if (press) {
+      gain.gain.linearRampToValueAtTime(0.20, now + 0.026)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.078)
+    }
+    src.connect(air).connect(gain).connect(bus)
+    menuVoices++
+    src.onended = () => {
+      src.disconnect()
+      air.disconnect()
+      gain.disconnect()
+      menuVoices--
+    }
+    src.start(now, Math.random() * 0.6, press ? 0.08 : 0.025)
+  }
+  for (const name of ['pointerover', 'focusin', 'click']) document.addEventListener(name, cue, true)
+}
+
 // Bound simultaneous event graphs during a catch-up frame. Reserve room
 // for the local player and release all routing nodes when the last layer ends.
 let playing = 0
@@ -56,10 +108,12 @@ export function unlock() {
       const data = buffer.getChannelData(0)
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
       prepareSamples(next)
+      output.gain.value = level
       master(next, output)
       bus = output
       noise = buffer
       ctx = next
+      hoverAfter = clickAfter = 0
       pending = undefined
     }
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
@@ -69,10 +123,11 @@ export function unlock() {
   }
 }
 export function volume(n: number) {
-  if (ctx) bus.gain.value = n * 0.55
+  level = Number.isFinite(n) ? Math.min(1, Math.max(0, n)) * 0.55 : 0
+  if (ctx) bus.gain.value = level
 }
 export function sound(
-  event: EventKind,
+  event: EventKind | 'gate' | 'finish',
   a: Actor,
   p: Actor,
   slot: number,
@@ -97,12 +152,22 @@ export function sound(
   const x = sourceX - p.x,
     z = sourceZ - p.z,
     d = Math.hypot(x, z)
+  // Listener right and rear in the same negative-Z forward frame as movement.
+  // Leave a little opposite-ear signal for hard lateral sources on headphones.
+  const cos = Math.cos(p.yaw), sin = Math.sin(p.yaw)
+  const right = (cos * x - sin * z) / Math.max(1, d)
+  const behind = Math.max(0, (sin * x + cos * z) / Math.max(1, d))
+  const hit = event === 'hurt'
+  const remote = !hit && d > 1
   const pan = ctx.createStereoPanner()
-  pan.pan.value = (Math.cos(p.yaw) * x - Math.sin(p.yaw) * z) / Math.max(1, d)
-  const low = blocked ? ctx.createBiquadFilter() : null
+  pan.pan.value = !a.id && event === 'step' ? (a.foot ? 0.085 : -0.085) : (hit ? 0.67 : 0.9) * right
+  // Remote fronts retain transients. Distance and rear sources soften highs
+  // independently of the stronger occlusion applied behind solid cover.
+  const low = blocked || (remote && (behind > 0.15 || d > 9)) ? ctx.createBiquadFilter() : null
   if (low) {
     low.type = 'lowpass'
-    low.frequency.value = 1180
+    low.frequency.value = blocked ? 1180 : Math.max(3150, 16500 / (1 + 2.3 * behind + 0.038 * d))
+    low.Q.value = 0.45
     pan.connect(low)
     low.connect(bus)
   } else pan.connect(bus)
@@ -120,9 +185,12 @@ export function sound(
       }
     }
   }
-  const amp = (blocked ? 0.48 : 1) / (1 + 0.078 * d)
+  const amp = hit ? 1 : (blocked ? 0.48 : 1) / (1 + 0.078 * d)
+  // Never delay local feedback. Cap travel delay to preserve the order of
+  // nearby rapid fire even during a frame that drains several network events.
+  const onset = ctx.currentTime + (remote && event === 'fire' ? Math.min(0.043, d / 343) : 0)
   function layer(f: number, length: number, v: number, delay = 0, tone = false, high = false) {
-    const t = ctx.currentTime + delay,
+    const t = onset + delay,
       g = ctx.createGain()
     g.gain.setValueAtTime(0, t)
     g.gain.linearRampToValueAtTime(v * amp, t + 0.003)
@@ -145,7 +213,7 @@ export function sound(
       s.connect(filter)
       filter.connect(g)
       release(s, g, filter)
-      s.start(t, Math.random() * 0.33, length)
+      s.start(t, Math.random() * Math.min(0.33, 1 - length), length)
     }
   }
   // Sweep a band of wind noise across the grip motion. A thrust stays centered.
@@ -174,6 +242,17 @@ export function sound(
       layer(430, 0.12, 0.25, 0.23)
       layer(1550, 0.075, 0.1, 0.24)
     } else layer(6400, 0.11, 0.058, 0.117, false, true)
+  }
+  if (event === 'gate' || event === 'finish') {
+    // Pneumatic gate release. The final platform adds a longer decaying thud.
+    layer(4500, 0.084, 0.14, 0, false, true)
+    layer(970, 0.16, 0.16, 0.014, true)
+    layer(2350, 0.17, 0.16, 0.046)
+    if (event === 'finish') {
+      layer(148, 0.45, 0.3, 0.065, true)
+      layer(850, 0.49, 0.32, 0.098)
+    }
+    return
   }
   if(event==='blast'){
     layer(125,.54,.85,0,true)
@@ -223,7 +302,7 @@ export function sound(
         ended?.call(source, e)
       }
     }
-    source.start()
+    source.start(onset)
     if (indoor && event === 'fire' && sampleKey !== 'draw') layer(1240, 0.155, 0.048, 0.036)
     return
   }
@@ -282,11 +361,19 @@ export function sound(
     layer(900, 0.36, 0.19, 0.071)
     layer(3700, 0.055, 0.18, 0.09, true)
   } else if (event === 'step' || event === 'land') {
-    const force = event === 'land' ? 1.28 : a.foot ? 0.94 : 1
-    layer(surface === 'wood' ? 250 : 380, 0.17, 0.38 * force)
-    layer(surface === 'metal' ? 4300 : 1900, 0.11, 0.115 * force, 0.027)
-    if (surface === 'metal') layer(780, 0.17, 0.085, 0.018, true)
-    if (indoor) layer(600, 0.13, 0.075, 0.061)
+    const landing = event === 'land'
+    const force = landing ? 1.28 : (a.foot ? 0.94 : 1) * (a.eye < 1.2 ? 0.65 : 1)
+    const timber = surface === 'wood', steel = surface === 'metal'
+    const pitch = (a.foot ? 0.96 : 1.04) * (0.975 + Math.random() * 0.05)
+    layer((timber ? 290 : 385) * pitch, 0.17, 0.38 * force)
+    layer((steel ? 4300 : timber ? 1230 : 2000) * pitch, 0.11, 0.115 * force, 0.027)
+    if (steel) layer(850 * pitch, 0.17, 0.085 * force, 0.018, true)
+    else if (timber) layer(195 * pitch, 0.135, 0.08 * force, 0.009, true)
+    if (landing) {
+      layer(126, 0.18, 0.14, 0.008, true)
+      layer(3400, 0.115, 0.055, 0.062, false, true)
+    }
+    if (indoor) layer(600, 0.13, 0.075 * force, 0.061)
   } else if (event === 'head') {
     layer(5900, 0.047, 0.26, 0, false, true)
     layer(2260, 0.125, 0.18, 0.008, true)
@@ -297,6 +384,11 @@ export function sound(
     layer(2800, 0.16, 0.095, 0.05, true)
     layer(5120, 0.09, 0.1, 0.05, false, true)
   } else if (event === 'hit' || event === 'down') {
+    if (event === 'down') {
+      // Delay the closing impact slightly so a lethal headshot reads as both.
+      layer(146, 0.17, 0.23, 0.038, true)
+      layer(2800, 0.069, 0.12, 0.059)
+    }
     layer(4700, 0.075, 0.15)
     layer(event === 'hit' ? 560 : 930, 0.15, 0.22, 0.015, true)
   } else if (event === 'hurt') {
@@ -324,7 +416,14 @@ const called = new WeakMap<Match, number>()
 const planted = new WeakMap<Match, number>()
 let activeCall: AudioBufferSourceNode | undefined
 export function announce(m: Match, anime = false) {
-  if (m.hop || m.horde || m.mode === 2 || called.get(m) === m.round) return
+  if (m.hop) {
+    if (m.hop.level && called.get(m) !== m.hop.level) {
+      called.set(m, m.hop.level)
+      sound(m.hop.finished ? 'finish' : 'gate', m.player, m.player, 2)
+    }
+    return
+  }
+  if (m.horde || m.mode === 2 || called.get(m) === m.round) return
   const side = m.banner.startsWith('NOVA wins')
     ? 0
     : m.banner.startsWith('ROGUE wins')

@@ -812,7 +812,7 @@ export class Match {
     if (!b.id) {
       this.incoming = Math.atan2(a.x - b.x, b.z - a.z)
       this.hurt = 0.56
-      this.emit('hurt', b)
+      this.emit('hurt', b, a.x, a.view, a.z)
     }
     if (!b.hp) {
       if (!this.horde && this.mode !== 0 && this.deathRule !== 1) {

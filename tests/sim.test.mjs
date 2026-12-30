@@ -56,6 +56,7 @@ test('100 repeated jumps and strafes never penetrate ground or boundary', () => 
 test('knife movement faster, counter-strafe and crouch settle quickly', () => {
   const a = warm(),
     b = warm()
+  b.player.z = b.player.lastZ = a.player.z
   b.switch(2)
   for (const m of [a, b]) {
     m.keys.add('KeyW')

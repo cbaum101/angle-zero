@@ -1,0 +1,23 @@
+#weekendXP {
+  display:inline-flex; align-items:center; gap:.52em; padding:.4em .72em;
+  background:linear-gradient(110deg,#152937ee,#0b1824e6);
+  border:1px solid #91d9fb66; color:#b9ebff;
+  font:800 clamp(10px,1.53vh,18px) 'Barlow Condensed',sans-serif;
+  letter-spacing:.11em; text-transform:uppercase; transform:skewX(-6deg);
+}
+#weekendXP:before{content:'';width:.44em;height:.44em;background:currentColor;transform:rotate(45deg)}
+#weekendXP.live{border-color:#ffd18f; color:#ffe5ae;background:linear-gradient(105deg,#97411cd9,#37241bf2)}
+#weekendXP:hover,#weekendXP:focus-visible{color:white;border-color:currentColor}
+#dialog .xpDetails{padding:.85em 1em; background:linear-gradient(110deg,#53302480,#0d1c28);border-left:3px solid #ff914c}
+.xpDetails b{color:#ffd291;display:block;text-transform:uppercase;letter-spacing:.12em}
+@media(prefers-reduced-motion:no-preference){
+ #weekendXP.live:before{animation:eventBeacon 1.8s ease-in-out infinite alternate}
+ @keyframes eventBeacon{from{opacity:.55}to{box-shadow:0 0 .8em .14em #ffae52}}
+ #front #thumb {transition:transform .3s ease-out}
+ #front #config:hover #thumb {transform:scale(1.045)}
+ #menu #xpTrack i{transition:width .55s ease-out}
+ #front #zombies:hover {translate:0 -3px;box-shadow:0 .5em 2em #08140b77}
+ #front #zombies{transition:translate .2s,box-shadow .2s}
+ #front #start:enabled:before{animation:glint23 8s ease-in-out infinite}
+ @keyframes glint23{0%,75%{transform:translateX(-100%)}95%,100%{transform:translateX(100%)}}
+}

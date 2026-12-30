@@ -154,6 +154,16 @@ function releaseShadows(scene: T.Scene) {
     light.shadow.mapPass = null
   })
 }
+// Three caches the shader variant from the first render. An unshadowed
+// thumbnail must not lock the same material into that variant for gameplay.
+function refreshShadowPrograms(scene: T.Object3D) {
+  scene.traverse((mesh) => {
+    if (!(mesh instanceof T.Mesh) || !mesh.receiveShadow) return
+    if (Array.isArray(mesh.material)) {
+      for (const material of mesh.material) material.needsUpdate = true
+    } else mesh.material.needsUpdate = true
+  })
+}
 export function resize(scale: number, ratio: string, shadows: boolean, playing: boolean) {
   if (!renderer) return
   const w = Math.max(1, window.innerWidth),
@@ -176,7 +186,13 @@ export function resize(scale: number, ratio: string, shadows: boolean, playing: 
     worlds.forEach(releaseShadows)
     releaseShadows(hand)
   }
-  renderer.shadowMap.enabled = shadows
+  if (renderer.shadowMap.enabled !== shadows) {
+    renderer.shadowMap.enabled = shadows
+    worlds.forEach(refreshShadowPrograms)
+    refreshShadowPrograms(hand)
+    // Include the inactive preset too, so toggling back picks up shadows.
+    for (const entry of materials) (lean ? entry.detail : entry.fast).needsUpdate = true
+  }
   for (const c of [camera, eyes, lens]) {
     c.aspect = aspect
     c.updateProjectionMatrix()
@@ -208,9 +224,13 @@ function studioLight(s: T.Scene) {
   }
   s.add(new T.HemisphereLight(0xffffff, 0x9c92ad, 1.35), key, edge)
 }
-// MSAA is immutable for the lifetime of a WebGL context. On lightweight
-// launches skip multisampling entirely, including for the hand pass.
+// MSAA is a context setting, independent of the viewmodel texture size.
+function smoothEdges(lightweight: boolean) {
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+  return !lightweight || ((!memory || memory > 4) && !matchMedia('(pointer: coarse)').matches)
+}
 export async function initialize(lightweight = false) {
+  const antialias = smoothEdges(lightweight)
   let env: T.Texture | undefined
   const room = new RoomEnvironment()
   if (
@@ -223,7 +243,7 @@ export async function initialize(lightweight = false) {
   ) {
     try {
       const api = await import('three/webgpu')
-      const device = new api.WebGPURenderer({ canvas, antialias: !lightweight, alpha: false })
+      const device = new api.WebGPURenderer({ canvas, antialias, alpha: false })
       await device.init()
       const pm = new api.PMREMGenerator(device)
       env = pm.fromScene(room, 0.035).texture
@@ -240,13 +260,15 @@ export async function initialize(lightweight = false) {
     }
   }
   if (!renderer) {
-    renderer = new T.WebGLRenderer({ canvas, antialias: !lightweight, powerPreference: 'high-performance' })
+    renderer = new T.WebGLRenderer({ canvas, antialias, powerPreference: 'high-performance' })
     const pm = new T.PMREMGenerator(renderer)
     env = pm.fromScene(room, 0.035).texture
     pm.dispose()
   }
   room.dispose()
-  renderer.shadowMap.type = T.PCFShadowMap
+  // Bilinear comparison interpolation avoids the stair steps of fixed
+  // PCF taps while panning. Keep native PCF on the opt-in WebGPU path.
+  renderer.shadowMap.type = gpu ? T.PCFShadowMap : T.PCFSoftShadowMap
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.1
 
@@ -318,10 +340,16 @@ export function prepareMap(map: number) {
   world.traverse((mesh) => {
     if (!(mesh instanceof T.Mesh) || !(mesh.material instanceof T.MeshStandardMaterial)) return
     const detail = mesh.material
+    if (detail.map) detail.map.anisotropy = Math.max(4, detail.map.anisotropy)
     // Share the colour texture. A clone with a different sampler uploaded
     // a second full copy of every atlas when switching graphics presets.
     const fast = new T.MeshLambertMaterial({
       map: detail.map,
+      aoMap: detail.aoMap,
+      aoMapIntensity: detail.aoMapIntensity,
+      emissive: detail.emissive,
+      emissiveIntensity: detail.emissiveIntensity,
+      emissiveMap: detail.emissiveMap,
       vertexColors: detail.vertexColors,
       color: detail.color,
       side: detail.side,
@@ -353,6 +381,7 @@ export function prepareMap(map: number) {
     thumbnails[map] = 'url(' + canvas.toDataURL('image/jpeg', 0.9) + ')'
   } finally {
     renderer.shadowMap.enabled = previousShadows
+    if (previousShadows) refreshShadowPrograms(world)
   }
   if (map === 4 || map === 14 || map === 15) void primeHound(world)
 }
@@ -658,6 +687,14 @@ export function draw(
     const target = tourSun.target.position
     target.set(Math.round(p.x * 8) / 8, Math.round(p.y * 8) / 8, Math.round(p.z * 8) / 8)
     tourSun.position.copy(target).add(tourLightOffset)
+  }
+  if (m.hop && renderer.shadowMap.enabled) {
+    // Keep a small pool of detailed shadows moving down the long course.
+    // Shift in whole metres to avoid continuous depth-map shimmer.
+    const light: T.DirectionalLight = world.userData.courseLight
+    const z = Math.round(p.z) - 6
+    light.target.position.z = z
+    light.position.z = z + 8
   }
   drawDrops(m, actors, left)
   drawUtility(m,actors,!(renderer instanceof T.WebGLRenderer),dt===0&&m.elapsed===0)

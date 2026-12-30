@@ -1,3 +1,4 @@
+const weekday = Date.parse('2026-12-30T16:00:00Z')
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Match } from '../src/sim.ts'
@@ -42,7 +43,7 @@ test('Eastern rotation follows DST and replaces all four offers at 19:00', () =>
 })
 test('eligible XP, headshot, crouch and streak challenges pay once, refresh keeps earnings', () => {
   const w = makeWallet(),
-    p = { points: 2, passXP: 390, season: Date.now() - 1, wallet: w }
+    p = { points: 2, passXP: 390, season: weekday - 1, wallet: w }
   const m = new Match(0, 1, false, false)
   for (let i = 0; i < 5; i++) {
     m.player.spawn({ x: 0, z: 9 })
@@ -54,18 +55,18 @@ test('eligible XP, headshot, crouch and streak challenges pay once, refresh keep
     m.shoot(m.player)
   }
   assert.deepEqual([m.player.kills, m.headKills, m.crouchKills, m.bestStreak], [5, 5, 5, 5])
-  assert.equal(payout(m, p).credits, 0)
+  assert.equal(payout(m, p, weekday).credits, 0)
   m.finish()
-  const r = payout(m, p)
+  const r = payout(m, p, weekday)
   assert.equal(r.bonus, 150)
   assert.equal(r.xp, 20)
   assert.equal(r.credits, 215)
   assert.equal(w.cases, 3)
-  assert.equal(payout(m, p).credits, 0)
+  assert.equal(payout(m, p, weekday).credits, 0)
   const next = new Match(0, 1, false, false)
   next.player.kills = 8
   next.finish()
-  assert.equal(payout(next, p).bonus, 0)
+  assert.equal(payout(next, p, weekday).bonus, 0)
   refresh(w, w.day + 1)
   assert.deepEqual(w.counts, [0, 0, 0, 0])
   assert.ok(w.credits > 215)
@@ -100,18 +101,18 @@ test('spending and opening are bounded, seeds and grades persist', () => {
   }
 })
 test('final free pass reward persists at cap, no double grant', () => {
-  const profile = { points: 0, passXP: 9995, season: Date.now(), wallet: makeWallet() }
+  const profile = { points: 0, passXP: 9995, season: weekday, wallet: makeWallet() }
   for (let i = 0; i < 2; i++) {
     const m = new Match(1, 2, false, true)
     m.finish()
-    payout(m, profile)
+    payout(m, profile, weekday)
   }
   assert.equal(profile.passXP, 10000)
   assert.deepEqual(profile.wallet.items, [{ id: 11, wear: 0, seed: 777 }])
 })
 
 test('local pin codes are idempotent, earned pins and equipment survive reload', () => {
-  const profile = { points: 0, passXP: 0, season: Date.now(), wallet: makeWallet() }
+  const profile = { points: 0, passXP: 0, season: weekday, wallet: makeWallet() }
   const w = profile.wallet
   assert.equal(claimPin(w, ' firstlight '), 'Unlocked')
   assert.equal(claimPin(w, 'FIRSTLIGHT'), 'Already redeemed')
@@ -121,7 +122,7 @@ test('local pin codes are idempotent, earned pins and equipment survive reload',
   const m = new Match(3, 2, false, false)
   m.player.kills = 100
   m.finish()
-  payout(m, profile)
+  payout(m, profile, weekday)
   assert.deepEqual(restore(JSON.parse(JSON.stringify(w))).pins, [true, true, false, true, true, true, false])
   assert.equal(restore(w).pin, 4)
 })
@@ -328,21 +329,21 @@ test('One gift per Eastern rotation survives reload and clocks going backwards',
   assert.equal(loaded.credits, giftAZ(shopDay(reset - 1)) + giftAZ(shopDay(reset)))
 })
 test('Profile level AZ pays for each crossing once and stops at 100', () => {
-  const p = { points: 29, wallet: makeWallet(), passXP: 0, season: Date.now() }
+  const p = { points: 29, wallet: makeWallet(), passXP: 0, season: weekday }
   assert.deepEqual(profileProgress(p.points), { lv: 1, xp: 29 })
   const m = new Match(3, 1, false, false)
   m.player.kills = 50
   m.finish()
-  const r = payout(m, p)
+  const r = payout(m, p, weekday)
   assert.equal(profileProgress(p.points).lv, 3)
   assert.equal(r.levelBonus, 2 * levelAZ)
   assert.equal(r.credits, r.levelBonus + r.bonus + 2 * r.xp + 25 * 3)
-  assert.equal(payout(m, p).levelBonus, 0)
+  assert.equal(payout(m, p, weekday).levelBonus, 0)
   p.points = 999999
   const next = new Match(3, 1, false, false)
   next.finish()
   assert.equal(profileProgress(p.points).lv, 100)
-  assert.equal(payout(next, p).levelBonus, 0)
+  assert.equal(payout(next, p, weekday).levelBonus, 0)
 })
 
 test('secret gold pin upgrades six-pin saves without changing equipment or awarding twice', () => {

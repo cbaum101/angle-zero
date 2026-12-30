@@ -22,6 +22,25 @@ export function buildPvp(world: T.Scene, index: number) {
       colors[i * 3 + k] = view.getUint8(p + 6 + k)
     }
   }
+  // Estimate local occlusion using the imported level's own height profile.
+  // Bake it into vertex colors, avoiding a screen-space AO pass each frame.
+  const grid = new Float32Array(128 * 128).fill(-Infinity)
+  const cell = (v: number) => Math.floor(v * 2) + 64
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = cell(positions[i]), z = cell(positions[i + 2])
+    if (x < 0 || x > 127 || z < 0 || z > 127) continue
+    grid[x + z * 128] = Math.max(grid[x + z * 128], positions[i + 1])
+  }
+  const around = [-129, -128, -127, -1, 1, 127, 128, 129]
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = cell(positions[i]), z = cell(positions[i + 2])
+    if (x < 1 || x > 126 || z < 1 || z > 126) continue
+    let occluded = 0
+    for (const offset of around)
+      if (grid[x + z * 128 + offset] > positions[i + 1] + 0.35) occluded++
+    const shade = 1 - 0.035 * occluded
+    for (let j = 0; j < 3; j++) colors[i + j] = Math.round(colors[i + j] * shade)
+  }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.BufferAttribute(positions, 3))
   geo.setAttribute('color', new T.BufferAttribute(colors, 3, true))

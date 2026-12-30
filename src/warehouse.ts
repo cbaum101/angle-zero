@@ -36,8 +36,7 @@ export function buildWarehouse(world: T.Scene, site = 0) {
   world.fog = new T.FogExp2(0x627789, 0.026)
   const sun = new T.DirectionalLight(0xffc28f, 2.3)
   sun.position.set(16, 21, 12)
-  fitSun(sun, 18, 22, 10, 1536, 1.3)
-  const rim = new T.DirectionalLight(0x8ddaff, 1.13)
+  const rim = new T.DirectionalLight(0x8ddaff, site === 1 ? 0.62 : 0.86)
   rim.position.set(-6, 7, -10)
   world.add(sun, rim, new T.HemisphereLight(0xcbe0fb, 0x635459, 1.24))
   const batches: T.BufferGeometry[][] = [[], [], []]
@@ -220,7 +219,12 @@ export function buildWarehouse(world: T.Scene, site = 0) {
     floor.fillStyle = g
     floor.fillRect(x - r, z - r, r * 2, r * 2)
   }
-  for (const z of [-17, -8, 1]) for (const x of [-13, 0, 13]) pool(x, z, 6, '#b3f5ff66')
+  if (site === 2) {
+    for (let z = -20; z <= 20; z += 5)
+      for (const x of [-13, 0, 13]) pool(x, z, 4.3, z % 10 === 0 ? '#ffbe6070' : '#65e4ff70')
+  } else if (!site) {
+    for (const z of [-17, -8, 1]) for (const x of [-13, 0, 13]) pool(x, z, 6, '#b3f5ff66')
+  }
   for (const q of shops) pool(q.x, q.z, 3.4, q.id === 'forge' ? '#bf63ffbb' : '#55ffff88')
   for (const x of [-9, 9]) pool(x, 7, 5, '#ff6b3566')
   floor.restore()
@@ -583,6 +587,7 @@ export function buildWarehouse(world: T.Scene, site = 0) {
   const panel = new T.Mesh(planes, new T.MeshBasicMaterial({ map: map(atlas), toneMapped: false }))
   panel.name = 'Station signs'
   world.add(panel)
+  fitSun(sun, 18, 22, 10, 1536, 1.3)
   const solid = new T.MeshStandardMaterial({ ...finish(tex, 0.76, 0.012), vertexColors: true })
   batches.forEach((arr, i) => {
     const mesh = new T.Mesh(
