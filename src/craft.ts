@@ -36,7 +36,7 @@ export let craftRevision = 0
 const meshes = (gun: T.Object3D) => {
   const parts: T.Mesh[] = []
   gun.traverse((m) => {
-    if (m instanceof T.Mesh && !m.userData.art) parts.push(m)
+    if (m instanceof T.Mesh && !m.userData.art && !m.userData.pulse) parts.push(m)
   })
   return parts
 }

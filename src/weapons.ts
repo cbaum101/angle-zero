@@ -1,4 +1,5 @@
 import { daggerKind, edgeStations } from './blades'
+import { animateFinish, pulseFinish, projectFinish } from './pulse24'
 import {changedPaint} from './detail19'
 import {decorate,readCraft,craftRevision} from './craft'
 import { balisong, KnifeMotion } from './knifeMotion'
@@ -192,12 +193,14 @@ function finishMaterial(id: number, stars = false) {
   map.colorSpace = T.SRGBColorSpace
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.anisotropy = 4
-  const mat = new T.MeshStandardMaterial({
+  const mat = new T.MeshPhysicalMaterial({
     map,
-    metalness: stars ? 0.43 : 0.76,
+    metalness: stars ? 0.43 : 0.8,
+    clearcoat: stars ? 0 : 0.92,
+    clearcoatRoughness: 0.09,
     roughnessMap: brushed,
-    envMapIntensity: stars ? 1 : 1.45,
-    roughness: stars ? 0.36 : 0.17,
+    envMapIntensity: stars ? 1 : 1.85,
+    roughness: stars ? 0.36 : 0.125,
     emissiveMap: map,
     emissive: 0xffffff,
     emissiveIntensity: stars ? 0.42 : 0.28,
@@ -291,14 +294,16 @@ function bladePrint(base: Paint, item: Item, view: BladeView) {
     map.colorSpace = T.SRGBColorSpace
     map.wrapS = map.wrapT = T.RepeatWrapping
     map.anisotropy = 4
-    const mat = new T.MeshStandardMaterial({
+    const mat = new T.MeshPhysicalMaterial({
       map,
+      clearcoat: 0.95 - 0.08 * wear,
+      clearcoatRoughness: 0.08 + 0.035 * wear,
       emissiveMap: map,
       emissive: 0xffffff,
       emissiveIntensity: 0.36 - 0.07 * wear,
-      envMapIntensity: 1.42,
-      roughness: 0.14 + 0.088 * wear,
-      metalness: 0.59 - 0.05 * wear,
+      envMapIntensity: 1.89,
+      roughness: 0.105 + 0.065 * wear,
+      metalness: 0.74 - 0.045 * wear,
     })
     mat.userData.blade = true
     return mat
@@ -851,17 +856,21 @@ function create(slot: number, kind: number, finish: number, primary = 0, firearm
 // Material replacement after batching preserves every original panel UV,
 // bolt, scope lens, and moving part. Never cache geometry per pattern seed.
 function coat(model: Group, skin: number, wear: number, seed: number, preview = false) {
-  const paint =
+  const pulse = pulseFinish(model, skin, wear, seed, preview)
+  const paint = pulse ?? (
     skin === 0 && model.userData.kit !== undefined
       ? kitPaint(model.userData.kit)
       : skin === 0
         ? factoryFinish(model.userData.issued ? issuedBase : graphite, model.userData.factory)
         : skin === -1
           ? finishMaterial(0, true)
-          : coating(graphite, skin, wear, seed, preview)
+          : coating(graphite, skin, wear, seed, preview))
   changedPaint(model)
   model.userData.factoryPaint=skin===0?paint:undefined
   model.traverse((part) => {
+    if (part.userData.pulse) return
+    if (pulse && part instanceof T.Mesh && (part.material === galaxy || part.material.userData.coating))
+      projectFinish(part)
     if (part instanceof T.Mesh && !part.userData.art && !part.material.userData.coating && part.material!==galaxy && !part.material.emissiveIntensity)
       part.userData.detailTrim=true
     if (part instanceof T.Mesh && (part.material === galaxy || part.material.userData.coating))
@@ -1185,6 +1194,10 @@ export class Arsenal {
     const r = hold(reload, 0.17, 0.74)
     const rollTarget = ease(inspect, 0.23, 0.42) - ease(inspect, 0.55, 0.75)
     const turn = (this.roll += (rollTarget - this.roll) * (1 - Math.exp(-dt * 28)))
+    if (!blade) {
+      animateFinish(this.current.model, t, kick)
+      if (this.twin?.pose.visible) animateFinish(this.twin.gun.model, t, kick)
+    }
     if (galaxy?.map) galaxy.map.offset.set(t * 0.016, t * 0.009)
     this.shell.visible = false
     this.flare.visible = !blade && kick > 0.67

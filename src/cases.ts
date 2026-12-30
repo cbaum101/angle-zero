@@ -7,6 +7,7 @@ import './unseal.css'
 import { unlimited } from './cash'
 import {
   caseCatalog,
+  slotFor as slot,
   claimGift,
   giftAZ,
   kits,
@@ -21,7 +22,7 @@ import {
   type Item,
   type Wallet,
 } from './vault'
-import { crate, loot } from './caseArt'
+import { crate, loot, resultArt } from './caseArt'
 import { names } from './sim'
 
 const groups = ['All', 'Classic', 'Featured', 'Elite', 'High Rollers']
@@ -33,8 +34,8 @@ const grades: Record<string, string> = {
   Mythical: '#ffcd4d',
 }
 const kind = (id: number) =>
-  id >= 12 ? names[2 + Math.floor((id - 12) / 4)] : id >= 6 ? 'Sport gloves' : 'Firearm finish'
-const slot = (id: number) => (id >= 12 ? 'blade' : id >= 6 ? 'hands' : 'gun')
+  slot(id) === 'blade' ? names[2 + Math.floor((id - 12) / 4)]
+    : slot(id) === 'hands' ? 'Sport gloves' : id >= 24 ? 'Animated finish' : 'Firearm finish'
 const coin = (n: number) => `<span class="azCoin">$${n.toLocaleString('en-US')}</span>`
 const tag = (it: Item) =>
   (it.exclusive ? 'Exclusive · ' : '') + (it.souvenir ? 'Souvenir · ' : '') + rarity(it)
@@ -51,6 +52,7 @@ type Hooks = {level:()=>number;
   setInstant?: (v:boolean) => void
   blade: (id: number) => void
   preview: (id: number) => void
+  tryItem?: (id: number, collection: number, back: () => void) => void
   exit: () => void
   card: (it: Item) => string | null
   pass: () => void
@@ -116,7 +118,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
          : btn(
              'case' + i,
              `<span class="caseCover" style="--tone:${c.color}">
-   <small>${c.group}${i === 3 ? ' · 50/50' : !c.price ? ' · Unlimited' : i > 7 ? ' · Souvenir' : ''}</small>
+   <small>${c.group}${i === 3 ? ' · 50/50' : !c.price ? ' · Unlimited' : i >= 11 ? ' · New' : c.drops.every(d => d.souvenir) ? ' · Souvenir' : ''}</small>
    <span class="chest">${crate(i, c.color)}</span>
    <strong>${c.name}</strong>
    <span class="costLine">${c.price ? coin(c.price) : 'FREE · +$1'} ${i < 3 ? '<span>or 1 token</span>' : ''}<i>›</i></span></span>`,
@@ -128,19 +130,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
   }
   function itemCard(it: Item, header: string, info: string, actions = '') {
     // Reuse the already-loaded vector art. Never resize or read the WebGL canvas on a reveal.
-    let actual = ''
-    if (view === 'results' && results.length === 1) {
-      loot(it.id)
-      const sprite = document.getElementById('azloot' + it.id + '_')
-      if (sprite)
-        actual =
-          'data:image/svg+xml;charset=utf-8,' +
-          encodeURIComponent(
-            '<svg xmlns="http://www.w3.org/2000/svg" fill="none" width="560" height="272" viewBox="0 0 280 136">' +
-              sprite.innerHTML +
-              '</svg>',
-          )
-    }
+    const actual = view === 'results' && results.length === 1 ? resultArt(it.id, !reduced()) : ''
     return `<article class="dropCard" style="--tone:${grades[rarity(it)]}"><div class="itemMeta"><span>${tag(it)}</span>${header}</div>
     ${actual ? `<div class="itemArt"><img src="${actual}" alt=""></div>` : art(it.id)}<small>${kind(it.id)}</small><strong>${kits[it.id]}</strong>${info}${actions}</article>`
   }
@@ -160,6 +150,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
           it,
           `<b>${d.odds}%</b>`,
           '<span>' + coin(sellValue({ ...it, wear: 3 })) + ' – ' + coin(sellValue(it)) + '</span>',
+          h.tryItem ? btn('tryItem'+it.id,'Inspect 3D','equipBtn') : '',
         )
       })
       .join('')}</div>
@@ -223,7 +214,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
            on,
          ),
          `<span>${wear[it.wear]} · #${it.seed}</span>${coin(sellValue(it))}`,
-         `<div>${btn('equip' + i, on ? 'Remove' : it.id<6?'Equip all guns':'Equip', 'equipBtn')} ${on ? btn('view' + i, 'Inspect', 'equipBtn') : ''}</div>` +
+         `<div>${btn('equip' + i, on ? 'Remove' : slot(it.id)==='gun'?'Equip all guns':'Equip', 'equipBtn')} ${on ? btn('view' + i, 'Inspect', 'equipBtn') : ''}</div>` +
            (it.wear > 0
              ? btn(
                  'repair' + i,
@@ -483,6 +474,11 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
         return equip(w.items.indexOf(results[0]))
     }
     if (!Number.isInteger(n)) return
+    if (view === 'contents' && id.startsWith('tryItem')) {
+      const drop = current().drops.find(d => d.id === n)
+      if(drop) h.tryItem?.(n, index, () => render('contents'))
+      return
+    }
     if (id.startsWith('group')) {
       group = n
       return render('collections')

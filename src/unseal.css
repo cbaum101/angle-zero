@@ -67,3 +67,6 @@
     visibility: hidden;
   }
 }
+#caseDesk .chooseCase:is(#case11,#case12) {
+  order: -2;
+}

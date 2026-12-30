@@ -27,7 +27,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { FirstPersonBody } from './body'
 import { buildCrossline } from './crossline'
 import { Guard } from './guard'
-import type { Item } from './vault'
+import { type Item, slotFor, handPaint, gunPaint } from './vault'
+import { animateFinish } from './pulse24'
 import {kitRevision,kitId} from './fieldKit'
 import { Arsenal, showcase, gloveShowcase } from './weapons'
 import { buildArena } from './arena'
@@ -400,11 +401,11 @@ export function buyPic(id: number, item?: Item, legacy = false) {
   const keep = model
   if (keep) studio.remove(keep)
   model =
-    item && item.id >= 12
+    item && slotFor(item.id) === 'blade'
       ? showcase(2, Math.floor((item.id - 12) / 4), item.id % 4, 0, 0, 0, 0, item, 'card')
-      : item && item.id >= 6
-        ? gloveShowcase(item.id - 3, item.wear, item.seed)
-        : showcase(0, 0, 0, id, item ? item.id + 1 : legacy ? -1 : 0, item?.wear, item?.seed)
+      : item && slotFor(item.id) === 'hands'
+        ? gloveShowcase(handPaint(item.id), item.wear, item.seed)
+        : showcase(0, 0, 0, id, item ? gunPaint(item.id) : legacy ? -1 : 0, item?.wear, item?.seed)
   studio.add(model)
   lens.position.set(0, 0, 1.52)
   model.position.set(0, 0, 0)
@@ -465,13 +466,13 @@ export function preview(
   }
   model =
     id === 6
-      ? gloveShowcase(item ? item.id - 3 : glove, item?.wear, item?.seed)
+      ? gloveShowcase(item ? handPaint(item.id) : glove, item?.wear, item?.seed)
       : showcase(
           Math.min(2, id),
           Math.max(0, id - (id >= 8 ? 5 : 2)),
           finish,
           primary,
-          id < 2 && item ? item.id + 1 : legacy ? -1 : 0,
+          id < 2 && item ? gunPaint(item.id) : legacy ? -1 : 0,
           item?.wear,
           item?.seed,
           knifeItem,"studio",firearm,
@@ -508,6 +509,7 @@ export function drawStudio(_t: number) {
   studioBox.getSize(previewSize)
   const normal = fit(previewSize.x, previewSize.y + previewSize.x * 0.105, previewSize.z)
   model.scale.setScalar(Math.min(max * 0.965, normal * 0.77 * spin.zoom))
+  animateFinish(model.children[0], _t)
   detail(model.children[0],lean)
   renderer.render(studio, lens)
   artCamera.copy(lens)
@@ -728,9 +730,9 @@ export function draw(
       knife,
       finish,
       m.primaryModel,
-      hands ? hands.id - 3 : glove,
+      hands ? handPaint(hands.id) : glove,
       m.side,
-      gun ? gun.id + 1 : legacy ? -1 : 0,
+      gun ? gunPaint(gun.id) : legacy ? -1 : 0,
       gun?.wear,
       hands?.wear,
       gun?.seed,

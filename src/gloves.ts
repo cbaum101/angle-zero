@@ -1,7 +1,9 @@
 // Elf hand and forearm surfaces follow digit paths in millimetres in weapon space.
 import * as T from 'three'
-import { PaintCache, swatches, grade, print, abrade } from './coating'
-import { elfHand,elfArm } from './elf'
+import { PaintCache, grade } from './coating'
+import { elfArm } from './elf'
+import elf from '../assets/elf.json'
+import { sportTextile } from './sportTextile'
 type Pt = [number, number, number]
 type Row = [number, number, number, number, number?]
 type Style = 'palm' | 'digit' | 'cuff'
@@ -10,178 +12,19 @@ const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 const lerp = T.MathUtils.lerp
 const textiles = new PaintCache(3),
   gloveViewer = new PaintCache(2)
-const designs = [
-  ['#10261e', '#147b46', '#4ad66b', '#e5ffe8', '#2b4538'],
-  ['#171029', '#6031ab', '#9963ed', '#e8cdff', '#3a2b57'],
-  ['#0c1823', '#13596e', '#25deeb', '#d2ffff', '#294254'],
-  ...swatches,
-]
 // One procedurally drawn textile atlas per colorway. The three columns
 // correspond to the back of hand, finger padding and wrist closure.
 function textile(id: number, wear = 0, seed = 0, preview = false) {
   return (preview ? gloveViewer : textiles).get([id, grade(wear), seed | 0].join('/'), () =>
-    sewTexture(id, grade(wear), seed | 0),
+    sportTextile(id, grade(wear), seed | 0),
   )
-}
-function sewTexture(id: number, wear: number, seed: number) {
-  const [base, panel, accent, lace, trim] = designs[id] || designs[0]
-  const c = document.createElement('canvas')
-  c.width = 1536
-  c.height = 512
-  const a = c.getContext('2d')!
-  const rect = (color: string, x: number, y: number, w: number, h: number, r = 0) => {
-    a.fillStyle = color
-    a.beginPath()
-    a.roundRect(x, y, w, h, r)
-    a.fill()
-  }
-  const path = (color: string, d: string, line = 0) => {
-    const p = new Path2D(d)
-    if (line) {
-      a.strokeStyle = color
-      a.lineWidth = line
-      a.stroke(p)
-    } else {
-      a.fillStyle = color
-      a.fill(p)
-    }
-  }
-  const pattern = document.createElement('canvas')
-  pattern.width = pattern.height = 512
-  if (id >= 3 || seed) print(pattern.getContext('2d')!, id >= 3 ? id - 2 : [1, 3, 6][id], seed)
-  const printPanel = (x: number, y: number, w: number, h: number, r: number, opacity: number) => {
-    if (id < 3 && !seed) return
-    a.save()
-    a.beginPath()
-    a.roundRect(x, y, w, h, r)
-    a.clip()
-    a.globalAlpha = id < 3 ? 0.28 : opacity
-    a.drawImage(pattern, x, y, w, h)
-    a.restore()
-  }
-  rect(base, 0, 0, 1536, 512)
-  // Lateral suede, central reinforcement, contrasting scalloped knuckle arc.
-  rect('#191b24', 0, 0, 512, 512)
-  rect(panel, 118, 0, 276, 512, 37)
-  rect(base, 141, 10, 230, 470, 32)
-  for (let i = 0; i < 12; i++) {
-    const y = i * 37
-    path(trim, 'M145 ' + y + ' l87 35 55 -24 85 34 v8 l-85 -34 -55 24 -87 -35Z')
-  }
-  path(
-    accent,
-    'M151 92L193 55L216 60L183 226L206 305L178 338L157 248Z M361 92L319 55L296 60L329 226L306 305L334 338L355 248Z',
-  )
-  path(panel, 'M182 144L256 105L330 144L302 307L256 335L210 307Z')
-  printPanel(155, 28, 202, 310, 32, 0.88)
-  a.setLineDash([5, 4])
-  path(lace, 'M187 150L256 112L325 150L296 300L256 328L216 300Z', 1.9)
-  a.setLineDash([])
-  for (let i = 0; i < 4; i++) {
-    const x = 166 + 45 * i
-    rect(base, x, 348, 44, 138, 18)
-    rect(i === 0 || i === 3 ? panel : accent, x + 3, 354, 38, 113, 17)
-    rect(lace, x + 9, 373, 26, 7, 3)
-    for (let y = 399; y < 450; y += 13) rect(trim, x + 11, y, 22, 5, 2)
-  }
-  if (id === 0) path(lace, 'M217 240L253 152L294 239L274 239L254 194L237 240ZM226 249H290L263 274H227Z')
-  else if (id === 1)
-    path(lace, 'M221 163L255 195L291 163L272 233L255 248L237 233ZM227 244L255 261L284 244L255 293Z')
-  else if (id === 2) path(lace, 'M266 149L222 227H251L238 292L292 200H261Z')
-  else {
-    // Each racing badge is printed over a seed-specific cut of the fabric.
-    const marks = [
-      'M207 247L282 163L261 211L305 185L228 272L246 222Z',
-      'M256 158L303 212L256 271L209 212Z M256 189L230 212L256 242L282 212Z',
-      'M256 155L268 201L308 190L275 223L290 262L256 239L219 267L235 222L201 198L246 201Z',
-      'M210 222L250 169H277L233 222ZM236 252L280 200H304L265 252Z',
-      'M203 214H236L252 180L267 230L278 206H308V222H288L263 264L249 217L243 230H203Z',
-      'M204 209Q225 170 257 205T308 198Q292 250 254 220T204 209ZM204 238Q225 199 257 234T308 227Q292 279 254 249T204 238Z',
-    ]
-    path(base, 'M256 142L315 183V250L256 291L197 250V183Z')
-    path(accent, 'M256 142L315 183V250L256 291L197 250V183Z', 5)
-    path(id === 4 ? panel : lace, marks[id - 3])
-  }
-  a.translate(512, 0)
-  rect('#20212b', 0, 0, 512, 512)
-  rect(trim, 113, 0, 286, 512, 63)
-  for (const [y, h] of [
-    [6, 123],
-    [152, 128],
-    [301, 98],
-    [418, 90],
-  ]) {
-    rect(base, 138, y, 236, h, 31)
-    rect(y > 380 ? trim : panel, 151, y + 5, 210, h - 12, 30)
-    printPanel(152, y + 6, 208, h - 14, 29, 0.7)
-    path(accent, 'M179 ' + (y + 14) + ' h154 l-18 19 H197Z')
-    rect(y === 6 ? lace : trim, 202, y + 41, 108, 8, 4)
-    for (let j = 0; j < 7; j++) rect(base, 178 + j * 24, y + h - 30, 9, 10, 4)
-  }
-  a.translate(512, 0)
-  rect(base, 0, 0, 512, 512)
-  rect(trim, 0, 61, 512, 396)
-  for (let x = 0; x < 512; x += 9) rect(base, x, 0, 4, 512)
-  rect(accent, 0, 102, 512, 18)
-  rect(panel, 0, 364, 512, 54)
-  rect(base, 161, 55, 190, 402, 37)
-  rect(panel, 169, 82, 174, 348, 32)
-  rect('#10141a', 182, 107, 148, 292, 27)
-  for (let j = 0; j < 3; j++) path(j === 2 ? lace : accent, 'M' + (203 + 34 * j) + ' 298l22 -96h22l-22 96Z')
-  a.setLineDash([5, 4])
-  path(lace, 'M190 270V128H321V390H190V269', 1.5)
-  a.setLineDash([])
-  for (let i = 0; i < 7; i++) {
-    rect(trim, 204 + i * 14, 144, 10, 31, 4)
-    rect(trim, 211 + i * 14, 333, 10, 31, 4)
-  }
-  a.resetTransform()
-  // Perforated knuckle panels and reflective raised stitching on the
-  // finger backs. Bake both into the existing textile, no extra draws.
-  for(let k=0;k<4;k++){
-    const x=171+k*45
-    for(let j=0;j<5;j++) for(let i=0;i<4;i++){
-      rect('#0008',x+3+i*8+(j%2)*2,389+12*j,4,5,2)
-      rect('#fff6',x+3+i*8+(j%2)*2,394+12*j,4,1,0)
-    }
-  }
-  for(const inset of [0,512,1024]){
-    for(const sign of [-1,1]){
-      const x=inset+256+sign*112
-      for(let y=36;y<473;y+=12){
-        rect('#000a',x-2,y,5,10,2)
-        rect(lace,x-1,y,2,7,1)
-      }
-    }
-  }
-  abrade(a, wear, seed, true)
-  const weave = [0, 1, 0, -1]
-  const pixels = a.getImageData(0, 0, c.width, c.height)
-  for (let j = 0; j < pixels.data.length; j += 4) {
-    const x = (j / 4) % 1536,
-      y = Math.floor(j / 6144)
-    const n =
-      0.95 + 0.13 * weave[(x + y + 1) & 3] + 0.08 * weave[(x - y) & 3] + 0.045 * weave[(x * 163 + y * 667) & 3]
-    for (let i = 0; i < 3; i++) pixels.data[j + i] *= n
-  }
-  a.putImageData(pixels, 0, 0)
-  const map = new T.CanvasTexture(c)
-  map.colorSpace = T.SRGBColorSpace
-  map.flipY = false
-  map.anisotropy = 4
-  return new T.MeshStandardMaterial({
-    map,
-    side:T.DoubleSide, vertexColors: true,
-    roughness: 0.62 + 0.074 * wear,
-    metalness: 0.045,
-  })
 }
 class Sew {
   points: number[] = []
   uv: number[] = []
   color: number[] = []
   idx: number[] = []
-  tube(kind: Style, axis: Pt, rows: Row[], steps: number, n: number) {
+  tube(kind: Style, axis: Pt, rows: Row[], steps: number, n: number, reinforced = false) {
     const start = this.points.length / 3
     const curve = new T.CatmullRomCurve3(rows.map(([x, y, z]) => v(x, y, z)))
     const roll = v(...axis),
@@ -191,7 +34,9 @@ class Sew {
       d = v()
     const exponent = kind === 'palm' ? 0.7 : kind === 'digit' ? 0.87 : 0.94
     const pow = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), exponent)
-    const col = { palm: 0, digit: 1, cuff: 2 }[kind]
+    const col = { palm: 0, digit: reinforced ? 1 : 1.5, cuff: 2 }[kind]
+    const thickness = kind === 'digit' ? 0.5 : 1
+    const length = kind === 'cuff' ? 0.755 : 0.994
     for (let j = 0; j <= steps; j++) {
       const t = j / steps,
         u = t * (rows.length - 1),
@@ -203,23 +48,25 @@ class Sew {
         dir = curve.getTangent(t, d)
       width.copy(roll).addScaledVector(dir, -roll.dot(dir)).normalize()
       height.crossVectors(dir, width)
-      let w = lerp(r0[3], r1[3], s),
+      const w = lerp(r0[3], r1[3], s),
         h = lerp(r0[4] ?? r0[3], r1[4] ?? r1[3], s)
-      const joint = kind === 'digit' ? Math.pow(Math.max(0, Math.cos(6 * Math.PI * (t - 0.31))), 12) : 0
-      const seam = kind === 'cuff' ? Math.pow(Math.sin(t * Math.PI * 8), 12) * 0.055 : joint * 0.075
+      const joint = kind === 'digit' ? Math.pow(Math.max(0, Math.cos(6.8 * Math.PI * (t - 0.365))), 12) : 0
+      const seam = kind === 'cuff' ? Math.pow(Math.sin(t * Math.PI * 3), 12) * 0.019 : joint * 0.075
       for (let i = 0; i <= n; i++) {
         const f = i / n,
           a = (f * 2 - 0.5) * Math.PI
-        const ridge = kind === 'palm' ? 1 + 0.085 * Math.cos(25 * pow(Math.cos(a))) * t * t : 1
+        const ridge = kind === 'palm' ? 1 + 0.032 * Math.cos(13 * pow(Math.cos(a))) * t * t : 1
         p.copy(at)
           .addScaledVector(width, w * pow(Math.cos(a)) * (1 - seam))
           .addScaledVector(height, h * pow(Math.sin(a)) * (1 - seam) * ridge)
         this.points.push(p.x * 0.001, p.y * 0.001, p.z * 0.001)
-        this.uv.push((col + 0.002 + 0.996 * f) / 3, 0.003 + t * 0.994)
+        // Preserve color on the sidewalls when the palm widens across the knuckles.
+        const u = kind === 'palm' ? f - 0.036 * Math.sin(f * 2 * Math.PI) : f
+        this.uv.push((col + 0.002 + (thickness - 0.004) * u) / 3, 0.003 + t * length)
         const lit =
           (kind === 'digit' ? 0.84 + 0.16 * Math.sin(a) : 1) *
-          (1 - joint * 0.35) *
-          (1 - 0.15 * Math.cos(f * 21 + t * 7) ** 12)
+          (1 - joint * 0.16) *
+          (1 - 0.05 * Math.cos(f * 21 + t * 7) ** 12)
         this.color.push(lit, lit, lit)
         if (j && i) {
           const q = start + j * (n + 1) + i
@@ -238,11 +85,46 @@ class Sew {
     return g
   }
 }
+// Measure both elf hands once in their local digit coordinates. The thumb
+// is digit zero in elf.json and the last path in each of the weapon poses.
+const rings = 16
+function contours(vertices: number[][]) {
+  const profiles = Array.from({ length: 5 }, () => new Float32Array(rings + 1))
+  for (const [digit, a, b, c] of vertices) {
+    if (digit < 0) continue
+    const profile = profiles[digit === 0 ? 4 : digit - 1]
+    const t = T.MathUtils.clamp(digit === 0 ? (a - 0.24) / 0.93 : a, 0, 1)
+    const j = Math.round(t * rings)
+    profile[j] = Math.max(profile[j], Math.hypot(c * 1.12, b * 1.09))
+  }
+  return profiles
+}
+const left = contours(elf.LHand[0] as number[][]),
+  right = contours(elf.RHand[0] as number[][])
 function skin(shape: Shape, relax: boolean) {
-  let centers:Pt[]=[]
-  const paths:Pt[][]=[]
-  const palm=(_:Pt,rows:Row[])=>{centers=rows.map(([x,y,z])=>[x,y,z])}
-  const digit=(_:Pt,p:Pt[],r=11)=>{paths.push(p)}
+  const textile = new Sew()
+  const profile = shape === 'trigger' || shape === 'blade' ? right : left
+  const palm = (axis: Pt, rows: Row[]) => textile.tube('palm', axis, rows, 16, 24)
+  let index = 0
+  function digit(axis: Pt, points: Pt[], radius: number) {
+    const curve = new T.CatmullRomCurve3(points.map((p) => v(...p)))
+    const rows: Row[] = []
+    // Ease between the sampled sections with a minimum clearance for
+    // padding. Keep identical ring topology in every GPU morph.
+    const padding = (j: number) => {
+      const r = radius * (1 - (0.21 * j) / rings)
+      return T.MathUtils.clamp(profile[index][j] + 0.9, r, 1.15 * r)
+    }
+    for (let j = 0; j <= rings; j++) {
+      // Reserve a final close-spaced ring for rounded fingertip caps.
+      const pt = curve.getPointAt(j === rings - 1 ? 0.96 : j / rings)
+      const r = (padding(Math.max(j - 1, 0)) + 2 * padding(j) + padding(Math.min(j + 1, rings))) * 0.25
+      const cap = j === rings ? 0.015 : j === rings - 1 ? 0.86 : 1
+      rows.push([pt.x, pt.y, pt.z, r * cap, r * cap * 1.04])
+    }
+    textile.tube('digit', axis, rows, rings, 14, index === 1 || index === 2)
+    index++
+  }
   let wrist: Pt
   const width: Pt = [1, 0, 0],
     up: Pt = [0, 1, 0]
@@ -540,7 +422,7 @@ function skin(shape: Shape, relax: boolean) {
       break
     }
   }
-  return { geo: elfHand(shape==="trigger"||shape==="blade",paths,centers), wrist: v(...wrist).multiplyScalar(0.001) }
+  return { geo: textile.geo(), wrist: v(...wrist).multiplyScalar(0.001) }
 }
 
 export class Glove extends T.Group {
@@ -582,15 +464,15 @@ function cuff(material = textile(0)) {
     'cuff',
     [1, 0, 0],
     [
-      [0, -62, 0, 29],
-      [0, -61, 0, 42],
-      [0, -56, 0, 45],
-      [0, -51, 0, 46],
-      [0, -25, 0, 42],
-      [0, -16, 0, 39],
-      [0, 1, 0, 36],
-      [0, 7, 0, 32],
-      [0, 10, 0, 0.4],
+      [0, -40, 0, 23],
+      [0, -39, 0, 35],
+      [0, -38, 0, 36],
+      [0, -34, 0, 35],
+      [0, -20, 0, 34],
+      [0, -6, 0, 33],
+      [0, 0, 0, 34],
+      [0, 3, 0, 33],
+      [0, 6, 0, 0.4],
     ],
     32,
     32,
@@ -619,7 +501,7 @@ function idBand() {
   )
   const geo = s.geo()
   const uv = geo.getAttribute('uv')
-  for (let i = 0; i < uv.count; i++) uv.setX(i, 3 * uv.getX(i) - 2)
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 3 * uv.getX(i) - 2, uv.getY(i) / 0.765)
   const canvas = document.createElement('canvas')
   canvas.width = 768
   canvas.height = 128
@@ -658,7 +540,10 @@ export class Forearm extends T.Group {
   private band?: T.Mesh
   constructor(left: boolean) {
     super()
-    this.sleeve = new T.Mesh(elfArm(left),textile(0))
+    const arm = elfArm(left)
+    const uv = arm.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 0.8 + 0.19 * uv.getY(i))
+    this.sleeve = new T.Mesh(arm, textile(0))
     this.add(this.sleeve, this.cuff)
     if (!left) {
       this.band = idBand()
@@ -673,7 +558,7 @@ export class Forearm extends T.Group {
   }
   reach(length: number) {
     this.cuff.position.y = length
-    this.sleeve.scale.y = length - 0.037
+    this.sleeve.scale.y = length - 0.02
     if (this.band) this.band.position.y = this.sleeve.scale.y * 0.8
   }
 }
@@ -689,12 +574,24 @@ export function gloveShowcase(id = 0, wear = 0, seed = 0) {
   hand.pose(0.14)
   band.rotateX(-Math.PI / 2).rotateY(Math.PI)
   model.add(hand, band)
-  model.setRotationFromMatrix(new T.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1))
-  const box = new T.Box3().setFromObject(model, true)
+  // Show the pair from the back, with both thumbs facing in. The opposite
+  // glove shares its geometry and materials only within this preview.
+  model.rotation.x = Math.PI / 2
+  const mirror = new T.Group()
+  mirror.add(hand.children[0].clone(), band.clone())
+  mirror.rotation.x = Math.PI / 2
+  mirror.scale.x = -1
+  model.position.x = -0.087
+  mirror.position.x = 0.087
+  model.rotateOnWorldAxis(v(0, 0, 1), 0.055)
+  mirror.rotateOnWorldAxis(v(0, 0, 1), -0.055)
+  const pair = new T.Group()
+  pair.add(model, mirror)
+  const box = new T.Box3().setFromObject(pair, true)
   const size = box.getSize(v())
   const scale = Math.min(1.45 / size.x, 0.66 / size.y)
-  model.scale.setScalar(scale)
-  model.position.copy(box.getCenter(v())).multiplyScalar(-scale)
-  root.add(model)
+  pair.scale.setScalar(scale)
+  pair.position.copy(box.getCenter(v())).multiplyScalar(-scale)
+  root.add(pair)
   return root
 }

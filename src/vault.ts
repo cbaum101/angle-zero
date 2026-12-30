@@ -30,6 +30,9 @@ export const kits = [
   'Solar Wing',
   'Jade Moth',
   'Twilight Wing',
+  // Append only. Saved profiles and crafts refer to the existing IDs.
+  'Ion Cascade', 'Solar Flare', 'Phase Shift', 'Reactor Bloom',
+  'Ice Circuit', 'Solar Rush', 'Orchid Volt', 'Acid Sprint',
 ]
 export const packs = ['Afterburn', 'Slipstream', 'Eclipse']
 export const colors = ['#ff7333', '#8de6ff', '#f941ab', '#ffda38', '#ff4248', '#ad94ff']
@@ -146,6 +149,20 @@ export const caseCatalog: Collection[] = [
       { id: 20, odds: 0.6 },
     ],
   },
+  {
+    name: 'Flux', group: 'Featured', color: '#34dbff', price: 100,
+    drops: [
+      { id: 24, odds: 30 }, { id: 28, odds: 24 }, { id: 26, odds: 24 }, { id: 30, odds: 18 },
+      { id: 19, odds: 4 },
+    ],
+  },
+  {
+    name: 'Overdrive', group: 'Featured', color: '#ff6935', price: 100,
+    drops: [
+      { id: 25, odds: 30 }, { id: 29, odds: 24 }, { id: 27, odds: 24 }, { id: 31, odds: 18 },
+      { id: 21, odds: 4 },
+    ],
+  },
 ]
 const historyLimit = 50
 const batches = [1, 2, 3, 4, 5, 10]
@@ -155,17 +172,19 @@ export const jobs = ['5 eliminations', '3 in one life', '2 headshot kills', '2 c
 export const goals = [5, 3, 2, 2],
   bounty = [30, 45, 40, 35]
 export type Item = { id: number; wear: number; seed: number; souvenir?: boolean; exclusive?: boolean }
-const slotFor = (id: number) => (id >= 12 ? 'blade' : id >= 6 ? 'hands' : 'gun')
-const rank = (item: Item) =>
-  item.exclusive || (item.souvenir && item.id >= 12)
-    ? 4
-    : item.souvenir || item.id >= 12
-      ? 3
-      : item.id >= 6
-        ? 2
-        : item.id >= 3
-          ? 1
-          : 0
+export const slotFor = (id: number) =>
+  id >= 24 ? (id < 28 ? 'gun' : 'hands') : id >= 12 ? 'blade' : id >= 6 ? 'hands' : 'gun'
+export const gunPaint = (id: number) => id >= 24 ? id - 17 : id + 1
+export const handPaint = (id: number) => id >= 28 ? id - 19 : id - 3
+const accents = ['#3de3ff', '#ff6935', '#ec73ff', '#bbff5a']
+export const finishColor = (id: number) => id >= 24 ? accents[(id - 24) % 4] : colors[id % 6]
+function rank(item: Item) {
+  const slot = slotFor(item.id)
+  if (item.exclusive || (item.souvenir && slot === 'blade')) return 4
+  if (item.souvenir || slot === 'blade') return 3
+  if (slot === 'hands' || item.id >= 24) return 2
+  return item.id >= 3 ? 1 : 0
+}
 export function rarity(item: Item) {
   return ['Common', 'Uncommon', 'Rare', 'Ultra Rare', 'Mythical'][rank(item)]
 }
@@ -173,9 +192,9 @@ export function sellValue(item: Item) {
   const base = item.exclusive
     ? 2500
     : item.souvenir
-      ? item.id >= 12
+      ? slotFor(item.id) === 'blade'
         ? 780
-        : item.id >= 6
+        : slotFor(item.id) === 'hands'
           ? 200
           : 125
       : [12, 30, 72, 320][rank(item)]
@@ -206,7 +225,7 @@ export function offers(day = shopDay()) {
   const ids = [0, 6, 1, 7, 2, 8, 3, 9]
   return [0, 1, 4, 5].map((i) => ids[(day * 2 + i) % 8])
 }
-export const price = (id: number) => (id >= 6 ? 140 : 85)
+export const price = (id: number) => (slotFor(id) === 'hands' ? 140 : 85)
 export const makeWallet = () => ({
   stats: emptyStats(),
   credits: 0,

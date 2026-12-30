@@ -126,6 +126,14 @@ export function volume(n: number) {
   level = Number.isFinite(n) ? Math.min(1, Math.max(0, n)) * 0.55 : 0
   if (ctx) bus.gain.value = level
 }
+// Each row adds a short transient and a decaying tail to the original report.
+// Hz in/out, seconds, peak, waveform, second sweep in/out and its start delay.
+const signatures = [
+  [2760, 330, 0.116, 0.15, 'sine', 1180, 198, 0.028],
+  [288, 48, 0.159, 0.23, 'triangle', 810, 99, 0.008],
+  [419, 1700, 0.084, 0.13, 'sine', 1360, 410, 0.037],
+  [1570, 293, 0.065, 0.14, 'triangle', 1950, 720, 0.046],
+] as const
 export function sound(
   event: EventKind | 'gate' | 'finish',
   a: Actor,
@@ -139,6 +147,7 @@ export function sound(
   sourceX = a.x,
   sourceZ = a.z,
   weapon = '',
+  finish = -1,
 ) {
   if (
     !ctx ||
@@ -274,6 +283,28 @@ export function sound(
   }
   // Only committed game events start voices. Never queue future rounds on mouse-down.
   if (!a.id && (event === 'switch' || event === 'reload' || event === 'down')) stopReload()
+  const voiceprint = !a.id && slot !== 2 && (event === 'fire' || event === 'switch')
+    ? signatures[finish - 24] : undefined
+  if (voiceprint) {
+    const [start, end, duration, level, wave, echo, tail, delay] = voiceprint
+    const draw = event === 'switch'
+    for (let i = 0; i < 2; i++) {
+      const source = ctx.createOscillator(), gain = ctx.createGain()
+      const time = onset + (i ? delay : 0)
+      const length = duration * (draw ? 1.55 : 1) * (i ? 0.82 : 1)
+      const from = i ? echo : start, to = i ? tail : end
+      source.type = wave
+      source.frequency.setValueAtTime(draw ? to : from, time)
+      source.frequency.exponentialRampToValueAtTime(draw ? from : to, time + length)
+      gain.gain.setValueAtTime(0, time)
+      gain.gain.linearRampToValueAtTime(amp * level * (draw ? 0.43 : 1) * (i ? 0.66 : 1), time + 0.003)
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + length)
+      source.connect(gain).connect(pan)
+      release(source, gain)
+      source.start(time)
+      source.stop(time + length)
+    }
+  }
   const sampleKey =
     event === 'reload' && weapon === 'rif_m4a1'
       ? 'm4reload'
@@ -290,7 +321,7 @@ export function sound(
       gain = ctx.createGain()
     source.buffer = clips[index]
     source.playbackRate.value = 1 + (Math.random() - 0.5) * 0.018
-    gain.gain.value = amp * (a.id ? 0.78 : 1.24)
+    gain.gain.value = amp * (a.id ? 0.78 : voiceprint ? 1.17 : 1.24)
     source.connect(gain).connect(pan)
     release(source, gain)
     if (sampleKey === 'm4reload') {

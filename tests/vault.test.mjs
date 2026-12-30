@@ -26,6 +26,7 @@ import {
   profileProgress,
   levelAZ,
   kits,
+  slotFor, gunPaint, handPaint,
 } from '../src/vault.ts'
 
 test('Eastern rotation follows DST and replaces all four offers at 19:00', () => {
@@ -185,7 +186,7 @@ test('A corrupt locker record cannot silently change the equipped duplicate afte
 
 test('Every advertised case returns its exact probabilities and every finish is reachable', () => {
   const seen = new Set()
-  assert.equal(caseCatalog.length, 11)
+  assert.equal(caseCatalog.length, 13)
   const collections = new Set()
   for (const [index, c] of caseCatalog.entries()) {
     collections.add(c.name)
@@ -358,4 +359,25 @@ test('secret gold pin upgrades six-pin saves without changing equipment or award
   assert.equal(loaded.pin, 6)
   assert.equal(claimPin(loaded, 'NeEgY'), 'Already redeemed')
   assert.equal(restore({ ...w, pins: [true] }).pin, 0)
+})
+
+test('Pulse keeps existing inventory IDs and weapon assignments through restore and sale', () => {
+  const items = [0,24,28,19,26,31].map((id,seed)=>({id,seed,wear:1}))
+  for (const [id, paint] of [[0,1],[5,6],[24,7],[27,10]]) {
+    assert.equal(slotFor(id),'gun')
+    assert.equal(gunPaint(id),paint)
+  }
+  for (const [id, paint] of [[6,3],[11,8],[28,9],[31,12]]) {
+    assert.equal(slotFor(id),'hands')
+    assert.equal(handPaint(id),paint)
+  }
+  const w = restore({items,gun:1,hands:2,blade:3,finishes:{'0:rif_m4a1':4,'1:rif_ak47':1,'1:snip_awp':2}})
+  assert.deepEqual(w.finishes,{'0:rif_m4a1':4,'1:rif_ak47':1})
+  assert.equal(sellItems(w,[4]),0)
+  assert.ok(sellItems(w,[0])>0)
+  assert.deepEqual([w.gun,w.hands,w.blade],[0,1,2])
+  assert.deepEqual(w.finishes,{'0:rif_m4a1':3,'1:rif_ak47':0})
+  assert.deepEqual(restore(JSON.parse(JSON.stringify(w))),w)
+  const broken = restore({items,gun:5,hands:1,blade:4})
+  assert.deepEqual([broken.gun,broken.hands,broken.blade],[-1,-1,-1])
 })

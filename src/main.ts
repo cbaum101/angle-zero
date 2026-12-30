@@ -36,6 +36,7 @@ import { portraitPicture } from './telemetry'
 import { Horde } from './horde'
 import { survivalSites, survivalScenes } from './depot'
 import { caseDesk } from './cases'
+import { loot } from './caseArt'
 import nightShift from '../assets/night-shift.mp3'
 
 import { combatScene } from './sim'
@@ -59,6 +60,7 @@ import {
   profileProgress,
   wear,
   kits,
+  slotFor, finishColor, caseCatalog,
   price,
   colors,
   shopDay,
@@ -221,6 +223,7 @@ if (savedBlade) {
 }
 const overlay = $('overlay'),
   dialog = $('dialog')
+let returnFromPreview: (() => void) | undefined
 let page = 'home',
   modal = '',
   ready = false,
@@ -383,7 +386,14 @@ function soundtrack() {
   }
 }
 document.addEventListener('visibilitychange', soundtrack)
+function syncShotButton() {
+  const button = document.getElementById('sampleSound') as HTMLButtonElement | null
+  if (!button) return
+  button.disabled = o.mute || !o.volume
+  button.textContent = button.disabled ? 'Sound muted' : 'Play shot'
+}
 function audio() {
+  syncShotButton()
   soundtrack()
   volume(o.mute ? 0 : o.volume / 100)
   $('sound').innerHTML =
@@ -466,6 +476,11 @@ function dismiss() {
   modal = ''
 }
 function go(target: string) {
+  if (returnFromPreview) {
+    returnFromPreview = undefined
+    $('armory').classList.remove('sampling')
+    $('sampleRail')?.remove()
+  }
   cancelCraft()
   if (page === 'game' && target !== 'game'){stopReload();diagnostics.finish('Left match')}
   if (target !== 'game') {
@@ -979,6 +994,63 @@ sidebar.querySelector('h2')!.after(tabs18)
 const owned18=document.createElement('div')
 owned18.id='owned18'
 $('armory').append(owned18)
+// Case inspection is a transient studio view. No equipment or wallet mutation.
+function inspectDrop(id: number, collection: number, back: () => void) {
+  const entry = caseCatalog[collection]
+  if (!ready || !entry.drops.some(d => d.id === id)) return
+  go('armory')
+  returnFromPreview = () => { go('cases'); back() }
+  $('armory').classList.add('sampling')
+  const rail = document.createElement('aside')
+  rail.id = 'sampleRail'
+  $('armory').append(rail)
+  rail.innerHTML = `<button id="backToCase">‹ &nbsp; Back to case</button>
+    <div class="label">Collection preview</div><h2>${entry.name}</h2>
+    ${entry.drops.map(d => `<button id="sample${d.id}" style="--ink:${finishColor(d.id)}">
+      <span>${loot(d.id)}</span><b>${kits[d.id]}</b><small>${d.odds}%</small></button>`).join('')}
+    <p>Preview only · Your loadout stays equipped.</p>`
+  click('backToCase', returnFromPreview)
+  // Start with the gun pictured on the drop card. Once changed, preserve the
+  // player's chosen gun so they can compare different finishes on that model.
+  const pictured = ['rif_ak47', 'snip_awp', 'pist_deagle', 'shot_nova', 'smg_mp7', 'rif_m4a1_s']
+  let chosen: string | undefined
+  let nextShot = 0
+  const player = new Actor(0)
+  function display(n: number) {
+    resetStudio()
+    const it = { ...entry.drops.find(d => d.id === n)!, wear: 0, seed: 0 }
+    for (const drop of entry.drops) $('sample' + drop.id).setAttribute('aria-pressed', String(n === drop.id))
+    const kind = slotFor(n)
+    label('itemName', kits[n])
+    label('finishName', kind === 'hands' ? 'Sport gloves' : kind === 'blade' ? bladeNames[Math.floor((n-12)/4)] : n >= 24 ? 'Animated finish' : 'Firearm finish')
+    $('swatches').innerHTML = ''
+    if (kind === 'gun') {
+      const key = chosen ?? pictured[n >= 24 ? [0, 1, 2, 4][n-24] : n]
+      const gun = guns.find(g => g.id === key) ?? guns[0]
+      $('swatches').innerHTML = `<select id="sampleWeapon" aria-label="Preview weapon">${guns.map(g =>
+        `<option value="${g.id}" ${g === gun ? 'selected' : ''}>${g.name}</option>`).join('')}</select>
+        <button class="access" id="sampleSound"></button>`
+      syncShotButton()
+      const select = $('sampleWeapon') as HTMLSelectElement
+      select.onchange = () => {
+        chosen = select.value
+        display(n)
+        $('sampleWeapon').focus()
+      }
+      click('sampleSound', () => {
+        const now = performance.now()
+        if (now < nextShot || o.mute || !o.volume) return
+        nextShot = now + 240
+        unlock()
+        sound('fire', player, player, gun.slot, 0, false, 'concrete', false, false, 0, 0, gun.id, n)
+      })
+      preview(gun.slot, 0, 0, it, false, 0, undefined, gun.id)
+    } else if (kind === 'hands') preview(6, 0, 0, it)
+    else preview(bladeSlot(Math.floor((n-12)/4)), n % 4, 0, it, false, 0, it)
+  }
+  for (const d of entry.drops) click('sample' + d.id, () => display(d.id))
+  display(id)
+}
 function arsenal() {
   if (!ready) return
   go('armory')
@@ -1093,8 +1165,8 @@ function updateStudio() {
       })
       .join('') + '<button id="locker" class="access">Open locker &nbsp; ›</button>'
   $('locker').textContent='Locker · '+o.wallet.items.length+' ›'
-  const owned=o.wallet.items.map((it,i)=>({it,i})).reverse().filter(({it})=>hands?it.id>=6&&it.id<12:blade?Math.floor((it.id-12)/4)===o.knife:it.id<6)
-  owned18.innerHTML='<b>Owned finishes · '+owned.length+'</b><div>'+owned.map(({it,i})=>'<button id="finish18_'+i+'" aria-pressed="'+(it===item)+'" style="--tone:'+colors[it.id%6]+'">'+kits[it.id]+'<small>'+wear[it.wear]+' · #'+it.seed+'</small></button>').join('')+(!owned.length?'<small>No owned finishes for this item</small>':'')+'</div>'
+  const owned=o.wallet.items.map((it,i)=>({it,i})).reverse().filter(({it})=>slotFor(it.id)===(hands?'hands':blade?'blade':'gun') && (!blade||Math.floor((it.id-12)/4)===o.knife))
+  owned18.innerHTML='<b>Owned finishes · '+owned.length+'</b><div>'+owned.map(({it,i})=>'<button id="finish18_'+i+'" aria-pressed="'+(it===item)+'" style="--tone:'+finishColor(it.id)+'">'+kits[it.id]+'<small>'+wear[it.wear]+' · #'+it.seed+'</small></button>').join('')+(!owned.length?'<small>No owned finishes for this item</small>':'')+'</div>'
   for(const {it,i} of owned)click('finish18_'+i,()=>{
     if(hands)o.wallet.hands=i
     else if(blade){o.wallet.blade=i;o.finish=it.id%4}
@@ -1202,7 +1274,7 @@ click('notes', () =>
   panel(
     'notes',
     'Patch notes',
-    '<b>0.23.1 / CASES</b><p>One horizontal reel per drop. New weapon art shows each finish on a different gun. Wear and pattern appear on your result card.</p><b>0.23 / AFTERGLOW</b><p>Double XP every weekend. New HUD feedback, spatial effects, smoother edges and contact shadows.</p><b>0.22 / OVERDRIVE</b><p>Try Gun Run and Headshots Only in Deathmatch, practice any hop stage, claim solo Zombie bonuses and race three new range boards.</p><b>0.21 / NEON DRIFT</b><p>Choose Bunny Hop → Neon Drift for ten new stages and a separate top ten. Improved camera stability and course collision checks.</p><b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
+    '<b>0.24 / PULSE</b><p>Flux and Overdrive cases bring four animated weapon finishes with distinct shot sounds, sport gloves and polished blades. Select Inspect 3D on a drop to try it for free.</p><b>0.23.1 / CASES</b><p>One horizontal reel per drop. New weapon art shows each finish on a different gun. Wear and pattern appear on your result card.</p><b>0.23 / AFTERGLOW</b><p>Double XP every weekend. New HUD feedback, spatial effects, smoother edges and contact shadows.</p><b>0.22 / OVERDRIVE</b><p>Try Gun Run and Headshots Only in Deathmatch, practice any hop stage, claim solo Zombie bonuses and race three new range boards.</p><b>0.21 / NEON DRIFT</b><p>Choose Bunny Hop → Neon Drift for ten new stages and a separate top ten. Improved camera stability and course collision checks.</p><b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
   ),
 )
 function progressPage(){
@@ -1240,7 +1312,7 @@ $('sideName').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();
 function news(weapons=false){
  panel('news',"What's new",weapons?
  '<div class="newsGuns">'+[['rif_ak47','AK-47','Rebuilt receiver'],['snip_awp','AWP','Bolt action'],['mach_m249','M249','Belt-fed heavy'],['pist_deagle','Desert Eagle','New sidearm model']].map(([id,n,d])=>'<article><img alt="" src="'+silhouette(id)+'"><b>'+n+'</b><small>'+d+'</small></article>').join('')+'</div><p>20 new firearm models. Open B in local combat and select Model for alternate looks. Damage and ammo stay the same. Press F to inspect your loadout.</p>':
- '<div class="feature"><small>FIELD UPDATE　 /　 0.23.1</small><strong>Afterglow</strong><span>Double XP every Saturday and Sunday, Eastern time.</span></div><div class="highlights"><article><b>Watch the roll</b>Watch items slide under the gold marker. See every possible drop and its odds below the reel.</article><article><b>Read the fight</b>Watch your health, ammo and score react to each play.</article><article><b>See the space</b>Contact shadows ground the scenery. Lightweight materials now support edge smoothing on compatible hardware.</article><article><b>Hear the hit</b>Directional feedback helps you locate incoming fire. Menu sounds follow your volume settings.</article></div>',
+ '<div class="feature"><small>FIELD UPDATE　 /　 0.24</small><strong>Pulse</strong><span>Two cases. Four animated finishes. Four new pairs of sport gloves.</span></div><div class="highlights"><article><b>Flux</b>Trace electric blue currents with Ion Cascade or switch to the violet waves of Phase Shift.</article><article><b>Overdrive</b>Go molten with Solar Flare or light up the barrel with Reactor Bloom.</article><article><b>Try it first</b>Choose Inspect 3D on a case item. Rotate it, switch guns and hear the shot for free.</article><article><b>Hands on</b>Match your gloves to your weapon. Press F in a match to catch the light on a polished blade.</article></div>',
  true)
  dialog.insertAdjacentHTML('beforeend','<div class="newsActions">'+button('newsNext',weapons?'‹ Overview':'New weapons ›')+button('newsDone','Continue',true)+'</div>')
  click('newsNext',()=>news(!weapons));click('newsDone',dismiss)
@@ -1329,8 +1401,9 @@ const desk = caseDesk($('caseDesk'), o.wallet, {
     o.finish = (id - 12) % 4
     selection = bladeSlot(o.knife)
   },
+  tryItem: inspectDrop,
   preview: (id: number) => {
-    selection = id >= 12 ? bladeSlot(o.knife) : id >= 6 ? 6 : primaryPick()
+    selection = slotFor(id) === 'blade' ? bladeSlot(o.knife) : slotFor(id) === 'hands' ? 6 : primaryPick()
     arsenal()
   },
   pass: () => pass(),
@@ -1348,9 +1421,9 @@ function card(item: Item, action: string, id: string) {
     '<button class="loot" id="' +
     id +
     '" style="--glow:' +
-    colors[item.id % 6] +
+    finishColor(item.id) +
     '"><small>' +
-    (item.id >= 6 ? 'Sport gloves' : 'Firearms') +
+    (slotFor(item.id) === 'hands' ? 'Sport gloves' : 'Firearms') +
     ' &nbsp; / &nbsp; ' +
     wear[item.wear] +
     '</small><img src="' +
@@ -1418,7 +1491,7 @@ function shop(section = 0, note = '') {
   )
   binders.forEach((f) => f())
   click('contracts', () => pass())
-  if (page === 'armory') {
+  if (page === 'armory' && !returnFromPreview) {
     updateStudio()
   }
 }
@@ -1450,7 +1523,7 @@ function reveal(item: Item) {
     '<img class="rewardPic" alt="" src="' +
       cosmeticPic(item) +
       '"><p>' +
-      (item.id >= 6 ? 'Sport gloves' : 'Firearm coating') +
+      (slotFor(item.id) === 'hands' ? 'Sport gloves' : 'Firearm coating') +
       ' &nbsp; / &nbsp; ' +
       wear[item.wear] +
       ' &nbsp; / &nbsp; Pattern #' +
@@ -1460,8 +1533,8 @@ function reveal(item: Item) {
       button('store', 'View locker'),
   )
   click('equipNow', () => {
-    if(item.id<6)o.wallet.finishes={}
-    o.wallet[item.id >= 6 ? 'hands' : 'gun'] = idx
+    if(slotFor(item.id)==='gun')o.wallet.finishes={}
+    o.wallet[slotFor(item.id)] = idx
     shop(2, kits[item.id] + ' equipped')
   })
   click('store', () => shop(2))
@@ -1666,6 +1739,7 @@ function deploy(level?: Expedition, room?: Room, survival?: number, practice = -
         x,
         z,
         a.id && !m.duelRule ? (a.side ? "rif_ak47" : "rif_m4a1") : m.loadout[m.slot]?.id,
+        !a.id && m.slot !== 2 && (kind === 'fire' || kind === 'switch') ? gunItem()?.id : undefined,
       )
     },
     survival !== undefined ? 0 : (room?.map ?? o.map),
@@ -1865,6 +1939,7 @@ window.onkeydown = (e) => {
     if (!e.repeat) {
       if (modal === 'pause') return
       else if (modal) closePanel()
+      else if (returnFromPreview) return returnFromPreview()
       else if(page==='armory'&&cancelCraft())return
       else if (page === 'armory' || (page === 'cases' && !desk.back())) go('home')
       else if (playing()) pause()
@@ -1911,8 +1986,11 @@ window.onkeydown = (e) => {
   if (e.code === 'KeyB' && m.horde) return m.horde.say('Use E at a glowing gun outline')
   if (e.code === 'KeyB' && !m.hop) return buy()
   if (e.code === 'KeyG') {
-    o.wallet.hands = -1
-    o.glove = (o.glove + 1) % gloves.length
+    const owned = o.wallet.items.flatMap((it, i) => slotFor(it.id) === 'hands' ? [i] : [])
+    const current = o.wallet.hands < 0 ? o.glove : gloves.length + owned.indexOf(o.wallet.hands)
+    const next = (current + 1) % (gloves.length + owned.length)
+    o.wallet.hands = owned[next - gloves.length] ?? -1
+    if (next < gloves.length) o.glove = next
     save()
     return
   }

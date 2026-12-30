@@ -2,11 +2,22 @@
 
 <img src="docs/home.jpg" alt="ANGLE ZERO • NOVA versus ROGUE • Tactical browser FPS" width="100%">
 
-**PUBLIC ALPHA  0.23.1** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
+**PUBLIC ALPHA  0.24.0** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
 
 [**Play online**](https://angle-zero.pages.dev)　 ·　 [Controls](#controls)　 ·　 [Run the server](cloud/README.md)　 ·　 [Report a bug](https://github.com/cbaum101/angle-zero/issues/new)
 
 </div>
+
+## 0.24.0 Pulse
+
+Open **Cases → Flux or Overdrive → Inspect 3D**. Rotate the drop, switch between all 34 guns and use **Play shot** to hear each finish. The preview is free and leaves your loadout untouched. Each opening costs 100 earned credits.
+
+| Case | Animated gun finishes | Sport gloves | Returning knife |
+| --- | --- | --- | --- |
+| Flux | Ion Cascade, Phase Shift | Ice Circuit, Orchid Volt | Blue Crescent |
+| Overdrive | Solar Flare, Reactor Bloom | Solar Rush, Acid Sprint | Solar Wing |
+
+Use **Locker** to equip a finish across all guns, or **Arsenal** to set individual team and weapon overrides. Press **F** to inspect during a match. Cosmetic sounds play locally.
 
 ## 0.20.1 Showdown
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0 Pulse
+
+- Flux and Overdrive each contain two animated firearm finishes, two sport glove variants and a returning knife finish. Inspect individual drops and play gun sounds before opening.
+- Ion Cascade, Solar Flare, Phase Shift and Reactor Bloom add scrolling light, sculpted weapon details and local firing and draw effects. Opponent audio and weapon stats stay the same.
+- Ice Circuit, Solar Rush, Orchid Volt and Acid Sprint bring new glove colors. Blades have a more reflective finish.
+- Existing inventory IDs and per-weapon assignments carry forward.
+
 ## 0.23.1 Horizontal case openings
 
 - Each opening now slides item cards under a fixed gold marker and highlights the saved drop. All 11 cases display their own possible rewards and exact odds below the reel. Wear and pattern appear on the results screen.

@@ -1,3 +1,5 @@
+import { sportPalettes } from './sportPalettes.ts'
+
 // Original vector cards. Crates use three projected planes sharing the same edges.
 // In the reel each finish is drawn once into a local sprite, then instanced by <use>.
 const marks = [
@@ -12,6 +14,8 @@ const marks = [
   'M-19-10L-8-3L0-16L8-3L19-10L14 6H-14ZM-12 9H12L9 13H-9Z',
   'M0-19L5-5L19 0L5 5L0 19L-5 5L-19 0L-5-5ZM-14-14L-7-10L-10-7ZM14-14L7-10L10-7ZM14 14L7 10L10 7ZM-14 14L-7 10L-10 7Z',
   'M-16 10L0-17L16 10H9L0-5L-9 10ZM-5 4H5L1 11H-9Z',
+  'M-5-16H10L-1-3H12L-12 17L-4 3H-16ZM14-11L20-4L15 4L16-3ZM-16 7L-14 13L-20 6Z',
+  'M-19-11L0 0L-19 12L-14 1ZM-6-14L16 0L-6 14L2 0ZM14-8L21 0L14 8L17 0Z',
 ]
 const seq = (n: number, fn: (i: number) => string) => Array.from({ length: n }, (_, i) => fn(i)).join('')
 const path = (fill: string, d: string, attrs = '') => `<path fill="${fill}" d="${d}" ${attrs}/>`
@@ -51,9 +55,11 @@ export function crate(index: number, color: string): string {
     <path fill="#0a1018" d="M0 0H14V13H0ZM0 78H14V92H0Z"/>
     <path fill="${f('steel')}" d="M1 0H14V5H1ZM1 78H14V83H1Z"/>
     <path fill="#82909f" d="M5 7H8V10H5ZM5 86H8V89H5Z"/>`
+  const advanced = index === 11 || index === 12
   const body = (side: boolean) => {
     const w = side ? 80 : 160
     return `<rect width="${w}" height="92" fill="${f(side ? 'side' : 'front')}"/>
+      ${advanced ? `<path fill="#080f1d" opacity=".79" d="M0 0H${w}V92H0Z"/><path fill="${ink}" d="M0 5H${w}V8H0ZM0 79H${w}V81H0Z"/>` : ''}
       <path fill="#0b111a" d="M0 19H${w}V26H0ZM0 88H${w}V92H0Z"/>
       <path fill="#fff" opacity=".58" d="M0 0H${w}V2H0ZM0 26H${w}V27H0Z"/>
       <path fill="#000" opacity=".36" d="M0 15H${w}V20H0ZM0 85H${w}V89H0Z"/>
@@ -74,7 +80,7 @@ export function crate(index: number, color: string): string {
     <ellipse cx="142" cy="144" rx="140" ry="33" fill="${f('shade')}"/>
     <path fill="#03060a" opacity=".68" d="M16 136L179 170L266 130L118 105Z"/>
     <g transform="matrix(1 .1625 0 1 20 46)">
-      ${body(false)}${path('#141821', stripe, 'opacity=".8"')}
+      ${body(false)}${path(advanced ? ink : '#141821', stripe, 'opacity=".8"')}
       <path fill="${f('rib')}" d="M42 25H49V87H42ZM111 25H118V87H111Z"/>
       <path stroke="#fff" opacity=".42" d="M14 83H40M120 83H146"/>
       ${plate}
@@ -236,7 +242,10 @@ function firearm(id: number, k: string, accent: string) {
             'M72 39H194L207 47V72H168L163 81H135L131 70H112L102 103H81L91 73H72ZM137 79H161L176 118L151 122ZM193 45H228V65H193Z',
           ) +
           steelwork('M99 40V24H133L140 40ZM82 44H167V53H82ZM149 120L176 115L180 122L151 127Z') +
-          path(edge, 'M104 38V28H128L132 38ZM82 70H111L106 81H90ZM145 79L156 113L149 114L139 79ZM193 58H227V65H193Z') +
+          path(
+            edge,
+            'M104 38V28H128L132 38ZM82 70H111L106 81H90ZM145 79L156 113L149 114L139 79ZM193 58H227V65H193Z',
+          ) +
           ribs(198, 47, 6, 5, 11) +
           ribs(240, 45, 5, 5, 14, -4) +
           groove('M108 29H119M84 49H110M148 83L159 110', 3, accent) +
@@ -247,8 +256,12 @@ function firearm(id: number, k: string, accent: string) {
       return tilt(
         steelwork('M28 47H81V58H28ZM162 48H230V56H162ZM200 42H274V62H200ZM94 65L83 101L68 97L77 65Z') +
           guard(88, 66) +
-          shell('M9 42H55V57L40 58L9 88ZM67 40H139V70H107L102 65H68ZM111 70H136L154 104L132 112ZM140 39H185V65H140Z') +
-          steelwork('M4 41H11V88H4ZM65 42V23H111L126 42ZM178 39L186 23H191V49H178ZM126 110L153 100L156 106L131 116Z') +
+          shell(
+            'M9 42H55V57L40 58L9 88ZM67 40H139V70H107L102 65H68ZM111 70H136L154 104L132 112ZM140 39H185V65H140Z',
+          ) +
+          steelwork(
+            'M4 41H11V88H4ZM65 42V23H111L126 42ZM178 39L186 23H191V49H178ZM126 110L153 100L156 106L131 116Z',
+          ) +
           path(edge, 'M77 30H107L114 39H77ZM75 46H120V54H75ZM14 75L19 57H33ZM112 70H136L139 77H117Z') +
           ribs(146, 41, 7, 5, 22) +
           ribs(203, 43, 3, 4, 18) +
@@ -278,36 +291,135 @@ function gun(k: string, accent: string) {
     <path stroke="#d4dde7" stroke-width="4" d="M72 43H77M113 45H119M141 43H144"/>
   </g>`
 }
-// Match the embroidered racing patches on the in-game textile atlas.
-const patches = [
-  'M207 247L282 163L261 211L305 185L228 272L246 222Z',
-  'M256 158L303 212L256 271L209 212Z M256 189L230 212L256 242L282 212Z',
-  'M256 155L268 201L308 190L275 223L290 262L256 239L219 267L235 222L201 198L246 201Z',
-  'M210 222L250 169H277L233 222ZM236 252L280 200H304L265 252Z',
-  'M203 214H236L252 180L267 230L278 206H308V222H288L263 264L249 217L243 230H203Z',
-  'M204 209Q225 170 257 205T308 198Q292 250 254 220T204 209ZM204 238Q225 199 257 234T308 227Q292 279 254 249T204 238Z',
-]
-function gloves(k: string, n: number) {
-  const [shadow, panel, accent, lace] = paintPacks[n]
-  const hand = `<path fill="url(#${k}print)" stroke="#070d17" stroke-width="3" d="M8 12L62 8L75 49L89 71Q93 87 79 87L59 70L16 72L3 42Z"/>
-   <path fill="url(#${k}steel)" d="M4 5H65L68 27L5 26Z"/>
-   <path fill="${panel}" stroke="${accent}" d="M1 6H56V22H1Z"/>
-   <path fill="${lace}" d="M9 10H32L27 16H5Z"/>
-   <path fill="${shadow}" stroke="${accent}" d="M34 25L54 35L53 55L34 66L16 55L15 35Z"/>
-   <g transform="translate(34 45) scale(.26) translate(-256 -218)">${path(n === 1 ? panel : lace, patches[n])}</g>
-   <path fill="none" stroke="${accent}" stroke-width="5" d="M6 30L10 58M59 31L64 53L83 74"/>
-   ${seq(
-     4,
-     (i) => `<g transform="translate(${5 + 16 * i} ${i === 0 ? 57 : 62}) rotate(${12 - i * 4})">
-      <rect width="17" height="${[42, 50, 53, 49][i]}" rx="8" fill="url(#${k}steel)" stroke="#0b0d17"/>
-      <rect x="1" y="1" width="14" height="19" rx="6" fill="${i === 0 || i === 3 ? panel : accent}"/>
-      <path stroke="${lace}" stroke-width="2" d="M4 7H12"/>
-      <rect x="1" y="23" width="14" height="${[15, 22, 25, 19][i]}" rx="6" fill="url(#${k}print)"/>
-      <path stroke="#fff" opacity=".49" d="M3 25V35M3 6V15"/>
-    </g>`,
-   )}
-   <path fill="#000" opacity=".45" d="M0 22H68V27H0ZM70 52L87 74L85 84L66 60Z"/>`
-  return `<g id="${k}glove">${hand}</g>`
+// Match the model attachments in the Arsenal. A single sprite is shared by
+// all instances of a finish, including detached copies on the results page.
+function energized(id: number, key: string) {
+  const [dark, shell, glow, edge] = [
+    ['#041437', '#1047d5', '#00eaff', '#ebffff'],
+    ['#240c22', '#91202b', '#ff5011', '#ffe38b'],
+    ['#260853', '#6a1ced', '#ff54ed', '#ffe5ff'],
+    ['#0b1e22', '#107452', '#a2ff1c', '#adffed'],
+  ][id]
+  const shape = firearm([0, 1, 2, 4][id], key, glow)
+  const shellInk = [
+    path(shell, 'M0 22L29 1H49L35 19L72 3V15L56 28H36L42 20L0 28Z') +
+      path(glow, 'M0 20L24 6L19 15L53 0L40 13L72 1V7L30 24L38 13L7 28H0Z') +
+      path(edge, 'M0 9L17 0H0ZM26 28L60 16L51 24L38 28Z'),
+    path(shell, 'M4 3L22 0L34 11L29 28H0L12 18ZM38 0H72L66 17L51 21L42 11Z') +
+      path(
+        glow,
+        'M0 3L14 17L0 28L21 18L32 15L41 8L51 19L46 28H54L57 20L72 12V5L55 15L41 4L35 9L26 0H19L30 11L18 14Z',
+      ) +
+      path(edge, 'M5 8L16 16L31 12L42 5L32 14L15 18ZM42 8L53 16L69 8L54 18L50 23L51 17Z'),
+    seq(
+      3,
+      (i) => `<g transform="translate(${i * 24})">
+      ${path(shell, 'M1 20V8L12 1L23 8V20L12 27Z')}${path(glow, 'M1 20V8L12 1L23 8L12 13Z')}
+      ${path(i === 1 ? edge : dark, 'M12 14L23 8V20L12 27Z')}</g>`,
+    ),
+    path(shell, 'M0 22Q15 26 32 8T72 4V28H0Z') +
+      `<path stroke="${glow}" stroke-width="5" fill="none" d="M-2 18Q15 32 36 12T74 18M20 20L14 12L20 4M42 9L58 19L62 28"/>
+       <path stroke="${edge}" stroke-width="2" fill="none" d="M0 17Q20 23 32 8T72 3M19 24L33 27L42 19"/>`,
+  ][id]
+  const mounts = [
+    seq(
+      3,
+      (n) => `<g transform="translate(${213 + 11 * n} 50) rotate(14)">
+      <rect x="-4" y="-14" width="9" height="28" rx="4" fill="${dark}" stroke="${glow}"/>
+      <rect x="-2" y="-13" width="5" height="26" rx="2" fill="${glow}"/>
+      <path stroke="white" stroke-width="2" d="M0-12V-4M0 3V10"/></g>`,
+    ),
+    path(shell, 'M234 57L272 41L258 54H273L251 65L274 78L234 65Z') +
+      path(glow, 'M238 56L272 41L249 56L270 55L242 64L274 78L235 68Z') +
+      path(edge, 'M237 59L267 44L241 60L270 75L236 65Z'),
+    path(dark, 'M199 38H228V61H199ZM178 30H195V40H178Z') +
+      seq(
+        3,
+        (n) =>
+          `<rect x="${188 + n * 13}" y="${30 + n * 8}" width="12" height="12" fill="${shell}" stroke="${glow}" stroke-width="2"/><rect x="${191 + n * 13}" y="${33 + n * 8}" width="6" height="6" fill="${edge}"/>`,
+      ),
+    seq(
+      3,
+      (n) => `<g transform="translate(${210 + n * 11},0)">
+      ${path(shell, 'M0 46L18 29L9 49V55L18 77L0 60Z')}
+      ${path(glow, 'M3 45L18 29L7 48V56L18 77L3 60Z')}
+      ${path(edge, 'M4 46L15 33L5 49V58L14 71L4 60Z')}</g>`,
+    ),
+  ][id]
+  const frame = [
+    'translate(5 5) rotate(-13 140 65)',
+    'rotate(-10 140 68)',
+    'rotate(-10 140 68)',
+    'rotate(-12 140 68)',
+  ][id]
+  const traces = [
+    'M17 49H48L56 43H92L100 51H151L157 45H195L201 51H267M118 60L123 78L147 104',
+    'M15 58H60L72 65H130L141 58H245M50 33L62 29H137L149 34',
+    'M49 60H108L120 49H173L178 43H207M69 110L77 85L111 53',
+    'M12 48H89L101 60H155L165 50H253M139 64L145 78L160 116',
+  ][id]
+  const defs = `<pattern id="${key}print" width="72" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(-8) scale(.75)">
+    <rect width="72" height="28" fill="${dark}"/>${shellInk}</pattern>`
+  const accent = `<g transform="${frame}" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="${dark}" stroke-width="7" d="${traces}"/><path stroke="${glow}" stroke-width="4" d="${traces}"/>
+    <path stroke="${edge}" stroke-width="2" stroke-dasharray="22 52" class="${key}beam" d="${traces}"/>
+    ${mounts}</g>`
+  return `<defs>${defs}${gradient(key + 'steel', [edge, shell, dark, '#0d1222', shell, dark])}</defs>${shape}${accent}`
+}
+
+function sportGloves(k: string, id: number) {
+  const [base, body, trim, thread, grip] = id >= 28 ? sportPalettes[id - 28] : [...paintPacks[id - 6], '#454654']
+  const line = id === 28 ? body : trim
+  const edge = '#080e17'
+  const material = (s: string) => 'url(#' + k + s + ')'
+  const panel = material('panel')
+  const tread = material('tread')
+  const defs =
+    gradient(k + 'panel', [base, body, body, thread, body, base], 'x2="1" y2=".25"') +
+    gradient(k + 'rubber', [base, grip, base], '') +
+    `<pattern id="${k}tread" width="9" height="9" patternUnits="userSpaceOnUse">
+       <rect width="9" height="9" fill="${base}"/>
+       <path d="M0 1H8L4 4ZM4 5L8 8H0Z" fill="${grip}" stroke="#cadcea" stroke-opacity=".15" stroke-width=".65"/>
+     </pattern>`
+  const fingers = seq(4, (i) => {
+    const inset = i === 1 || i === 2
+    const top = [16, 5, 1, 8][i]
+    const h = 64 - top
+    return `<g transform="translate(${9 + i * 16},${top}) rotate(${[7, 2, -2, -6][i]} 8 ${h})">
+      <rect x=".5" y="0" width="15" height="${h}" rx="7.5" fill="${inset ? tread : panel}" stroke="${edge}" stroke-width="1.6"/>
+      ${
+        inset
+          ? path(panel, 'M1 11Q1 1 8 1Q15 1 15 11L13 14H3Z') +
+            `<path stroke="${line}" stroke-width="2.4" stroke-linecap="round" d="M8 16V28M8 36V${h - 4}"/>`
+          : `<path stroke="${base}" opacity=".45" stroke-width="8" stroke-dasharray=".75 1.65" d="M8 9V${h - 2}"/>`
+      }
+      <path stroke="${edge}" stroke-width="2" fill="none" d="M1 ${h - 25}q7-2 14 0"/>
+      <path stroke="${thread}" fill="none" stroke-dasharray="1 1" opacity=".8" d="M2 ${h - 23}q6-2 12 0"/>
+      <path fill="none" stroke="white" stroke-width="1" opacity=".65" d="M4 6Q5 2 10 3"/>
+    </g>`
+  })
+  const back = 'M25 53L27 76L21 105Q41 110 60 105L55 76L56 53Z'
+  const seam = 'M23 58L24 76L18 106Q41 115 63 106L57 76L59 58'
+  const wrist = 'M9 102L17 106Q42 113 65 106L73 102V123Q42 131 9 123Z'
+  const hand = `<g id="${k}hand">
+    <path fill="${panel}" stroke="${edge}" stroke-width="2" d="M56 106L70 78L85 59Q97 49 99 65Q99 71 88 83L70 110Z"/>
+    <path fill="${base}" d="M70 83L84 72L87 83L75 100Z"/>
+    <path stroke="${thread}" stroke-dasharray="1.5 1" d="M76 74L90 82"/>
+    ${fingers}
+    <path fill="${panel}" stroke="${edge}" stroke-width="1.5" d="M9 54L19 51H63L72 55L76 85L70 113L10 113L6 81Z"/>
+    ${path(tread, back)}
+    <path fill="none" stroke="${thread}" stroke-dasharray="1.5 1" d="${seam}"/>
+    <path fill="none" stroke="${line}" stroke-width="2.8" stroke-linecap="round" d="M31 50L32 74L29 93M41 50V94M51 50L49 74L52 93"/>
+    <path fill="${trim}" d="M11 58L20 62L17 84L10 76ZM69 56L62 63L66 80L72 75Z"/>
+    <path fill="${base}" stroke="${trim}" stroke-width="2.4" d="M60 87L70 84L68 103L64 103ZM11 83L20 87L16 104L12 102Z"/>
+    ${path(material('rubber'), wrist, 'stroke="' + edge + '" stroke-width="1.5"')}
+    <path stroke="${trim}" stroke-width="3" d="M8 125Q41 131 74 125"/>
+    <path stroke="${line}" stroke-width="1.8" d="M21 111L25 121M29 112L33 122M37 113L41 123M45 113L49 123M53 112L57 122"/>
+    <path stroke="${thread}" stroke-dasharray="1 1.5" fill="none" d="M11 108Q41 118 71 108M11 122Q41 129 71 122"/>
+  </g>`
+  return `<defs>${defs}${hand}</defs>
+    <use href="#${k}hand" transform="translate(30 5) rotate(-11 41 65) scale(.97)"/>
+    <use href="#${k}hand" transform="translate(250 5) scale(-1 1) rotate(-11 41 65) scale(.97)"/>`
 }
 function knife(k: string, n: number, p: string[]) {
   const gem = 'url(#' + k + 'gem)',
@@ -354,22 +466,18 @@ function knife(k: string, n: number, p: string[]) {
    ${handles[n]}</g>`
 }
 function draw(id: number, key: string) {
-  const p = id >= 12 ? jewels[id % 4] : paintPacks[id % 6]
+  if ((id >= 6 && id < 12) || id >= 28) return sportGloves(key, id)
+  if (id >= 24) return energized(id - 24, key)
+  const p = id >= 12 ? jewels[id % 4] : paintPacks[id]
   const finish =
     id >= 12
       ? gradient(key + 'gem', [p[1], p[0], p[2], p[1], p[0], p[1], p[3]], 'x2=".83" y2=".55"')
-      : printPattern(id % 6, key)
-  const defs = finish + gradient(key + 'steel', metal) + (id >= 6 && id < 12 ? gloves(key, id % 6) : '')
-  const art =
-    id < 6
-      ? firearm(id, key, p[2])
-      : id >= 12
-        ? knife(key, Math.floor((id - 12) / 4), p)
-        : `<use href="#${key}glove" transform="translate(219 8) scale(-1 1) rotate(-24 36 56)"/><use href="#${key}glove" transform="translate(61 9) rotate(24 36 56)"/>`
-  return `<defs>${defs}</defs>${art}`
+      : printPattern(id, key)
+  const art = id < 6 ? firearm(id, key, p[2]) : knife(key, Math.floor((id - 12) / 4), p)
+  return `<defs>${finish}${gradient(key + 'steel', metal)}</defs>${art}`
 }
 export function loot(id: number): string {
-  if (!Number.isInteger(id) || id < 0 || id >= 24) return ''
+  if (!Number.isInteger(id) || id < 0 || id >= 28 + sportPalettes.length) return ''
   const key = 'azloot' + id + '_'
   if (typeof document === 'undefined' || !document.body) return svg(136, draw(id, key + ++serial + '_'))
   if (!document.getElementById(key)) {
@@ -384,4 +492,24 @@ export function loot(id: number): string {
     sprites.insertAdjacentHTML('beforeend', `<g id="${key}">${draw(id, key)}</g>`)
   }
   return svg(136, `<use href="#${key}"/>`)
+}
+
+// Only individual result images get the moving light, keeping the sprite
+// sheet and the entire moving strip static. A data URL image can ignore the
+// browser motion preference, so decide whether to include CSS on the host.
+export function resultArt(id: number, animate: boolean): string {
+  if (typeof document === 'undefined' || !loot(id)) return ''
+  const key = 'azloot' + id + '_'
+  const sprite = document.getElementById(key)
+  if (!sprite) return ''
+  const motion =
+    animate && id >= 24 && id < 28
+      ? `<style>.${key}beam{animation:flow 1.8s linear infinite}@keyframes flow{to{stroke-dashoffset:-74}}</style>`
+      : ''
+  return (
+    'data:image/svg+xml;charset=utf-8,' +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" fill="none" width="560" height="272" viewBox="0 0 280 136">${motion}${sprite.innerHTML}</svg>`,
+    )
+  )
 }

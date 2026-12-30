@@ -176,3 +176,50 @@
 #craft18 #save18{width:63%;margin-right:4%}
 #craft18 #cancel18{width:33%}
 [data-setting=commentator] output{min-width:7em}
+
+/* Rotate a drop with the same studio camera and materials as the locker. */
+#armory.sampling :is(#loadout,#owned18){display:none}
+#armory.sampling .previewinfo{bottom:2%}
+#armory.sampling #viewarea{bottom:25%}
+#sampleRail {
+  width:var(--rail);
+  height:100%;
+  overflow:auto;
+  scrollbar-width:thin;
+  padding-right:.55rem;
+}
+#sampleRail .label {margin-top:1.5rem}
+#sampleRail p {font-size:.95rem;color:#b0c1d2}
+#sampleRail button {
+  display:flex;
+  width:100%;
+  gap:.7rem;
+  align-items:center;
+  padding:.48rem .8rem;
+  margin-bottom:.5rem;
+  text-align:left;
+  font:700 1.12rem var(--type);
+  border-left:3px solid transparent;
+  background:#182734dc;
+}
+#sampleRail button:is(:hover,[aria-pressed=true]) {
+  border-color:var(--ink,var(--accent));
+  background:linear-gradient(100deg,color-mix(in srgb, var(--ink,var(--accent)) 22%,#132131),#1a2b3d);
+}
+#sampleRail button span {width:32%;height:clamp(2.6rem,6vh,5rem)}
+#sampleRail button small {margin-left:auto;color:#d0e0ed}
+#sampleRail #backToCase {color:#a5dfff;letter-spacing:.09em}
+#sampleWeapon {
+  height:2rem;
+  background:#142537;
+  padding:0 1em;
+  color:#e5f3ff;
+  font:700 1rem var(--type);
+  border:1px solid #577994;
+}
+#armory #sampleSound {color:#0b1a26;background:#84defe;font-weight:800}
+@media(max-height:600px){
+  #sampleRail button {padding:.25rem;gap:.35rem;margin-bottom:.24rem}
+  #sampleRail .label {display:none}
+  #armory.sampling #viewarea{bottom:33%}
+}

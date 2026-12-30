@@ -101,7 +101,7 @@ export function detail(model: T.Object3D, lean: boolean) {
   if (!layout || layout.kit !== model.userData.kit) return
   const parts: T.Mesh[] = []
   model.traverse((p) => {
-    if (p instanceof T.Mesh && !p.userData.art) parts.push(p)
+    if (p instanceof T.Mesh && !p.userData.art && !p.userData.pulse) parts.push(p)
   })
   if (parts.length !== layout.uv.length) return
   if (!prepared.has(model)) {
