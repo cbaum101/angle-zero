@@ -145,6 +145,122 @@ function printPattern(n: number, key: string) {
   ]
   return `<pattern id="${key}print" width="72" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(-8) scale(.72)"><rect width="72" height="28" fill="${panel}"/>${patterns[n]}</pattern>`
 }
+// Preview a universal finish on a different weapon for each collection card.
+// These shapes are only illustrations. The finish still equips on any gun.
+function firearm(id: number, k: string, accent: string) {
+  const steel = 'url(#' + k + 'steel)'
+  const paint = 'url(#' + k + 'print)'
+  const edge = '#0a101b'
+  const shell = (d: string) => path(paint, d, 'stroke="' + edge + '" stroke-width="1.4"')
+  const steelwork = (d: string) => path(steel, d, 'stroke="' + edge + '"')
+  const groove = (d: string, width = 2, ink = edge) =>
+    '<path fill="none" stroke="' + ink + '" stroke-width="' + width + '" d="' + d + '"/>'
+  const light = (d: string) => groove(d, 1, '#e7faff')
+  const pins = (...positions: [number, number][]) =>
+    positions.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="${steel}" stroke="${edge}"/>`).join('')
+  const ribs = (x: number, y: number, count: number, spacing: number, length: number, slant = 0) =>
+    seq(count, (i) => groove(`M${x + spacing * i} ${y}l${slant} ${length}`, 3))
+  const guard = (x: number, y: number) => `<g transform="translate(${x} ${y})">
+    ${groove('M0 0L6 14H24L29 0', 3, '#65778d')}${groove('M16 0Q10 9 19 10', 3)}</g>`
+  const tilt = (body: string, angle = -12) => `<g transform="rotate(${angle} 140 68)">${body}</g>`
+  switch (id) {
+    case 1: // Polar Static, precision rifle
+      return tilt(
+        steelwork('M117 53H258V63H117ZM245 50H273V66H245ZM6 49H18V91H6ZM107 73H134V98H107Z') +
+          shell('M13 49H25L39 53H157L169 60V73H139L135 79H103L100 73H76L70 78L65 97H49L51 76L45 72L14 89Z') +
+          path(edge, 'M16 64H40L20 76H16ZM112 80H129V94H112Z') +
+          guard(73, 73) +
+          steelwork('M28 45H58L63 52H28ZM65 45H131V54H65ZM74 31H85V46H74ZM112 31H123V46H112Z') +
+          steelwork('M45 22H69L75 26H118L136 18H152V40H136L118 34H75L69 38H45ZM89 19H102V27H89Z') +
+          path(
+            edge,
+            'M49 22H56V38H49ZM65 22H69V38H65ZM75 24H84V37H75ZM112 24H121V37H112ZM141 18H145V40H141ZM72 54H116V61H72Z',
+          ) +
+          path(accent, 'M149 20H152V38H149ZM85 47H120V50H85ZM217 54H222V62H217Z') +
+          steelwork('M71 53H109V57H78L70 65H66ZM143 73H152L177 101L175 105L148 82L140 104H135Z') +
+          '<circle cx="66" cy="64" r="5" fill="' +
+          steel +
+          '" stroke="' +
+          edge +
+          '"/>' +
+          '<circle cx="96" cy="30" r="7" fill="' +
+          steel +
+          '" stroke="' +
+          edge +
+          '"/>' +
+          ribs(251, 53, 4, 5, 9, -2) +
+          ribs(121, 63, 7, 5, 6) +
+          light('M15 50H25M36 54H65M47 23H62M122 25L136 19H148M170 54H244M111 78H132') +
+          pins([45, 62], [60, 86], [96, 30], [157, 66]),
+        -10,
+      )
+    case 2: // Pink Noise, heavy sidearm
+      return tilt(
+        steelwork('M54 31H211L221 39V59H54ZM56 26H74V33H56ZM193 24H205V32H193ZM47 44L56 50V36H47Z') +
+          groove('M110 63L111 88H152Q162 88 160 64', 6, '#4b5264') +
+          groove('M132 67Q126 81 141 82', 5) +
+          shell('M51 32H205L214 40V54H51ZM45 56H211V67H120L106 77L93 117H52L70 73L65 66H45Z') +
+          steelwork('M58 80L66 73H103L86 116H47ZM43 115H97V122H41ZM153 33H184V43H153Z') +
+          shell('M66 79H95L82 110H53Z') +
+          path(edge, 'M53 49H211V54H53ZM162 62H211V67H162ZM79 57H100V63H79Z') +
+          ribs(63, 35, 6, 5, 15, -5) +
+          ribs(190, 37, 3, 5, 13, -4) +
+          groove('M106 59H135M59 118H86', 3, accent) +
+          light('M53 33H151M155 33H184M82 48H211M53 56H209M68 78H94M48 115H94') +
+          pins([70, 60], [115, 61], [73, 84], [77, 105]),
+        -10,
+      )
+    case 3: // Solar Rift, pump shotgun
+      return tilt(
+        steelwork('M78 46H273V56H78ZM104 56H253V67H104ZM256 42H262V48H256ZM8 50H15V94H8Z') +
+          guard(85, 68) +
+          shell('M15 50H46L51 54H80V69L57 71L14 94ZM78 46H137V71H78ZM143 51H212L221 58V73H139V57Z') +
+          steelwork('M90 50H128V60H90ZM137 52H145V73H137ZM216 54H223V72H216ZM235 47H244V66H235Z') +
+          path(edge, 'M16 85L56 66L79 64V69L57 71L16 92ZM79 67H137V72H79Z') +
+          ribs(150, 54, 9, 7, 16, -3) +
+          seq(
+            5,
+            (i) =>
+              `<g transform="translate(${24 + i * 9} 51) rotate(7)">${steelwork('M0 0H7V22H0Z')}${path(accent, 'M0 0H7V5H0Z')}</g>`,
+          ) +
+          light('M15 50H44M79 46H137M145 51H212M138 47H234M224 57H235M245 47H272') +
+          pins([83, 58], [132, 57], [103, 64]),
+      )
+    case 4: // Blood Circuit, compact SMG
+      return tilt(
+        groove('M12 84L65 65H89M12 94V44H86', 8, '#354153') +
+          light('M12 41H84M14 80L63 62') +
+          steelwork('M6 38H18V95H6ZM200 45H259V59H200ZM231 42H263V62H231ZM75 36H98V51H75ZM179 34H207V49H179Z') +
+          guard(112, 66) +
+          shell(
+            'M72 39H194L207 47V72H168L163 81H135L131 70H112L102 103H81L91 73H72ZM137 79H161L176 118L151 122ZM193 45H228V65H193Z',
+          ) +
+          steelwork('M99 40V24H133L140 40ZM82 44H167V53H82ZM149 120L176 115L180 122L151 127Z') +
+          path(edge, 'M104 38V28H128L132 38ZM82 70H111L106 81H90ZM145 79L156 113L149 114L139 79ZM193 58H227V65H193Z') +
+          ribs(198, 47, 6, 5, 11) +
+          ribs(240, 45, 5, 5, 14, -4) +
+          groove('M108 29H119M84 49H110M148 83L159 110', 3, accent) +
+          light('M73 40H96M135 40H193M197 46H226M234 43H261M91 74L84 100M161 82L174 114') +
+          pins([79, 61], [118, 62], [178, 49], [154, 72]),
+      )
+    case 5: // Night Tide, suppressed carbine
+      return tilt(
+        steelwork('M28 47H81V58H28ZM162 48H230V56H162ZM200 42H274V62H200ZM94 65L83 101L68 97L77 65Z') +
+          guard(88, 66) +
+          shell('M9 42H55V57L40 58L9 88ZM67 40H139V70H107L102 65H68ZM111 70H136L154 104L132 112ZM140 39H185V65H140Z') +
+          steelwork('M4 41H11V88H4ZM65 42V23H111L126 42ZM178 39L186 23H191V49H178ZM126 110L153 100L156 106L131 116Z') +
+          path(edge, 'M77 30H107L114 39H77ZM75 46H120V54H75ZM14 75L19 57H33ZM112 70H136L139 77H117Z') +
+          ribs(146, 41, 7, 5, 22) +
+          ribs(203, 43, 3, 4, 18) +
+          ribs(117, 76, 3, 6, 26, 13) +
+          groove('M64 59H107M214 45H219V60M258 43V61', 3, accent) +
+          light('M10 43H53M68 24H110M68 41H134M139 40H179M215 43H273M190 49H199M95 46H118') +
+          pins([25, 50], [78, 61], [129, 59], [89, 32]),
+      )
+    default:
+      return gun(k, accent)
+  }
+}
 function gun(k: string, accent: string) {
   return `<g transform="translate(5 5) rotate(-13 140 65)">
     <path fill="url(#${k}steel)" d="M183 45H255V55H183ZM242 43H272V57H242ZM210 39L220 32V28H225V46H210ZM163 38H218V42H163Z"/>
@@ -246,7 +362,7 @@ function draw(id: number, key: string) {
   const defs = finish + gradient(key + 'steel', metal) + (id >= 6 && id < 12 ? gloves(key, id % 6) : '')
   const art =
     id < 6
-      ? gun(key, p[2])
+      ? firearm(id, key, p[2])
       : id >= 12
         ? knife(key, Math.floor((id - 12) / 4), p)
         : `<use href="#${key}glove" transform="translate(219 8) scale(-1 1) rotate(-24 36 56)"/><use href="#${key}glove" transform="translate(61 9) rotate(24 36 56)"/>`

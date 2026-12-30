@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.1 Horizontal case openings
+
+- Each opening now slides item cards under a fixed gold marker and highlights the saved drop. All 11 cases display their own possible rewards and exact odds below the reel. Wear and pattern appear on the results screen.
+- Six distinct weapon illustrations show universal finishes. No change to the reward tables, equipment rules or upgrader.
+
 ## 0.23.0 Afterglow
 
 - Cases stop three reels in sequence on the saved wear, finish and pattern seed. The upgrader displays its roll in motion and holds the result until reset. Both support skipping and reduced motion.

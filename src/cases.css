@@ -223,8 +223,7 @@
 .caseCover,
 .dropCard,
 .detailHero,
-.rewardGrid > article,
-.strip > div {
+.rewardGrid > article {
   background:
     radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--tone) 20%, transparent), transparent 70%),
     linear-gradient(145deg, #1b2a3c, #101a27);
@@ -512,129 +511,12 @@
     0 -3px 12px #0005;
   padding: 0.4rem;
 }
-.drums {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  gap: 0.4rem;
-}
-.drums:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(90deg, #080e17ec, transparent 17% 83%, #080e17ec);
-}
-.drums:before {
-  content: '';
-  position: absolute;
-  inset: -0.4rem 50%;
-  width: 2px;
-  background: #fff6d5;
-  box-shadow:
-    0 0 5px #ffad37,
-    0 0 13px #ff8225;
-  z-index: 1;
-}
-.reel {
-  position: relative;
-  flex: 1;
-  overflow: hidden;
-  background: #101925;
-}
-.reel > b {
-  position: absolute;
-  z-index: 1;
-  top: 50%;
-  left: 0;
-  transform: translateY(-50%);
-  color: #f9d298;
-  background: #111b29ed;
-  padding: 0.3em 0.45em;
-  border-left: 3px solid #fc9b47;
-  text-transform: uppercase;
-  font-size: clamp(10px, 0.95vw, 16px);
-  letter-spacing: 0.08em;
-}
-.strip {
-  position: absolute;
-  display: flex;
-  left: 50%;
-  height: 100%;
-  width: 16%;
-  animation: spinX var(--duration) cubic-bezier(0.17, 0.52, 0.21, 1) both;
-}
-.double .strip {
-  width: 27%;
-}
-.strip > div {
-  flex: none;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.15rem;
-  color: var(--tone);
-  background: linear-gradient(180deg, #162234, color-mix(in srgb, var(--tone) 24%, #0e1926));
-  border: 2px solid #0a111b;
-}
-.strip > [data-stop] {
-  animation: landed 0.15s var(--duration) forwards;
-}
-.strip .itemArt {
-  height: 68%;
-}
-.wearBars,
-.seedSwatch {
-  display: flex;
-  gap: 4px;
-  height: 45%;
-  transform: skew(-16deg);
-}
-.wearBars i {
-  width: 0.65em;
-  background: currentColor;
-  box-shadow: 0 0 10px color-mix(in srgb, currentColor 35%, transparent);
-}
-.seedSwatch {
-  width: 41%;
-  border-radius: 4px;
-  background: repeating-linear-gradient(var(--angle), #75c6fc 0 6px, #456b98 6px 11px, #294663 11px 14px);
-}
-@keyframes landed {
-  to {
-    box-shadow:
-      inset 0 0 0 2px #ffb758,
-      inset 0 0 21px #ff963b44;
-  }
-}
-@keyframes spinX {
-  from {
-    transform: translateX(-350%);
-  }
-  to {
-    transform: translateX(-1750%);
-  }
-}
 @media (max-width: 760px) {
-  .strip {
-    width: 26%;
-  }
-  .double .strip {
-    width: 46%;
-  }
   .slotHeader b {
     display: none;
   }
   .slotHeader {
     grid-template-columns: 1fr 1fr;
-  }
-  .reel > b {
-    font-size: 9px;
-    padding: 0.15em;
   }
 }
 @media (max-aspect-ratio: 3/2) {
@@ -761,26 +643,6 @@
 #caseDesk .azCoin:before {
   display: none;
 }
-.spinWrap .strip {
-  will-change: transform;
-  backface-visibility: hidden;
-}
-.spinWrap .strip > div {
-  overflow: hidden;
-  contain: paint;
-  border-bottom: 3px solid var(--tone);
-}
-.spinWrap .strip strong {
-  width: 100%;
-  font-size: clamp(10px, 1.08vw, 17px);
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.spinWrap .strip .itemArt {
-  width: 100%;
-  min-height: 0;
-}
 @media (max-height: 580px) {
   #caseDesk .spinWrap {
     margin-top: 0.25rem;
@@ -797,79 +659,6 @@
   }
 }
 
-/* Each radial seat shares its centre angle with the result pointer. */
-#caseDesk .soloReel {
-  align-items:center;
-  justify-content:center;
-  background:radial-gradient(ellipse at center,#253954,#09131f 67%);
-  overflow:hidden;
-}
-.caseRotor {
-  position:relative;
-  aspect-ratio:1;
-  height:min(90%,74vw);
-  font-size:min(1.6vh,2.6vw);
-  isolation:isolate;
-}
-.caseRotor:after {
-  content:'';
-  position:absolute;
-  left:45.5%;
-  top:-4%;
-  width:9%;
-  height:12%;
-  background:linear-gradient(#fff,#ffb04a);
-  clip-path:polygon(0 0,100% 0,50% 100%);
-  filter:drop-shadow(0 0 3px #fb4);
-}
-.orbit {
-  position:absolute;
-  inset:0;
-  box-shadow:0 0 0 4px #172130,0 0 0 6px #809bb2,0 0 30px #112952;
-  border-radius:50%;
-  overflow:hidden;
-}
-.orbit:before {
-  content:'';
-  position:absolute;
-  inset:1.7%;
-  border-radius:50%;
-  background:repeating-conic-gradient(from -18deg,#8cacc844 0deg .55deg,#081628cc .55deg 36deg);
-}
-.orbitSlot {
-  position:absolute;
-  inset:0;
-  transform:rotate(var(--turn));
-  pointer-events:none;
-}
-#caseDesk .orbitSlot .itemArt {
-  position:absolute;
-  width:20%;
-  height:17%;
-  top:4.8%;
-  left:40%;
-  display:grid;
-  place-items:center;
-}
-.orbitHub {
-  position:absolute;
-  inset:25%;
-  border-radius:50%;
-  border:2px solid var(--tone,#b9c4eb);
-  background:radial-gradient(circle,#243648,#0b1825 78%);
-  box-shadow:0 0 0 6px #08121b,0 0 2rem #000a;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  text-align:center;
-  line-height:1.05;
-}
-#caseDesk .orbitHub .itemArt {height:42%;width:83%}
-#caseDesk .caseRotor .itemArt svg {width:100%;height:100%}
-#caseDesk .orbitHub small {font-size:.8em;letter-spacing:.17em;color:var(--tone)}
-.orbitHub strong {width:81%;font-size:1em}
-.orbitHub.landed {box-shadow:0 0 2rem var(--tone)}
 #caseDesk #dial {
   width:clamp(8rem,21vh,15rem);
   box-shadow:0 0 0 4px #07101d,0 0 0 5px #4c6981,inset 0 0 0 1px #c2d7e444;

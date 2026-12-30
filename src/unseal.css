@@ -22,19 +22,6 @@
   filter: drop-shadow(0 3px 2px #000a);
   animation: azKey 0.82s both;
 }
-.unseal .strip {
-  animation-delay: 0.78s;
-  animation-timing-function: cubic-bezier(0.1, 0.53, 0.11, 1);
-}
-.unseal .strip > [data-stop] {
-  animation-delay: calc(0.78s + var(--duration));
-}
-.unseal .soloReel .strip {
-  width: clamp(145px, 22%, 280px);
-}
-.unseal .soloReel .strip strong {
-  text-align: center;
-}
 #caseDesk .chooseCase#case10 {
   order: -1;
 }

@@ -163,7 +163,7 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
         )
       })
       .join('')}</div>
-    <p>Independent wear odds &nbsp; / &nbsp; ${wear.map((n, i) => n + ' ' + wearOdds[i] + '%').join(' · ')}. Each roll gives one permanent item. Duplicates possible. Exchange values depend on wear.</p>
+    <p>Gun previews show finishes you can use on any firearm. Independent wear odds &nbsp; / &nbsp; ${wear.map((n, i) => n + ' ' + wearOdds[i] + '%').join(' · ')}. Each roll gives one permanent item. Duplicates possible. Exchange values depend on wear.</p>
     ${!unlimited() && w.credits < count * c.price && (index >= 3 || w.cases < count) ? btn('earn', 'Earn $ & tokens  ›', 'blueBtn') : ''}`
   }
   function rewards() {
@@ -176,25 +176,17 @@ export function caseDesk(root: HTMLElement, w: Wallet, h: Hooks) {
   }
   function reel() {
     const picks = current().drops
-    // Only openBatch issues items. The center of each stopped strip reads the saved result.
-    function filler(): Item {
-      let roll = Math.random() * 100,
-        condition = Math.random() * 100
-      const d = picks.find((d) => (roll -= d.odds) < 0) ?? picks[picks.length - 1]
-      return {
-        ...d,
-        wear: wearOdds.findIndex((n) => (condition -= n) < 0),
-        seed: Math.floor(Math.random() * 1000),
-      }
-    }
     return `<div class="spinWrap unseal">
-      <div class="slotHeader"><span>${current().name} &nbsp; ×${count}</span><b>${count===1?'Triple reel':'One drop per row'}</b>${btn('skip', 'Skip animation', 'blueBtn')}</div>
+      <div class="slotHeader"><span>${current().name} &nbsp; ×${count}</span><b>${count===1?'Case opening':'One drop per row'}</b>${btn('skip', 'Skip animation', 'blueBtn')}</div>
       <div class="reels vault23" aria-hidden="true">
         <div class="keySplash" style="--tone:${current().color}">
           <div class="keyCrate">${crate(index,current().color)}</div>
           <svg viewBox="0 0 100 44"><path fill="#f8c458" fill-rule="evenodd" d="M99 19V25L92 32H86V27H80V34H73V27H40a21 21 0 1 1 0-11H93ZM26 22a8 8 0 1 0-16 0a8 8 0 1 0 16 0Z"/></svg>
-        </div>${slotBank(results, filler, grades)}</div>
-      <p role="status">${count === 1 ? 'One drop · Read the center line' : count + ' drops · One per row'} &nbsp; / &nbsp; Saved to locker</p></div>`
+        </div>${slotBank(results, picks, grades, kind)}</div>
+      <div class="poolTitle23">Possible drops &amp; odds</div>
+      <div class="pool23">${picks.map(d => `<div style="--ink:${grades[rarity({...d,wear:0,seed:0})]}">
+        ${art(d.id)}<span>${kits[d.id]}</span><b>${d.odds}%</b></div>`).join('')}</div>
+      <p role="status">${count === 1 ? 'The center marker shows your drop' : 'One item per row'} &nbsp; / &nbsp; Saved to locker</p></div>`
   }
   function outcome() {
     const value = tally(results)
