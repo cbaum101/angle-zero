@@ -1,9 +1,11 @@
 import { trainingLane, practiceTarget } from './combatLayout.ts'
+import { StrafeDrill } from './strafeDrill.ts'
 import type { Match } from './sim.ts'
 
 // Warm-up only. Times are simulation milliseconds, so pausing never penalizes a drill.
 export class Training {
   mode = 0
+  strafe?: StrafeDrill
   active = false
   start = 0
   next = 0
@@ -20,15 +22,24 @@ export class Training {
     return m.mode === 2 && m.actors.length === 2
   }
   cycle(m: Match) {
+    this.enter(m, (this.mode + 1) % 4)
+  }
+  toggleStrafe(m: Match) {
+    this.enter(m, this.strafe ? 0 : 4)
+  }
+  private enter(m: Match, mode: number) {
     if (!this.available(m)) return
     if (!this.mode) this.initial = m.moving
-    this.mode = (this.mode + 1) % 4
+    this.mode = mode
+    this.active = false
+    this.strafe = mode === 4 ? new StrafeDrill() : undefined
     m.moving = this.mode === 1 || (!this.mode && this.initial)
     this.plot = []
     this.time = -10
     this.feedback = ''
     this.last = this.best = this.hits = this.attempts = 0
     m.reset()
+    if (this.strafe) return this.strafe.place(m)
     if (this.mode) {
       const sign = m.side ? -1 : 1
       const lane = m.map >= 2 ? trainingLane(m.field, m.side) : undefined
@@ -37,6 +48,7 @@ export class Training {
       bot.spawn(lane?.targets[0] ?? { x: 0, z: sign * 3 })
       m.player.yaw = Math.atan2(m.player.x - bot.x, m.player.z - bot.z)
       bot.shield = 0
+      bot.yaw = m.player.yaw + Math.PI
       if (this.mode === 2) this.delay(m, 'Wait for green')
       if (this.mode === 3) bot.hp = 0
     }
@@ -72,6 +84,7 @@ export class Training {
     this.start = m.elapsed
   }
   shot(m: Match, yaw: number, pitch: number, hit: boolean) {
+    if (this.strafe) return this.strafe.shot(m, hit)
     if (this.mode === 2) {
       this.attempts++
       if (this.active && hit) {
@@ -102,6 +115,19 @@ export class Training {
         ' hits   ·   Best ' +
         (this.best ? this.best + ' ms' : '—')
       )
+    if (this.strafe) {
+      const drill = this.strafe
+      return (
+        'Counter-strafe   ·   ' +
+        drill.hits +
+        '/' +
+        drill.attempts +
+        '   ·   Streak ' +
+        drill.streak +
+        '   ·   Best ' +
+        drill.best
+      )
+    }
     if (this.mode === 3) return 'Recoil   ·   Fire a burst   /   Pause to reset'
     return this.mode ? 'Moving target   ·   Track and fire' : 'Free practice'
   }

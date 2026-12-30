@@ -122,6 +122,7 @@ export function connectHorde(m: Match, r: Room, name: string, quit: () => void) 
           link.send(['reward', !!head, !m.actors[id].hp, id === h.boss])
       } else if (!host && d[0] === 'reward') {
         h.reward(d[1], d[2], d[3])
+        m.confirmImpact(!!d[1], !!d[2])
         m.hits++
         if (d[1]) {
           m.heads++
@@ -156,8 +157,6 @@ export function connectHorde(m: Match, r: Room, name: string, quit: () => void) 
   if (host) h.final = () => link.send(['end', state(), m.victory])
   else {
     h.remoteShot = (id, head, amount, slot) => {
-      m.marker = head ? 0.23 : 0.13
-      m.emit(head ? 'head' : 'hit', p)
       link.send(['strike', h.wave, id, head, amount, slot])
     }
     h.repairRequest = () => {

@@ -317,3 +317,37 @@
     scale: 1.12;
   }
 }
+
+/* Keep the center clear. A second pair of ticks makes a kill legible without color. */
+#hud #hit[data-impact] {
+  color: #fff;
+  --thick: 2px;
+}
+#hud #hit[data-impact^='head'] {
+  color: #ffdb59;
+  --thick: 3px;
+}
+#hud #hit[data-impact$='kill'] {
+  width: clamp(36px, 6vmin, 58px);
+}
+#hud #hit[data-impact$='kill']::before,
+#hud #hit[data-impact$='kill']::after {
+  background: linear-gradient(to right,
+    currentColor 11%, transparent 11% 18%, currentColor 18% 34%,
+    transparent 34% 66%, currentColor 66% 82%, transparent 82% 89%, currentColor 89%);
+}
+#impactReadout {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + max(23px, 4vmin));
+  transform: translateX(-50%);
+  color: white;
+  font-size: clamp(12px, 1.9vmin, 20px);
+  font-weight: 800;
+  text-shadow: 0 1px 3px black, 0 0 3px black;
+  letter-spacing: 0.09em;
+  font-variant-numeric: tabular-nums;
+}
+#hit[data-impact^='head'] + #impactReadout {
+  color: #ffdb59;
+}

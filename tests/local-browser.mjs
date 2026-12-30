@@ -14,7 +14,7 @@ const bundle = await build({
   write: false,
   bundle: true,
   target: 'es2022',
-  loader: { '.woff2': 'dataurl', '.woff': 'dataurl', '.webp': 'dataurl', '.mp3': 'dataurl' },
+  loader: { '.woff2': 'dataurl', '.woff': 'dataurl', '.webp': 'dataurl', '.mp3': 'dataurl', '.glb': 'dataurl' },
 })
 const html = readFileSync('index.html', 'utf8').replace(
   '<script type="module" src="/src/main.ts"></script>',

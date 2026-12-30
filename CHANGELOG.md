@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.0 Footwork
+
+- Added a counter-strafe drill in Warm-up on both sides of all nine arenas. Press X to start or exit. Practice timing and streaks stay separate from match rewards.
+- Added distinct body, headshot and elimination markers. Warm-up shows actual damage. Co-op guest hit feedback waits for host confirmation.
+- Made strafing consistent at different look angles. Kept short jump and crouch-jump taps between frames and prevented standing up through low ceilings. LAN position corrections now preserve the local aim direction during a life.
+- Fixed sidearms inheriting other weapons’ recovery times. Holstered weapons still finish their cooldowns. Fixed automatic fire timing and dropped unspent trigger taps on pause or swap.
+- Spread opening bot route searches across physics ticks, stopped redundant searches during gunfights and improved paths along Jungle stairs and Winter trenches.
+
 ## 0.24.1 Reels
 
 - Restored the horizontal reveal for milestone gifts and kept the marker on the awarded item. Replays preserve the strip and the saved result.

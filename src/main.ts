@@ -246,7 +246,7 @@ import {silhouette} from './issuedMesh'
 import './home.css'
 import './front20.css'
 import './afterglow.css'
-import { liveHud } from './liveHud'
+import { liveHud, impactHud } from './liveHud'
 import { bindMenuAudio } from './sound'
 import { xpRate, survivalGrant } from './progress'
 bindMenuAudio()
@@ -643,7 +643,7 @@ function settings() {
         setting('left', 'Left hand <kbd>H</kbd>') +
         setting('bob', 'Weapon bob', [0, 1, 0.1]) +
         setting('blood', 'Blood effects') +
-        setting('markers', 'Hit markers') +
+        setting('markers', 'Hit markers<small>White for hits, gold for headshots, double marks for eliminations</small>') +
         setting('xp', 'Kill XP popup'),
     },
     {
@@ -841,7 +841,7 @@ function setup() {
             [
               'First to 13 · 60s rounds',
               '3 bots · 15 kills or 3 min',
-              'No return fire · Unlimited time',
+              'T for drills · X for counter-strafe',
               '9 bots · First to ' + o.killTarget,
               'Solo · 10 levels',
             ][i] +
@@ -947,6 +947,7 @@ function controls() {
     ['HE / Smoke / Flash', '4 / 5 / 6'],
     ['Rifle / Pistol / Knife', '1 / 2 / 3 or scroll'],
     ['Live scoreboard / Pistol', 'Hold Tab / Q'],
+    ['Warm-up drills / Counter-strafe', 'T / X'],
     ['Switch hands / Reset hop stage', 'H / R'],
     ['Toggle FPS and speed', 'I'],
     ['Reload / Inspect', 'R / F'],
@@ -1281,7 +1282,7 @@ click('notes', () =>
   panel(
     'notes',
     'Patch notes',
-    '<b>0.24.1 / REELS</b><p>Horizontal reels now include milestone cases. Turn animations on in Cases, drag the win zone in Upgrader and replay either result for free.</p><b>0.24 / PULSE</b><p>Flux and Overdrive cases bring four animated weapon finishes with distinct shot sounds, sport gloves and polished blades. Select Inspect 3D on a drop to try it for free.</p><b>0.23.1 / CASES</b><p>One horizontal reel per drop. New weapon art shows each finish on a different gun. Wear and pattern appear on your result card.</p><b>0.23 / AFTERGLOW</b><p>Double XP every weekend. New HUD feedback, spatial effects, smoother edges and contact shadows.</p><b>0.22 / OVERDRIVE</b><p>Try Gun Run and Headshots Only in Deathmatch, practice any hop stage, claim solo Zombie bonuses and race three new range boards.</p><b>0.21 / NEON DRIFT</b><p>Choose Bunny Hop → Neon Drift for ten new stages and a separate top ten. Improved camera stability and course collision checks.</p><b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
+    '<b>0.25 / FOOTWORK</b><p>Press X in Warm-up to practice counter-strafing. Move sideways, brake and land a shot as the meter turns green. Gold hit markers mean headshots and double marks confirm eliminations. Faster sidearm swaps, consistent strafing and more reliable jumps. Improved bot routes on Jungle and Winter.</p><b>0.24.1 / REELS</b><p>Horizontal reels now include milestone cases. Turn animations on in Cases, drag the win zone in Upgrader and replay either result for free.</p><b>0.24 / PULSE</b><p>Flux and Overdrive cases bring four animated weapon finishes with distinct shot sounds, sport gloves and polished blades. Select Inspect 3D on a drop to try it for free.</p><b>0.23.1 / CASES</b><p>One horizontal reel per drop. New weapon art shows each finish on a different gun. Wear and pattern appear on your result card.</p><b>0.23 / AFTERGLOW</b><p>Double XP every weekend. New HUD feedback, spatial effects, smoother edges and contact shadows.</p><b>0.22 / OVERDRIVE</b><p>Try Gun Run and Headshots Only in Deathmatch, practice any hop stage, claim solo Zombie bonuses and race three new range boards.</p><b>0.21 / NEON DRIFT</b><p>Choose Bunny Hop → Neon Drift for ten new stages and a separate top ten. Improved camera stability and course collision checks.</p><b>0.20 / SHOWDOWN</b><p>Enter a frontier duel, practice in the firing range or try two new survival maps. Use 4 for HE, 5 for smoke and 6 for flash. Shots open brief sightlines through smoke. Post your best Highline time on the results screen.</p><b>0.19 / SURFACE DETAIL</b><p>New factory materials for the AK-47, M4A4, M4A1-S, Glock and USP-S. Lightweight uses 1K surface maps. Turn it off for 4K reflections and surface detail.</p><b>0.18 / LOADOUTS</b><p>Add four stickers and a name tag in Arsenal → Customize gun. Pick your announcer in Audio &amp; cases. Customize each team’s arsenal, hear bomb calls and new M4A4 sounds, and learn each weapon’s recoil. Shotguns lose power faster and snipers need a scope for a reticle.</p><b>0.17 / COMMAND</b><p>New M4A4, restored S.W.A.T. details, Eleonor and Dusk in Customize, and commander calls for round wins.</p><b>0.16 / LIVE FIRE</b><p>New recordings for the AK-47, M4A1-S, USP-S, Glock-18, AWP and Desert Eagle. Switch to your knife to hear the new draw.</p><b>0.15 / VERTICAL ROUTES</b><p>Walk up to City’s balcony, climb the Jungle temple, flank through Winter’s trenches, take the upper floor on Paradise and cross the catwalk on Construction. Hold W on stairs. Face ladders and use W or S. Hold C and press Space for a higher jump. Online movement now tracks jumps and landings.</p><b>0.14 / FRONTLINES</b><p>Choose S.W.A.T. in Customize. Try City, Jungle, Winter, Paradise and Construction in local matches and private duels.</p><b>0.13 / FIELD KIT</b><p>Open XP for 100 levels and prestige. Check Cases for gifts and upgrades. Try the new weapon models with B and inspect with F.</p><b>0.12 / DEPOT 17</b><p>Join a friend for five waves. Cyan radar marks are gun shops, purple is Overdrive and green is the generator. Press E to interact. Hold Tab to check your connection. See Settings → Display for recent performance and interruptions.</p><b>0.11 / OUTBREAK</b><p>Defend a generator in Zombies, set an avatar under Settings, or hold Tab during a duel to check latency.</p><b>0.8 &nbsp; / &nbsp; FIELDWORK</b><p>Play Competitive C4. Open the wheel with B, collect a primary with E and cycle Warm-up drills with T. </p><b>0.7 &nbsp; / &nbsp; FINAL FRAME</b><p>Set a 5v5 target of 25, 50, 75 or 100. Review your squad, final elimination and profile XP from Last match on Play.</p><b>0.6 &nbsp; / &nbsp; NIGHT SHIFT</b><p>Visit Cases to collect daily rewards, see exact odds and open up to ten drops. Manage your locker and exchange spare items for earned AZ. Find the frame counter in Settings under Display. Change music volume or skip reels under Audio &amp; Cases.</p><b>0.5 &nbsp; / &nbsp; HIGHLINE</b><p>Run ten Bunny Hop stages. Hold Space and steer to chain jumps. Crouch for high steps. H swaps hands in every mode. Assault rifles now stay at hip fire.</p><b>0.4 &nbsp; / &nbsp; HIGH GROUND</b><p>Both arenas expanded. Take the stairs to the Crossline galleries. Hold Tab for live scores, Q for your pistol, I for frame rate. Select a faction before you deploy. Toggle impact effects in Settings.</p><p>Choose Crossline or Relay Yard, then play for NOVA or ROGUE. Both sides have matching weapon stats. In 5v5, you and four bots take on five opposing bots. First team to your chosen target wins.</p><p>Press B for your rifle or sniper. Hold right click to scope. With the knife, left click slashes and right click thrusts.</p><p>Press G to change sport gloves or F to inspect. Finish a match for XP and free pass rewards. Warm-up is unscored. Progress saves in this browser.</p>',
   ),
 )
 function progressPage(){
@@ -2208,7 +2209,7 @@ function hud() {
   label('reward', !m.horde && !m.practiceFill && m.mode!==2 && m.xp && o.xp ? '+'+xpRate() : '')
   $('reward').style.opacity = String(Math.min(1, m.xp * 3))
   $('reward').style.transform = 'translate(-50%,' + (40 * m.xp - 40) + 'px)'
-  $('hit').style.opacity = String(o.markers ? Math.min(1, m.marker * 13) : 0)
+  impactHud(m, o.markers)
   $('hurting').style.opacity = String(m.hurt)
   const arc = $('attackArc')
   arc.hidden = m.hurt <= 0 || !a.hp
@@ -2229,7 +2230,7 @@ function hud() {
   )
   label(
     'tip',
-    performance.now()<shortcutUntil?'Use C to crouch · Ctrl + W closes the tab':unlocked && !captureRetry
+    m.training.strafe ? '' : performance.now()<shortcutUntil?'Use C to crouch · Ctrl + W closes the tab':unlocked && !captureRetry
       ? 'Click to capture mouse   ·   P to pause'
       : m.horde
         ? 'E  /  Buy or repair    ·    Tab  /  Team    ·    C  /  Crouch'

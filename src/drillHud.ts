@@ -5,16 +5,49 @@ label.id = 'drillPrompt'
 plot.id = 'sprayChart'
 plot.width = plot.height = 250
 const ctx = plot.getContext('2d')!
+const coach = document.createElement('div')
+coach.id = 'strafeCoach'
+coach.innerHTML = '<span></span><div><i></i></div><strong></strong>'
+const prompt = coach.querySelector('span')!
+const fill = coach.querySelector('i')!
+const verdict = coach.querySelector('strong')!
 let last: unknown,
   amount = -1
 export function drillHud(m: Match) {
-  if (!plot.parentNode) document.getElementById('board')!.after(plot, label)
+  if (!plot.parentNode) document.getElementById('board')!.after(plot, label, coach)
   const drill = m.training
   const show = drill.available(m)
   label.hidden = !show
   plot.hidden = !show || drill.mode !== 3
+  const run = drill.strafe
+  coach.hidden = !show || !run
   if (!show) return
-  const text = 'T   /   Change drill   ·   ' + drill.label
+  const text = run
+    ? drill.label + '   ·   X exit'
+    : drill.mode
+      ? 'T   /   Change drill   ·   ' + drill.label
+      : 'Warm-up   /   T drills   ·   X counter-strafe'
+  if (run) {
+    const state = m.slot === 2 ? 'weapon' : m.reload ? 'reload' : !m.player.ground ? 'air' : run.phase
+    if (coach.dataset.phase !== state) {
+      coach.dataset.phase = state
+      prompt.textContent = {
+        start: 'Strafe with A or D',
+        brake: 'Brake · Tap the opposite key',
+        fire: 'Fire now',
+        air: 'Land before firing',
+        weapon: 'Equip a gun',
+        reload: 'Reloading',
+      }[state]
+    }
+    // The centered band is the same ±24% window used by the simulation.
+    const scale = Math.min(1, m.player.speed / m.runSpeed)
+    fill.style.transform = 'scaleX(' + scale.toFixed(3) + ')'
+    if (verdict.textContent !== run.message) {
+      verdict.textContent = run.message
+      verdict.classList.toggle('good', run.message.startsWith('Hit'))
+    }
+  }
   if (label.textContent !== text) label.textContent = text
   label.classList.toggle('go', drill.mode === 2 && drill.active)
   const hits = drill.plot

@@ -100,19 +100,9 @@ export function linkDedicated(m: Match, r: Room, quit: () => void) {
   m.netRound = () => {}
   let seq = 0,
     closed = false,
-    last = performance.now(),
-    pendingTap = false,
-    pendingAlt = false
-  const press = m.press.bind(m),
-    right = m.rightPress.bind(m)
-  m.press = () => {
-    pendingTap = true
-    press()
-  }
-  m.rightPress = () => {
-    pendingAlt = true
-    right()
-  }
+    last = performance.now()
+  const pending = { tap: false, altTap: false }
+  m.netPress = pending
   function send() {
     if (!m.netReady || m.over || ws.readyState !== 1 || ws.bufferedAmount > 8192) return
     ws.send(
@@ -121,6 +111,7 @@ export function linkDedicated(m: Match, r: Room, quit: () => void) {
         seq: ++seq,
         round: m.round,
         keys: [...m.keys].slice(0, 16),
+        jump: a.hp && !m.wait ? m.netJump : undefined,
         yaw: a.yaw,
         pitch: a.pitch,
         slot: m.slot,
@@ -128,11 +119,12 @@ export function linkDedicated(m: Match, r: Room, quit: () => void) {
         reload: !!m.reload,
         primary: m.primary,
         secondary: m.secondary,
-        tap: pendingTap,
-        altTap: pendingAlt,
+        tap: pending.tap,
+        altTap: pending.altTap,
       }),
     )
-    pendingTap = pendingAlt = false
+    pending.tap = pending.altTap = false
+    m.netJump = undefined
   }
   const timer = setInterval(() => {
     if (performance.now() - last > (m.netReady ? 20000 : 90000)) {
@@ -145,6 +137,7 @@ export function linkDedicated(m: Match, r: Room, quit: () => void) {
     if (closed) return
     closed = true
     clearInterval(timer)
+    m.netPress = undefined
     m.netTick = undefined
     ws.close()
   }
@@ -191,7 +184,6 @@ export function linkDedicated(m: Match, r: Room, quit: () => void) {
     if (fresh) {
       m.round = d.round
       m.reset()
-      pendingTap = pendingAlt = false
     }
     const own = d.players[side],
       other = d.players[1 - side]
@@ -246,12 +238,14 @@ export function linkDedicated(m: Match, r: Room, quit: () => void) {
         actor.vy = p.vy
         actor.ground = p.ground
       }
-      if (snap) {
+      // Correct local position immediately, but never replay an old look
+      // direction over fresh mouse input during the same life.
+      if (fresh || (remote && snap)) {
         actor.yaw = p.yaw
         actor.pitch = p.pitch
-        actor.eye = p.eye
       }
       if (snap) {
+        actor.eye = p.eye
         actor.vx = p.vx
         actor.vy = p.vy
         actor.vz = p.vz

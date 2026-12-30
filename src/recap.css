@@ -147,3 +147,57 @@
 #hud #board:not([hidden]) ~ :is(#drillPrompt, #sprayChart) {
   display: none;
 }
+
+#strafeCoach {
+  position: absolute;
+  bottom: 13%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.65em 1.1em 0.75em;
+  width: min(46vw, 22em);
+  background: var(--glass);
+  text-align: center;
+  font: 800 clamp(12px, 2.15vmin, 23px) var(--type);
+  letter-spacing: 0.07em;
+  border-left: 3px solid currentColor;
+  color: #bce2ff;
+}
+#strafeCoach > div {
+  height: 0.44em;
+  margin-top: 0.45em;
+  background: linear-gradient(90deg, #425569 38%, #29956c 38% 62%, #425569 62%);
+}
+#strafeCoach i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+#strafeCoach[data-phase='brake'] {
+  color: #ffb66c;
+}
+#strafeCoach[data-phase='fire'] {
+  color: #77ffbe;
+}
+#strafeCoach strong {
+  position: absolute;
+  bottom: calc(100% + 0.45em);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0a1523ed;
+  color: #ffb699;
+  padding: 0.25em 0.75em;
+  white-space: nowrap;
+}
+#strafeCoach strong.good {
+  color: #77ffbe;
+}
+#strafeCoach strong:empty,
+#hud #board:not([hidden]) ~ #strafeCoach {
+  display: none;
+}
+#hud #drillPrompt {
+  white-space: normal;
+  text-align: center;
+  width: max-content;
+  max-width: 60vw;
+}

@@ -141,3 +141,19 @@ export function liveHud(m: Match) {
     cash = h.cash
   }
 }
+
+const marker = node('hit')
+const readout = node('impactReadout')
+export function impactHud(m: Match, enabled: boolean) {
+  const visible = enabled && m.player.hp > 0
+  const opacity = visible ? Math.min(1, m.marker * 13) : 0
+  if (opacity && marker.dataset.impact !== m.impactKind) marker.dataset.impact = m.impactKind
+  const alpha = String(opacity)
+  if (marker.style.opacity !== alpha) marker.style.opacity = alpha
+  // Show exact health loss only in local target practice. No enemy health information in duels.
+  const show = visible && m.mode === 2 && m.impactDamage > 0 && m.elapsed - m.impactTime < 0.55
+  if (readout.hidden === show) readout.hidden = !show
+  if (!show) return
+  const text = (m.impactKind.startsWith('head') ? 'Head  ' : 'Hit  ') + m.impactDamage
+  if (readout.textContent !== text) readout.textContent = text
+}

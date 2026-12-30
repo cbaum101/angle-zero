@@ -10,15 +10,19 @@ const oppositeAccel = 14.0
 const airAccel = 12
 const airProjection = 0.76
 const maxAirSpeed = 8.2
-export function locomotion(a: Body, keys: ReadonlySet<string>, dt: number, run: number) {
+export function locomotion(a: Body, keys: ReadonlySet<string>, dt: number, run: number, headroom = Infinity) {
   if (!(dt > 0)) return
   const duck = keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('KeyC')
   const slow = keys.has('ShiftLeft') || keys.has('ShiftRight')
   a.eye += ((duck ? 1.02 : 1.61) - a.eye) * (1 - Math.exp(-18 * dt))
+  // Clamp before horizontal collision checks. Otherwise releasing crouch
+  // beneath a stair expands the head into the tread every tick, blocking escape.
+  a.eye = Math.min(a.eye, Math.max(1.02, headroom - 0.17))
   const forward = +keys.has('KeyW') - +keys.has('KeyS')
   const right = +keys.has('KeyD') - +keys.has('KeyA')
   const mag = Math.hypot(forward, right)
-  const max = run * (duck ? 0.37 : slow ? 0.48 : 1)
+  const forcedCrouch = a.ground && headroom < 1.78 - 0.001
+  const max = run * (duck || forcedCrouch ? 0.37 : slow ? 0.48 : 1)
   // Resolve jumping before friction. Holding space at touchdown carries the
   // previous velocity through the contact rather than dropping a tick of speed.
   if (a.ground && keys.has('Space')) {
@@ -42,7 +46,8 @@ export function locomotion(a: Body, keys: ReadonlySet<string>, dt: number, run: 
   // Air acceleration caps only the component along the key direction.
   const air = !a.ground
   const available = (air ? airProjection : max) - projected
-  const braking = !air && projected < 0
+  // Roundoff at right angles must not trigger the stronger counter-strafe impulse.
+  const braking = !air && projected < -1e-9
   const accel = air ? (right ? airAccel : 4) : braking ? oppositeAccel : groundAccel
   const impulse = Math.min(Math.max(0, available), accel * dt * (braking ? run : max))
   a.vx += impulse * x

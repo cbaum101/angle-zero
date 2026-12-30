@@ -2,11 +2,19 @@
 
 <img src="docs/home.jpg" alt="ANGLE ZERO • NOVA versus ROGUE • Tactical browser FPS" width="100%">
 
-**PUBLIC ALPHA  0.24.1** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
+**PUBLIC ALPHA  0.25.0** 　/　 **DESKTOP** 　/　 **BOTS + PRIVATE DUELS + CO-OP**
 
 [**Play online**](https://angle-zero.pages.dev)　 ·　 [Controls](#controls)　 ·　 [Run the server](cloud/README.md)　 ·　 [Report a bug](https://github.com/cbaum101/angle-zero/issues/new)
 
 </div>
+
+## 0.25.0 Footwork
+
+Select **Warm-up** and press **X**. Strafe with **A** or **D**, briefly tap the opposite key to brake, then release and fire when the meter turns green. Land a hit within 240 ms to build your streak. The timer starts when you reach accurate speed. Press **X** again to return to free practice.
+
+White marks confirm hits, gold marks confirm headshots and double marks confirm eliminations. Warm-up also shows how much health each shot took off the target. Turn off **Hit markers** to hide both.
+
+Dedicated LAN hosts should restart with the updated server code to pick up short jump taps. Run `node tests/footwork-browser.mjs` with `CHROMIUM` pointing to your browser to exercise the drill and feedback.
 
 ## 0.24.1 Reels
 
@@ -75,7 +83,7 @@ Save **AngleZero.html** and open the downloaded file in Chrome or Edge with grap
 | --- | --- |
 | **Team deathmatch** | Race to 25, 50, 75 or 100 kills on a combat map. Review squad stats and replay the last elimination. |
 | **Search & Destroy** | Plant or defuse the bomb. The first team to win three rounds takes the match. |
-| **Warm-up** | Practice tracking, reaction time and recoil with no score pressure. |
+| **Warm-up** | Practice counter-strafing, tracking, reaction time and recoil with no score pressure. |
 | **Zombies** | Defend Depot 17 for five waves or survive endless waves on Last Broadcast and Signal Vault. Play solo or with a friend. |
 | **Highline II** | Chain jumps through ten stages and improve your split times. |
 | **Firing Range** | Play Bullseye, Tile Frenzy and Moving plates. Each drill has a separate leaderboard. |
@@ -89,7 +97,7 @@ Save **AngleZero.html** and open the downloaded file in Chrome or Edge with grap
 | **W A S D** Move | **Left mouse** Fire | **B** Buy menu |
 | **Space** Jump | **R** Reload | **E** Pick up a weapon |
 | **C** Crouch | **Tab** Scoreboard | **F** Inspect |
-| **P** Pause | **T** Cycle training drills | **H** Switch hands |
+| **P** Pause | **T** Cycle drills · **X** Counter-strafe | **H** Switch hands |
 
 Use **4** for HE, **5** for smoke and **6** for flash where grenades are enabled. Hold **C** when crouch-walking. Some browsers reserve **Ctrl + W** for closing the tab.
 

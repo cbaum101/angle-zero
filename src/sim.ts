@@ -61,6 +61,7 @@ export class Actor {
   vy = 0
   eye = 1.61
   ground = true
+  jumpTap: 'stand' | 'crouch' | undefined = undefined
   ladder = -1
   ladderSign = 1
   hp = 100
@@ -81,6 +82,8 @@ export class Actor {
   strafe = 1
   target = -1
   goal: Point = { x: 4, z: 0 }
+  routeX = Infinity
+  routeZ = Infinity
   side = 1
   constructor(public id: number) {}
   alias?: string
@@ -167,6 +170,9 @@ export class Match {
   rivalPing = 0
   netTick?: (dt: number) => void
   netReady = true
+  // Dedicated duels sample held keys separately from local simulation ticks.
+  netJump?: Actor['jumpTap']
+  netPress?: { tap: boolean; altTap: boolean }
   netHit?: (head: boolean, n: number, slot: number) => void
   netRound?: () => void
   // Only the dedicated host supplies a bounded historical target pose.
@@ -183,6 +189,7 @@ export class Match {
   keys = new Set<string>()
   primary = false
   tap = false
+  private queuedTap = false
   private tapUntil = 0
   pressView?: [number, number]
   secondary = false
@@ -241,6 +248,7 @@ export class Match {
   scavenged?: number
   loadout: (Gun | undefined)[] = []
   private magazinesById = new Map<string, number[]>()
+  private readyAt = [0, 0, 0]
   get primaryModel() {
     return this.scavenged ?? primaryId(this.side, this.sniper)
   }
@@ -333,6 +341,16 @@ export class Match {
   hurt = 0
   incoming = 0
   marker = 0
+  impactKind: 'body' | 'head' | 'kill' | 'headkill' = 'body'
+  impactDamage = 0
+  impactTime = -Infinity
+  confirmImpact(head: boolean, fatal: boolean, damage = 0) {
+    this.impactKind = head ? (fatal ? 'headkill' : 'head') : (fatal ? 'kill' : 'body')
+    this.impactDamage = damage
+    this.impactTime = this.elapsed
+    this.marker = fatal ? 0.26 : head ? 0.23 : 0.13
+    this.emit(head ? 'head' : 'hit', this.player)
+  }
   xp = 0
   victory = false
   constructor(
@@ -384,6 +402,10 @@ export class Match {
         const q = pads[i]
         this.actors[i].spawn({ x: q.x * sign, z: q.z * sign })
         this.actors[i + 5].spawn({ x: -q.x * sign, z: -q.z * sign })
+        // Alternate the two sides over the first nine physics ticks, rather
+        // than having every bot pathfind in the same frame throughout play.
+        this.actors[i].plan = 2 * i * step
+        this.actors[i + 5].plan = (2 * i + 1) * step
       }
     } else if (this.mode === 2 && this.map >= 2) {
       const { start, targets } = trainingLane(this.field, this.side)
@@ -403,6 +425,8 @@ export class Match {
     }
     if (this.field.terrain)
       for (const a of this.actors) a.y = a.lastY = this.field.floor(a.x, a.z, a.y + this.field.stepHeight)
+    // Non-combat practice targets should be hittable as soon as they appear.
+    if (this.training.available(this)) this.actors[1].shield = 0
     this.clock = this.mode === 0 ? 60 : this.mode === 1 ? 180 : 0
     this.wait = 0
     this.banner = ''
@@ -413,10 +437,12 @@ export class Match {
     // Release, switching and reload clear it, so no shot fires after letting go.
     this.tapUntil = this.elapsed + 4 * step
     this.primary = this.tap = true
+    if (this.netPress) this.netPress.tap = true
     this.pressView = [this.player.yaw + this.kickX, this.player.pitch + this.recoil]
   }
   rightPress() {
     this.secondary = true
+    if (this.netPress) this.netPress.altTap = true
     if (this.slot === 2) {
       this.altTap = true
       this.pressView = [this.player.yaw + this.kickX, this.player.pitch + this.recoil]
@@ -424,26 +450,37 @@ export class Match {
   }
   clear() {
     this.keys.clear()
+    this.player.jumpTap = this.netJump = undefined
     this.clearAttacks()
   }
-  private clearAttacks() {
-    this.altTap = false
+  private clearTaps() {
+    // Cancel unsent LAN clicks too, so pausing or swapping before the next
+    // packet cannot fire a discarded click on the server.
+    if (this.netPress) this.netPress.tap = this.netPress.altTap = false
+    this.tap = this.altTap = this.queuedTap = false
     this.pressView = undefined
-    this.primary = this.tap = this.secondary = false
+  }
+  private clearAttacks() {
+    this.clearTaps()
+    this.primary = this.secondary = false
   }
   fresh() {
     this.scavenged = undefined
     this.magazinesById.clear()
+    this.readyAt.fill(0)
     this.received.amounts.fill(0)
     this.inflicted.amounts.fill(0)
     this.lastKill = -Infinity
     this.medalUntil = 0
     this.given.fill(0)
     this.taken.fill(0)
+    this.marker = this.impactDamage = 0
+    this.impactTime = -Infinity
     this.recap = undefined
     // The browser only sends one non-repeating keydown. Retain held movement
     // across spawns, but never carry a pending shot, plant or defuse forward.
     this.keys.delete('KeyE')
+    this.player.jumpTap = this.netJump = undefined
     this.clearAttacks()
     this.ammo = specs.map((_, i) => this.spec(i).mag)
     this.reserve = specs.map((_, i) => this.spec(i).reserve)
@@ -473,23 +510,34 @@ export class Match {
     this.equip(n)
   }
   private equip(n: number) {
+    // A bolt, pump or slash recovers in its own slot while holstered. Switching
+    // back (including a new buy in that slot) must not bypass the original delay.
+    this.readyAt[this.slot] = this.elapsed + this.player.cool
     this.slot = n
-    this.pressView=undefined
-    this.altTap = this.tap = false
+    this.clearTaps()
     this.reload = this.inspect = this.swing = this.aim = this.burst = 0
     this.draw = 1
-    this.player.cool = Math.max(this.player.cool, 0.19)
+    this.player.cool = Math.max(this.readyAt[n] - this.elapsed, 0.19)
     this.emit('switch', this.player)
   }
   action(code: string) {
     const a = this.player
     if (a.hp <= 0 || this.wait) return
+    if (code === 'Space' && a.ground && this.netReady && !this.over) {
+      a.jumpTap = this.keys.has('KeyC') || this.keys.has('ControlLeft') || this.keys.has('ControlRight')
+        ? 'crouch' : 'stand'
+      if (this.online) this.netJump = a.jumpTap
+    }
     if (/^Digit[456]$/.test(code) && !this.swing && !this.reload && this.objective?.using!==a)
       return this.utility.throw(this,Number(code.slice(-1))-4)
-    if (this.hop && code === 'KeyR') this.hop.reset(a)
+    if (this.hop && code === 'KeyR') {
+      a.jumpTap = undefined
+      this.hop.reset(a)
+    }
     if (code === 'KeyE' && this.horde) return this.horde.use()
     if (code === 'KeyE' && !this.duelRule && this.deathRule !== 1 && !this.objective?.canUse(a)) salvage(this)
     if (code === 'KeyT') this.training.cycle(this)
+    if (code === 'KeyX') this.training.toggleStrafe(this)
     if (code === 'KeyQ') this.switch(1)
     if (/^Digit[123]$/.test(code)) this.switch(Number(code.slice(-1)) - 1)
     if (
@@ -518,7 +566,16 @@ export class Match {
     // Test the actual standing height after the step, not the full step
     // allowance. This lets a player walk under a deck and onto its stairs.
     const ok = (x: number, z: number) => {
-      const feet = field.terrain ? Math.max(a.y, field.floor(x, z, reach)) : reach
+      const nextFloor = field.terrain ? field.floor(x, z, reach) : reach
+      // The route graph only links walkable steps. A diagonal approach or
+      // combat strafe mustn't take a bot over the steep side of a staircase.
+      // Low props outside the graph still need an exit down to the floor.
+      if (
+        !p && !this.horde && a.ground && field.terrain &&
+        nextFloor < a.y - field.stepHeight - 0.001 &&
+        field.terrain.floor(a.x, a.z, a.y + 0.001, 0.33) >= a.y - 0.001
+      ) return false
+      const feet = Math.max(a.y, nextFloor)
       return (
         field.fits(x, z, feet, 0.33, a.eye + 0.17) &&
         !this.actors.some(
@@ -579,12 +636,24 @@ export class Match {
   }
   control(a: Actor, t: number) {
     if(climb(this,a,t)){this.smoothStep(0,t);this.weaponInput(a,t);return}
-    locomotion(a, this.keys, t, this.runSpeed * (1 - 0.22 * this.aim))
+    locomotion(
+      a, this.keys, t, this.runSpeed * (1 - 0.22 * this.aim),
+      a.eye < 1.61 - 1e-6 && this.field.terrain
+        ? this.field.terrain.ceiling(a.x, a.z, a.y, 0.33) - a.y
+        : Infinity,
+    )
     this.move(a, t)
     this.weaponInput(a, t)
   }
   private weaponInput(a: Actor, t: number) {
+    this.training.strafe?.sample(this)
+    // Exact tick boundaries (e.g. 600 or 800 RPM) can leave a tiny positive residue.
+    if (a.cool > 0 && a.cool < 1e-9) a.cool = 0
     const drawing = this.draw > 0 && a.cool > 0
+    const semi = this.loadout[this.slot]?.automatic === false
+    // A fresh press can fit entirely between ticks. A delayed press still
+    // requires the trigger to be held when the gun becomes ready.
+    let trigger = this.tap || (this.primary && this.queuedTap)
     if (this.secondary) this.inspect = 0
     this.aim +=
       ((this.secondary && (this.slot === 1 || (this.sniper && this.slot === 0)) && !this.reload ? 1 : 0) -
@@ -609,7 +678,7 @@ export class Match {
       this.emit('fire', a)
     } else if (
       this.slot !== 2 &&
-      ((this.primary && this.loadout[this.slot]?.automatic !== false) || this.tap) &&
+      ((this.primary && !semi) || trigger) &&
       !this.reload &&
       a.cool <= 0
     ) {
@@ -617,19 +686,21 @@ export class Match {
       else {
         // Preserve fractional cooldown time for held automatic fire. Rounding
         // every bullet up to a whole tick slows high-RPM weapons appreciably.
-        const carry = !this.tap && this.primary ? clamp(-a.cool,0,t) : 0
-        this.shoot(a)
-        a.cool -= carry
-        this.tap=false
+        // Only a continuous burst can carry time. A draw or a reload starts
+        // a new burst, even if the trigger stayed held.
+        const carry = !trigger && this.burst && a.cool > -t ? -a.cool : 0
+        this.shoot(a, undefined, carry)
+        trigger = false
       }
     }
     this.altTap = false
     // A semi-auto press held through the draw should fire once when ready.
-    this.tap =
-      this.tap && this.primary && (drawing || (a.cool>0 && this.elapsed<this.tapUntil)) && !this.reload && this.loadout[this.slot]?.automatic === false
+    this.queuedTap =
+      trigger && this.primary && semi && !this.reload && (drawing || (a.cool > 0 && this.elapsed < this.tapUntil))
+    this.tap = false
     this.pressView = undefined
   }
-  shoot(a: Actor, target?: Actor) {
+  shoot(a: Actor, target?: Actor, carry = 0) {
     if (this.over || a.hp <= 0) return
     const user = !a.id,
       slot = user || this.duelRule ? this.slot : 0,
@@ -663,7 +734,7 @@ export class Match {
         this.recoil+=vertical
         this.kickX+=horizontal
       }
-      a.cool = s.interval / (this.horde?.perks.has('tap') && slot < 2 ? 1.33 : 1)
+      a.cool = s.interval / (this.horde?.perks.has('tap') && slot < 2 ? 1.33 : 1) - carry
     } else if (target) {
       const d = distance(a, target),
         error = [2.3, 1.35, 0.88, 0.54, 0.33][this.difficulty] * (0.68 + d * 0.026)
@@ -738,8 +809,15 @@ export class Match {
         a.z + dz * (wall - 0.025),
       )
     }
-    if (user && this.training.mode) this.training.shot(this, yaw, pitch, !!victim && depth < wall)
-    if (this.training.mode === 2 || !victim) return
+    if (user && this.training.mode) {
+      const direct = !!victim && depth < wall
+      const scored = this.training.shot(this, yaw, pitch, direct)
+      if (this.training.mode === 2 || this.training.strafe) {
+        if (direct && (!this.training.strafe || scored)) this.confirmImpact(head, false)
+        return
+      }
+    }
+    if (!victim) return
     const scatter = user && this.loadout[slot]?.category === 'Shotguns'
     const power = !user ? 1 : slot === 1 ? 0.42 : scatter ? 0.32 : this.sniper ? 1.5 : 1
     const factor = wall <= depth ? retention(this.field, a, dx, dy, dz, depth, power) : 1
@@ -772,6 +850,7 @@ export class Match {
         }
       }
     }
+    if (this.training.strafe) return
     if (this.training.mode === 2) return this.training.shot(this, this.bladeYaw, this.bladePitch, !!victim)
     if (victim) this.damage(a, victim, false, attack.damage, 2)
   }
@@ -796,9 +875,8 @@ export class Match {
     const user = !a.id
     if (user) {
       if(slot!==4)this.hits++
-      this.marker = head ? 0.23 : 0.13
       if (head) this.heads++
-      this.emit(head ? 'head' : 'hit', a)
+      this.confirmImpact(head, amount >= b.hp, Math.min(amount, b.hp))
     }
     if (b.id) this.blood?.(a, b, head, height)
     if (user) this.inflicted.add(b.id, b, head, height, amount)
@@ -888,11 +966,32 @@ export class Match {
         : this.player.kills > Math.max(...this.actors.slice(1).map((b) => b.kills))
     this.clear()
   }
+  private chaseGoal(a: Actor, target: Point) {
+    const goal = this.field.route(a, target)
+    const stuck = Math.hypot(a.x - a.routeX, a.z - a.routeZ) < 0.08
+    a.routeX = a.x
+    a.routeZ = a.z
+    if (!stuck || !this.field.terrain || distance(a, goal) < 0.25) return goal
+
+    // A grid ray can skip the tip of an angled trench wall. Find a short
+    // walkable sidestep without overriding collision or teleporting the bot.
+    const angle = Math.atan2(goal.z - a.z, goal.x - a.x)
+    for (const turn of [1, -1, 2, -2, 3, -3]) {
+      const dir = angle + turn * Math.PI / 4
+      const x = a.x + cos(dir) * 0.55, z = a.z + sin(dir) * 0.55
+      const detour = { x, z, y: this.field.floor(x, z, a.y + this.field.stepHeight) }
+      if (Number.isFinite(detour.y) && this.field.clear(a, detour)) return detour
+    }
+    return goal
+  }
   ai(a: Actor, t: number) {
     const objectiveGoal = this.objective?.destination(a)
     a.plan -= t
-    if (a.plan <= 0 || this.actors[a.target]?.hp === 0) {
-      a.plan = 0.2
+    const due = a.plan < 1e-9
+    const planning = due || this.actors[a.target]?.hp === 0
+    if (a.target < 0 && !planning && a.routeX === Infinity) return
+    if (planning) {
+      if (due) a.plan = 0.2
       let score = Infinity,
         next = -1
       for (const b of this.actors) {
@@ -909,13 +1008,15 @@ export class Match {
       }
       if (next !== a.target) a.seen = 0
       a.target = next
-      const enemy = this.actors[a.target]
-      if (objectiveGoal || enemy) a.goal = this.field.route(a, objectiveGoal ?? enemy)
     }
     const b = this.actors[a.target]
     if ((!b || b.hp === 0) && !objectiveGoal) return
     const seen = b && b.hp > 0 && this.visible(a, b),
       d = seen ? Math.max(0.001, distance(a, b)) : 0
+    // Only a chasing bot follows a path. Don't run a graph search during
+    // a firefight, but replan immediately upon losing line of sight.
+    if (objectiveGoal ? planning : !seen && (planning || a.seen > 0))
+      a.goal = this.chaseGoal(a, objectiveGoal ?? b)
     a.seen = seen ? a.seen + t : 0
     let x = a.goal.x - a.x,
       z = a.goal.z - a.z
@@ -993,6 +1094,25 @@ export class Match {
     return pad
   }
   tick(t = step) {
+    const a = this.player
+    if (!a.jumpTap) return this.simulate(t)
+    const tap = a.jumpTap
+    a.jumpTap = undefined
+    // One down/up pair between renders gets exactly one physics step. Never
+    // retain a tap until landing, or release a key the player is still holding.
+    const keys = this.keys
+    if (!a.ground || !a.hp || this.wait || keys.has('Space')) return this.simulate(t)
+    const duck = tap === 'crouch' && !keys.has('KeyC')
+    keys.add('Space')
+    if (duck) keys.add('KeyC')
+    try {
+      this.simulate(t)
+    } finally {
+      keys.delete('Space')
+      if (duck) keys.delete('KeyC')
+    }
+  }
+  private simulate(t: number) {
     if (this.over || !this.netReady) return
     this.netTick?.(t)
     this.elapsed += t
@@ -1070,7 +1190,7 @@ export class Match {
     if (this.reload && (this.reload += t * (this.horde?.perks.has('speed') ? 1.5 : 1) / this.spec(this.slot).reload) >= 1) {
       const n = Math.min(this.reserve[this.slot], this.spec(this.slot).mag - this.ammo[this.slot])
       this.ammo[this.slot] += n
-      this.reserve[this.slot] -= n
+      if (!this.training.strafe) this.reserve[this.slot] -= n
       this.reload = 0
     }
     for (const a of this.actors) {
@@ -1095,6 +1215,7 @@ export class Match {
             ].filter((q) => this.field.free(q.x, z) && distance(q, this.player) > 2.5)
             a.spawn(pads[Math.floor(Math.random() * pads.length)])
           } else a.spawn(this.respawnPad(a, live))
+          if (this.mode === 2 && a.id) a.shield = 0
           if (!a.id) this.fresh()
         }
       } else if (a.id) this.horde ? this.horde.chase(a, t) : this.ai(a, t)

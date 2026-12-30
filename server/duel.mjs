@@ -71,6 +71,8 @@ export class Duel {
     if (typeof d.weapon === 'string' && d.slot !== 2 && d.weapon !== m.loadout[d.slot]?.id) m.weapon(d.weapon)
     if (m.slot !== d.slot) m.switch(d.slot)
     m.keys = new Set(d.keys.filter((k) => controls.has(k)))
+    if (m.player.hp && m.player.ground && (d.jump === 'stand' || d.jump === 'crouch'))
+      m.player.jumpTap = d.jump
     m.player.yaw = d.yaw % (2 * Math.PI)
     m.player.pitch = Math.max(-1.49, Math.min(1.49, d.pitch))
     if (d.reload === true) m.action('KeyR')
